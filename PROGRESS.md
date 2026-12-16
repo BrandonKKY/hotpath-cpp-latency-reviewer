@@ -53,4 +53,4 @@ OUT OF SCOPE: Gemini fallback (step 9), chat (10), RAG/evals/Docker/MCP (Tier 3)
 - Step 8: MAX_FIXES = 3 repair calls after the review's rewrite (Day 8 reference counts the same way). A PASS that is measurably slower (< 1/1.35x) is fed back as a failure.
 
 ## Next session starts with
-1. Check the GitHub repo is public. 2. Slides (4-5) on Moodle by 9 am Fri 18 Dec. 3. Rehearse the demo twice (map_orderbook, stringstream_parser, Optimize, broken.cpp / non-C++). 4. Record the backup video. 5. Q&A prep. Optional after that: ROADMAP #2 keyword gate (weak findings), step 9 Gemini fallback.
+Refinement: read docs/REFINEMENT.md, ask its 3 decisions (Checkpoint A), then step 1 (evals). If Day 10 isn't done yet: slides on Moodle, rehearse twice, backup video, Q&A prep first.
