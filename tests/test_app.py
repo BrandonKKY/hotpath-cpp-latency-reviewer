@@ -1,7 +1,10 @@
 """Offline tests for the Gradio handler in app.py (no model calls, no browser)."""
 
+import json
 import os
 import sys
+
+import pytest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -26,6 +29,23 @@ def test_valid_review_fills_table_and_rewrite():
     assert "return 0;" in rewrite
     assert "fake" in info
     assert dropped == ""
+
+
+def ungrounded_ask(prompt, **kwargs):
+    """Pretend provider whose only finding quotes evidence that isn't in the code."""
+    result = fake_ask(prompt, json_mode=True)
+    answer = json.loads(result["answer"])
+    answer["findings"][0]["evidence"] = "made_up_call(price);"
+    result["answer"] = json.dumps(answer)
+    return result
+
+
+def test_ungrounded_finding_is_shown_as_dropped_not_as_a_finding():
+    """A finding with made-up evidence leaves the table and is listed under a Dropped heading."""
+    summary, rows, dropped, _, _ = run_review(CODE, ask_fn=ungrounded_ask)
+    assert rows == []
+    assert dropped.startswith("**Dropped")
+    assert "line 2" in dropped and "made_up_call" in dropped
 
 
 def test_provider_error_becomes_message_not_traceback():

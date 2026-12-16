@@ -36,6 +36,8 @@ def run_review(code, ask_fn=ollama_ask):
     summary = f"**Status:** {review['status']}, {len(rows)} finding(s). {review['message']}"
     dropped = "\n".join(f"- line {f['line']} `{f['pattern_id']}`: evidence `{f['evidence']}` isn't on that line"
                         for f in out["dropped"])
+    if dropped:  # Markdown hides its label, so say in the text that these failed the grounding check
+        dropped = "**Dropped (quoted evidence not found on the cited line):**\n" + dropped
     info = (f"{out['model']}, {seconds:.1f} s, {out['attempts']} attempt(s), "
             f"{out['tokens_in']} in / {out['tokens_out']} out tokens")
     return summary, rows, dropped, review["rewritten_code"], info
