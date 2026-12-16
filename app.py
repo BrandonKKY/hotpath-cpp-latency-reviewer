@@ -60,7 +60,7 @@ def format_review(out, seconds):
     info = (f"{out['model']}, {seconds:.1f} s, {out['attempts']} attempt(s), "
             f"{out['tokens_in']} in / {out['tokens_out']} out tokens")
     if out["includes_added"]:
-        info += f"; added {len(out['includes_added'])} missing #include line(s) to the rewrite"
+        info += f"; put back {len(out['includes_added'])} #include line(s) the rewrite dropped"
     return summary, rows, dropped, review["rewritten_code"], info
 
 
@@ -137,7 +137,7 @@ def run_optimize(code, ask_fn=ollama_ask, check_fn=check):
     info = (f"{r['review']['model']}, {r['seconds']:.1f} s in all, {len(r['rounds'])} rewrite(s) checked, "
             f"{r['tokens_in']} in / {r['tokens_out']} out tokens")
     if r["review"]["includes_added"]:
-        info += f"; added {len(r['review']['includes_added'])} missing #include line(s) to the review's rewrite"
+        info += f"; put back {len(r['review']['includes_added'])} #include line(s) the review's rewrite dropped"
     return summary, rows, dropped, rewrite, info, format_rounds(r), verdict, bench, run_out
 
 

@@ -2,7 +2,7 @@
 
 from prompts import RETRY_PROMPT, SYSTEM_PROMPT, build_review_prompt
 from providers import NUM_CTX, ProviderError, ollama_ask
-from schema import REVIEW_SCHEMA, gate_failure, is_grounded, validate_review, repair_includes
+from schema import REVIEW_SCHEMA, gate_failure, is_grounded, validate_review, with_original_includes
 
 MAX_TRIES = 2  # first answer + one retry
 MAX_ANSWER_TOKENS = 3000
@@ -52,7 +52,7 @@ def review_code(code, ask_fn=ollama_ask):
             added = []
             if review["status"] == "ok" and review["rewritten_code"].strip():
                 # The 7B model often drops #include <vector>; that's a packaging slip, not the fix being wrong.
-                review["rewritten_code"], added = repair_includes(code, review["rewritten_code"])
+                review["rewritten_code"], added = with_original_includes(code, review["rewritten_code"])
             return {"review": review, "dropped": dropped, "includes_added": added, "model": result["model"], "attempts": attempt,
                     "tokens_in": tokens_in, "tokens_out": tokens_out}
         if result["finish"] == "length":
