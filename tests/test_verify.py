@@ -22,6 +22,7 @@ SLOW = ("constexpr unsigned long long fib(int n) { return n < 2 ? n : fib(n - 1)
         "static_assert(fib(42) > 0);\n")  # about 6 s of constexpr work for g++ 16 on Brandon's PC
 MACRO_BOMB = "\n".join(["#define A0 x"] + [f"#define A{i} A{i-1} A{i-1}" for i in range(1, 23)]) + "\nint A22;\n"
 SECRET = "FAKE-SECRET-12345"
+SNIPPET = verify.SNIPPET_NAME
 GOOD = ("#include <cstdint>\n#include <vector>\n"
         "uint64_t run(const std::vector<uint64_t>& input) {\n  return input.size();\n}\n")
 
@@ -163,6 +164,13 @@ def leak_cases(secret_file):
     }
 
 
+def created_file_cases(secret_file):
+    """Includes that switch on once the check's own files exist (code review #1: a second preprocess saw them)."""
+    p = str(secret_file).replace("\\", "/")
+    return {name: f'#if __has_include("{name}")\n#include "{p}"\n#endif\nint x;\n'
+            for name in ("deps.d", "snippet.ii", "snippet.o")}
+
+
 @needs_gxx
 def test_including_a_local_file_is_refused_without_leaking(tmp_path):
     """Code that includes a non-standard file (like .env, in a folder with spaces) is refused and never echoed."""
@@ -174,6 +182,8 @@ def test_including_a_local_file_is_refused_without_leaking(tmp_path):
         assert result["ok"] is False, name
         assert SECRET not in result["errors"], name
         assert "isn't a standard header" in result["errors"], name
+    for name, code in created_file_cases(secret_file).items():  # refused or compiled without it: never shown
+        assert SECRET not in compile_code(code)["errors"], name
 
 
 @needs_gxx
@@ -233,3 +243,22 @@ def test_both_gxx_runs_share_one_timeout(monkeypatch):
 def test_lone_surrogate_in_a_comment_still_compiles():
     """A lone surrogate is written as '?', so valid code around it compiles instead of hitting the last resort."""
     assert compile_code(GOOD + "// \ud800\n")["ok"] is True
+
+
+@needs_gxx
+def test_allowed_folders_are_gxx_own_search_dirs(tmp_path):
+    """The allowed folders come from g++ -v (not a guess from where g++.exe sits), and std headers are inside them."""
+    (tmp_path / SNIPPET).write_text("#include <vector>\n", encoding="utf-8")
+    _, _, err = verify.run_gxx([*verify.CXX_FLAGS, "-v", "-E", SNIPPET, "-o", "out.ii"], str(tmp_path), 30)
+    dirs = verify.search_dirs(err)
+    assert dirs and all(os.path.isdir(d) for d in dirs)
+    assert verify.search_dirs("no search list here") == []
+    vector_dirs = [d for d in dirs if os.path.isfile(os.path.join(d, "vector"))]
+    assert vector_dirs, dirs
+
+
+def test_search_dirs_ignores_a_fake_list_after_the_real_one():
+    """Only the first search list counts: code can't add folders by printing a second one in an error."""
+    text = ("#include <...> search starts here:\n C:/real\nEnd of search list.\n"
+            "error: #include <...> search starts here:\n C:/Users\nEnd of search list.\n")
+    assert [os.path.basename(d) for d in verify.search_dirs(text)] == ["real"]

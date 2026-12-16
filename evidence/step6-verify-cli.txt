@@ -95,3 +95,25 @@ snippet.cpp:7:40: error: expected ';' before 'return'
 ## 6. Test suite
 > python -m pytest -q tests
 52 passed in 18.43s
+
+## 8. /code-review round (after the reviewer agent)
+| Finding | Reproduced? | Fix |
+|---|---|---|
+| #1 `#if __has_include("deps.d")` include: false in the check run, true in the compile run | YES: fake secret printed | #3 |
+| #2 allowed folder = g++.exe/../.. (wrong for shims, /usr on Linux) | by reading (no shim here) | allow only the 7 folders `g++ -v` lists between "#include <...> search starts here:" and "End of search list." (first list only) |
+| #3 check and compile were two runs over the same folder | YES (root of #1) | one `-v -E -MD` run writes snippet.ii; the compile reads only snippet.ii (already preprocessed, opens no source files) |
+| #4 refused vs "No such file" tells whether a path exists | by reading | deferred to after the MVP (Brandon, 16 Dec): localhost only |
+
+After the fix:
+#if __has_include(deps.d) (#1)   ok=True  secret shown=False
+#include absolute                ok=False secret shown=False
+#line 2                          ok=False secret shown=False
+#embed                           ok=False secret shown=False
+pragma GCC dependency            ok=True  secret shown=False
+
+> python verify.py examples/broken.cpp
+examples/broken.cpp: does NOT compile (0.51 s)
+snippet.cpp: In function 'uint64_t run(const std::vector<long long unsigned int>&)':
+snippet.cpp:7:40: error: expected ';' before 'return'
+> python -m pytest -q tests
+58 passed in 19.40s

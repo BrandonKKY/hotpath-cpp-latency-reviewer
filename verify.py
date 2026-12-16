@@ -10,12 +10,16 @@ import tempfile
 import time
 
 GXX = "g++"
-CXX_FLAGS = ["-O2", "-std=c++20", "-pthread"]  # one list for the check and the compile: -O2 defines __OPTIMIZE__
+CXX_FLAGS = ["-O2", "-std=c++20", "-pthread", "-fmax-errors=10"]  # same for both runs: -O2 defines __OPTIMIZE__
 COMPILE_TIMEOUT_S = 30  # total for both g++ runs
 MAX_ERROR_LINES = 30  # one template error can be hundreds of lines; the page shows the first ones
 MAX_ERROR_CHARS = 4000  # g++ doesn't shorten a very long source line it quotes
 SNIPPET_NAME = "snippet.cpp"
+PREPROCESSED_NAME = "snippet.ii"  # the checked text; the compile reads only this, so it can't open other files
 PSEUDO_FILES = {SNIPPET_NAME, "<built-in>", "<command-line>"}  # names g++ -E uses for itself
+SEARCH_START = "#include <...> search starts here:"  # g++ -v prints its header folders between these two lines
+SEARCH_END = "End of search list."
+VERBOSE_PREFIXES = ("COMPILER_PATH=", "LIBRARY_PATH=", "COLLECT_GCC_OPTIONS=")  # other -v lines, not errors
 
 
 def trim_lines(text, max_lines=MAX_ERROR_LINES, max_chars=MAX_ERROR_CHARS):
@@ -80,20 +84,32 @@ def is_inside(path, root):
         return False
 
 
-def foreign_file(folder, timeout):
-    """Return the first file the code pulls in (#include, #embed, #line) from outside the compiler's folder, or None."""
-    compiler_root = os.path.dirname(os.path.dirname(os.path.realpath(shutil.which(GXX))))  # .../mingw64
-    # -E (preprocess only) with the same flags as the compile; its stderr may quote the file, so it's never shown
-    _, out, _ = run_gxx([*CXX_FLAGS, "-E", "-MD", "-MF", "deps.d", SNIPPET_NAME], folder, timeout)
-    try:
-        with open(os.path.join(folder, "deps.d"), encoding="utf-8", errors="replace") as f:
-            deps = dependency_paths(f.read())  # catches #embed, which leaves no linemarker
-    except OSError:
-        deps = []  # g++ writes no deps file when a header is missing; the compile reports that
-    for name in sorted(linemarker_files(out) | set(deps)):
-        if name not in PSEUDO_FILES and not is_inside(os.path.realpath(os.path.join(folder, name)), compiler_root):
-            return name
-    return None
+def search_dirs(verbose_err):
+    """Return the folders g++ -v lists for #include <...>; only the first list counts (later text can come from the code)."""
+    if SEARCH_START not in verbose_err:
+        return []
+    block = verbose_err.split(SEARCH_START, 1)[1].split(SEARCH_END, 1)[0]
+    return [os.path.realpath(line.strip()) for line in block.splitlines() if line.strip()]
+
+
+def preprocess(folder, timeout):
+    """Preprocess snippet.cpp into snippet.ii; return (exit code, g++ messages, first outside file used or None)."""
+    rc, _, err = run_gxx([*CXX_FLAGS, "-v", "-E", "-MD", "-MF", "deps.d", SNIPPET_NAME, "-o", PREPROCESSED_NAME],
+                         folder, timeout)
+    allowed = search_dirs(err)  # g++'s own header folders, whatever launcher or layout it is installed with
+    used = set()
+    for name, parse in (("deps.d", dependency_paths), (PREPROCESSED_NAME, linemarker_files)):
+        try:
+            with open(os.path.join(folder, name), encoding="utf-8", errors="replace") as f:
+                used |= set(parse(f.read()))  # deps.d catches #embed; linemarkers catch #include and #line
+        except OSError:
+            pass  # g++ writes neither file when a header is missing; its message says why
+    for name in sorted(used - PSEUDO_FILES):
+        if not any(is_inside(os.path.realpath(os.path.join(folder, name)), d) for d in allowed):
+            return rc, "", name  # its messages may quote that file: never shown
+    after_list = err.split(SEARCH_END, 1)[1] if SEARCH_END in err else err
+    messages = "\n".join(line for line in after_list.splitlines() if not line.startswith(VERBOSE_PREFIXES))
+    return rc, messages, None
 
 
 def compile_code(code, timeout=COMPILE_TIMEOUT_S):
@@ -109,13 +125,14 @@ def compile_code(code, timeout=COMPILE_TIMEOUT_S):
         with tempfile.TemporaryDirectory(prefix="hotpath_", ignore_cleanup_errors=True) as folder:
             with open(os.path.join(folder, SNIPPET_NAME), "w", encoding="utf-8", errors="replace") as f:
                 f.write(code)  # errors="replace": a lone surrogate like \ud800 can't be encoded
-            bad = foreign_file(folder, timeout)
+            rc, err, bad = preprocess(folder, timeout)
             if bad:
                 return {"ok": False, "seconds": time.perf_counter() - start,
                         "errors": f"Not compiled: the code uses the file {bad}, which isn't a standard header. "
                                   "Only standard headers are allowed (g++ would print that file's contents)."}
-            rc, _, err = run_gxx([*CXX_FLAGS, "-fmax-errors=10", "-c", SNIPPET_NAME, "-o", "snippet.o"], folder,
-                                 max(0.1, deadline - time.perf_counter()))  # -c: compile only, no main() yet
+            if rc == 0:  # compile exactly the text that was checked (-c: compile only, no main() yet)
+                rc, _, err = run_gxx([*CXX_FLAGS, "-c", PREPROCESSED_NAME, "-o", "snippet.o"], folder,
+                                     max(0.1, deadline - time.perf_counter()))
     except subprocess.TimeoutExpired:
         return {"ok": False, "errors": f"g++ timed out after {timeout} s and was stopped.",
                 "seconds": time.perf_counter() - start}
