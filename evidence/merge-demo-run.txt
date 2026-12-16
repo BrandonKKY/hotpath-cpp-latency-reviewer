@@ -1,0 +1,30 @@
+> python reviewer.py examples/map_orderbook.cpp
+examples/map_orderbook.cpp: status=ok, 1 findings, attempts=1, 2336 in / 710 out tokens, 18.0 s, qwen2.5-coder:7b
+message: Rewritten to use a flat array for the order book, avoiding the overhead of map operations.
+  line   9 [high  ] node_container: `std::map<double, int*, std::greater<double>> book;` Using a map for a toy order book is inefficient for a hot path. Maps are node-based containers and have high overhead compared to flat arrays or vectors.
+  DROPPED line 10 heap_alloc_in_loop: `for (uint64_t v : input) {` (keyword gate: none of new, new(, malloc, calloc, ... on or next to line 10)
+  DROPPED line 14 missing_reserve: `auto it = book.find(price);` (keyword gate: none of push_back, emplace_back, emplace(, insert( on or next to line 14)
+  DROPPED line 26 heap_alloc_in_loop: `for (auto& [price, size] : book) delete size;` (keyword gate: none of new, new(, malloc, calloc, ... on or next to line 26)
+
+> python agent.py examples/map_orderbook.cpp
+round 1 (the review's rewrite):
+   FAIL: different output on input n=1 (original 39, rewrite 0).
+round 2 (fix 1: The original code uses a map to store prices and sizes, which allows for arbitrary prices. The rewrite assumes prices are integers between 0 and 9, which is incorrect. I changed the rewrite to use a vector to store sizes directly, assuming prices are integers between 0 and 9.):
+   FAIL: different output on input n=1 (original 39, rewrite 0).
+ESCALATE: The same failure twice in a row, so the feedback isn't helping: FAIL: different output on input n=1 (original 39, rewrite 0).
+35.7 s, 3094 in / 1066 out tokens
+
+> python reviewer.py examples/stringstream_parser.cpp
+examples/stringstream_parser.cpp: status=ok, 2 findings, attempts=1, 2251 in / 490 out tokens, 12.9 s, qwen2.5-coder:7b
+message: Pre-allocate a buffer and use sprintf to build the string outside the loop, and use sscanf to parse the string outside the loop.
+  line  11 [high  ] string_building: `std::to_string(v % 100000) + "," + std::to_string(v % 1000)` String building inside a loop is slow and can cause cache misses.
+  line  12 [high  ] text_parsing: `std::stringstream ss(msg)` Parsing a string inside a loop is slow and can cause cache misses.
+
+> python agent.py examples/stringstream_parser.cpp
+round 1 (the review's rewrite):
+   FAIL: rewrite crashed on input n=1: abort() (UCRT fast-fail): usually an uncaught C++ exception (e.g. std::stoi on text that isn't a number), or a stack buffer overrun.
+round 2 (fix 1: Changed std::stoi and std::stod to std::stoull to avoid overflow and ensure correct parsing of numbers.):
+   FAIL: rewrite crashed on input n=1: abort() (UCRT fast-fail): usually an uncaught C++ exception (e.g. std::stoi on text that isn't a number), or a stack buffer overrun.
+ESCALATE: The same failure twice in a row, so the feedback isn't helping: FAIL: rewrite crashed on input n=1: abort() (UCRT fast-fail): usually an uncaught C++ exception (e.g. std::stoi on text that isn't a number), or a stack buffer overrun.
+31.1 s, 2949 in / 783 out tokens
+

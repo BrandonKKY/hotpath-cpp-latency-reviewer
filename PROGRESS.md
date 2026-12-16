@@ -1,5 +1,5 @@
 # Progress
-Status: Tier 1 + steps 7-8 + README done and pushed (main ad58290, 17 Dec). Next: slides for Day 10.
+Status: Refinement Phase 0-1 started on work/evals (17 Dec): evals, keyword gate, include fix. 7B: precision 41.7% -> 62.5%, rewrites PASS-and-faster 4 -> 6 of 12.
 
 ## Milestones (from context/HotPath_Build_Plan.md, Tier 1)
 - [x] 1 (a6e6966, pushed 16 Dec) Repo + .gitignore + .env.example + first commit + first push (done-check: `git ls-files` lists .env.example, not .env; `git ls-remote --heads origin` shows main)
@@ -12,15 +12,24 @@ Status: Tier 1 + steps 7-8 + README done and pushed (main ad58290, 17 Dec). Next
 - [x] README (e1d955a) 7 sections + tests/test_readme.py (sections in order, numbered setup, every named file exists, requirements cover every import, the verify examples give the shown verdict) + examples/map_orderbook_fast.cpp; GEMINI_API_KEY commented out in .env.example (Brandon) (done-check: `python -m pytest -q tests/test_readme.py` 7 passed, 3 fail with a heading renamed + a path broken; fresh clone + fresh venv following the README: 101 passed, page 200, all 3 examples as shown, evidence/readme-clean-run.txt)
 - [x] 8 (3efe635 agent.py, 44e0a19 refactor, M3 Optimize button; written by Claude, experiments first) review -> check -> fix up to 3x -> ACCEPT/STOP/ESCALATE (done-check: `python -m pytest -q tests` full suite; real Ollama both demos ESCALATE with 3 prompt variants, evidence/step8-agent-cli.txt; page evidence/step8-optimize.jpg)
 
+- [x] R1a (98e083a) 15 labelled eval snippets + loader that refuses bad labels (done-check: `python -m pytest -q tests/test_evals.py`; evidence/evals-snippets-selfcheck.txt: all 15 PASS against themselves)
+- [x] R1b (481f668) evals/run.py precision/recall per pattern + rewrite score (done-check: `python evals/run.py --model qwen2.5-coder:7b`; evidence/evals-baseline-7b.txt: precision 41.7%, recall 33.3%, PASS-and-faster 4/12)
+- [x] R1c (473c01f) why each rewrite failed (evidence/evals-7b-failures.txt: 3 compile_error = dropped #include <vector>, 1 crashed, 2 wrong output)
+- [x] R3 (7fb4ce1, eab1b98) keyword gate in catalog.json, dropped with reason (evidence/evals-7b-keyword-gate.txt: precision 62.5%, recall 33.3% unchanged; prototype predicted exactly this)
+- [x] R-inc (e1293e5, d9a6fef) put back #include lines the rewrite dropped (evidence/evals-7b-includes.txt: PASS 66.7%, PASS-and-faster 6/12, geo-mean 11.54x; remaining FAILs are real logic errors)
+- [ ] R2 edge-case differential inputs (sorted, reverse-sorted, all-equal, all-max, duplicates): approved, not started
+
 ## Current task
-GOAL: README (7 sections, pass/fail, GitHub due Day 9 ~17 Dec) that a stranger can follow, then Tier 2 step 8 (agent.py optimize loop).
-SYMPTOM: no README.md; .env.example offers GEMINI_API_KEY but Gemini isn't implemented yet (step 9); rewrites from the 7B model FAIL check() and nothing retries.
-WHERE: README.md (new), tests/test_readme.py (new), agent.py (new), tests/test_agent.py (new), app.py (Optimize button).
-CONSTRAINTS: README states only what works today; setup covers Python 3.10+, Ollama + `ollama pull`, WinLibs g++; agent loop max 3 rounds, stop reason ACCEPT/STOP/ESCALATE, reuses reviewer.review_code + verify.check, fake_ask in tests (no network).
-DONE-CHECK: M1 `python -m pytest -q tests/test_readme.py` + README followed in a fresh clone + fresh venv (evidence/readme-clean-run.txt). M2 `python -m pytest -q tests` + `python agent.py examples/map_orderbook.cpp` on real Ollama (evidence/step8-agent-cli.txt). M3 Optimize in the page, screenshot (evidence/step8-optimize.jpg).
-OUT OF SCOPE: Gemini fallback (step 9), chat (10), RAG/evals/Docker/MCP (Tier 3), pushing to GitHub (only when Brandon says).
+GOAL: Refinement Phase 0 (docs/REFINEMENT.md steps 1-2): measure the reviewer before improving it.
+SYMPTOM: no way to tell whether a prompt/model/gate change helps; half the 7B findings look weak by eye only; differential inputs are uniform random (no sorted/equal/max/duplicate cases).
+WHERE: evals/ (snippets, labels.json, run.py), tests/test_evals.py, bench/template.cpp + verify.CASE_NAMES, tests/test_bench.py.
+CONSTRAINTS: branch work/evals; main frozen until Day 10 is done (Brandon, 17 Dec); tests offline (fake ask/check); one commit per milestone.
+DONE-CHECK: 1a `python -m pytest -q tests/test_evals.py` (labels resolve, snippets compile), evidence/evals-snippets-selfcheck.txt. 1b `python evals/run.py --model qwen2.5-coder:7b` -> evidence/evals-baseline-7b.txt. 2 a rewrite wrong only on one new edge input FAILs naming it; full suite green; README example verdicts unchanged.
+OUT OF SCOPE: keyword gate (step 3), clang-tidy (4), bigger model (5), merging to main.
 
 ## Decisions
+- Refinement order (Brandon, 17 Dec): Phase 0, then learning mode first (phases 1-3), work mode (phase 4) after. Capstone not closed: main stays frozen, work stays on branches. qwen2.5-coder:14b download OK at step 5 (nvidia-smi: 8 GB VRAM, so 14B partly runs on CPU).
+- Evals (17 Dec): labels are {expect, allow} with anchor text, not line numbers. A finding is right only if its id is expected AND its line is within 1 of the anchor's line (right id on the wrong line = FP + FN). `allow` holds defensible overlaps in the catalog (e.g. to_string = string_building or heap_alloc_in_loop) that count neither way. Rewrite "faster" = PASS beyond the 1.35x noise band; speed-ups averaged geometrically. Snippets under 0.3 ms/call measured identical code 0.77x-1.28x, so "faster" on those is weak until step 7.
 - Provider change (16 Dec, Brandon): Ollama is primary (OLLAMA_MODEL from .env, default qwen2.5-coder:7b, pulled locally). Gemini (GEMINI_API_KEY) is an optional fallback. Claude API is not used. This replaces the Claude-primary decision in CLAUDE.md rule 5 and CAPSTONE_BRIEF.md §6/§9, which are now stale.
 - Rubric check (16 Dec): README is a pass/fail criterion but sits in Tier 3 step 15, the "drop first" slot. Treat README + requirements.txt + slides/video as non-droppable.
 - Step 3: Ollama structured output (JSON Schema in `format`), temperature 0, seed 42. In the schema, findings come before message; with message first, qwen2.5-coder:7b wrote "already efficient" and found 0 issues on both demos.
@@ -53,4 +62,4 @@ OUT OF SCOPE: Gemini fallback (step 9), chat (10), RAG/evals/Docker/MCP (Tier 3)
 - Step 8: MAX_FIXES = 3 repair calls after the review's rewrite (Day 8 reference counts the same way). A PASS that is measurably slower (< 1/1.35x) is fed back as a failure.
 
 ## Next session starts with
-Refinement: read docs/REFINEMENT.md, ask its 3 decisions (Checkpoint A), then step 1 (evals). If Day 10 isn't done yet: slides on Moodle, rehearse twice, backup video, Q&A prep first.
+Day 10 first if not done (slides by 9 am 18 Dec, rehearse map_orderbook + stringstream_parser, backup video). Then REFINEMENT step 2 (edge inputs), then the next accuracy levers, each judged by `python evals/run.py`: detectors + narrow yes/no questions (recall is the weak side: 33%), best-of-N rewrites, 14B comparison (step 5). RAG only after an oracle-note experiment shows a gain; MCP (Day 7) is the strongest course item for work use.
