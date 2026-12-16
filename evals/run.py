@@ -95,10 +95,18 @@ def rewrite_outcome(result):
     return "faster" if result["speedup"] > 1 else "slower"
 
 
+def failure_kind(result):
+    """Say why a FAILed rewrite failed: its build/run status (compile_error, crashed, ...) or the input it got wrong."""
+    status = result.get("rewrite", {}).get("status", "")
+    if status != "ran":
+        return status or "unknown"
+    return f"wrong output on {result['first_diff']}" if result.get("first_diff") else "unknown"
+
+
 def evaluate_case(case, ask_fn, check_fn, rewrites):
     """Review one snippet (and check its rewrite if asked); return its row for the report; never raises."""
     row = {"name": case["name"], "issues": bool(case["expect"]), "error": "", "dropped": 0, "marks": [],
-           "rewrite": "none", "speedup": None, "check_message": "", "seconds": 0.0}
+           "rewrite": "none", "speedup": None, "fail_kind": "", "check_message": "", "seconds": 0.0}
     start = time.perf_counter()
     try:
         out = review_code(case["code"], ask_fn)
@@ -111,6 +119,8 @@ def evaluate_case(case, ask_fn, check_fn, rewrites):
     if rewrites and review["status"] == "ok" and review["rewritten_code"].strip():
         result = check_fn(case["code"], review["rewritten_code"])
         row.update(rewrite=rewrite_outcome(result), speedup=result["speedup"], check_message=result["message"])
+        if row["rewrite"] == "fail":
+            row["fail_kind"] = failure_kind(result)
     return row
 
 
@@ -140,6 +150,7 @@ def format_report(rows, model, rewrites):
         extra += f" | {r['dropped']} dropped (ungrounded)" if r["dropped"] else ""
         if rewrites:
             extra += f" | rewrite {r['rewrite']}" + (f" {r['speedup']:.2f}x" if r["speedup"] else "")
+            extra += f" ({r['fail_kind']})" if r["fail_kind"] else ""
         out.append(f"  {r['name']:28} {r['seconds']:5.1f} s  {marks}{extra}")
     counts = tally(rows)
     out += ["", "Per pattern:", f"  {'pattern':26} {'TP':>3} {'FP':>3} {'FN':>3}  precision  recall"]
@@ -164,6 +175,14 @@ def format_report(rows, model, rewrites):
                 f"  PASS: {ratio(kinds['faster'] + kinds['same'] + kinds['slower'], n)}   "
                 f"PASS and faster (beyond the {verify.NOISE_BAND}x noise band): {ratio(kinds['faster'], n)}   "
                 f"geometric mean speed-up of those: " + (f"{geo:.2f}x" if geo else "-")]
+        fails = [r for r in issue_rows if r["rewrite"] == "fail"]
+        if fails:
+            kinds = {}
+            for r in fails:
+                kind = r["fail_kind"].split(" on ")[0]  # "wrong output on n=7" and "... on n=1" are one kind
+                kinds[kind] = kinds.get(kind, 0) + 1
+            out.append("  Why rewrites failed: " + ", ".join(f"{v} {k}" for k, v in sorted(kinds.items())))
+            out += [f"    {r['name']}: {r['check_message'].splitlines()[0][:160]}" for r in fails]
     secs = [r["seconds"] for r in rows]
     out += ["", f"Seconds per review: mean {sum(secs) / len(secs):.1f}, max {max(secs):.1f}"]
     return "\n".join(out)

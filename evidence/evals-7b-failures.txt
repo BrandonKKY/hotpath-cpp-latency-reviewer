@@ -1,0 +1,50 @@
+> python evals/run.py --model qwen2.5-coder:7b   (2026-12-17 01:55, before the keyword gate, failures classified)
+model qwen2.5-coder:7b: 15 snippets (12 with issues, 3 clean). A finding is right if its id is labelled and its line is within 1 of the labelled line.
+
+Per snippet:
+  c01_clean_weighted_sum         9.4 s  no findings | rewrite same 1.05x
+  c02_clean_top10                6.5 s  no findings | rewrite same 0.96x
+  c03_clean_histogram            6.0 s  no findings | rewrite same 0.97x
+  e01_map_orderbook             16.9 s  TP node_container@9, FP heap_alloc_in_loop@10, FP missing_reserve@14, FP heap_alloc_in_loop@26, FN heap_alloc_in_loop | rewrite fail (wrong output on n=1)
+  e02_stringstream_parser       12.4 s  TP string_building@11, TP text_parsing@12 | rewrite fail (crashed)
+  e03_missing_reserve            5.8 s  FN missing_reserve | rewrite fail (wrong output on n=7)
+  e04_copy_by_value              7.5 s  FN copy_by_value | rewrite faster 42.02x
+  e05_redundant_work             7.8 s  FP expensive_division@9, FN redundant_work_in_loop | rewrite faster 4.87x
+  e06_expensive_division         6.4 s  FN expensive_division | rewrite same 0.85x
+  e07_hash_map_misuse            9.2 s  TP hash_map_misuse@7 | rewrite fail (compile_error)
+  e08_exceptions                 8.9 s  FN exceptions_on_hot_path | 1 dropped (ungrounded) | rewrite fail (compile_error)
+  e09_std_function               7.1 s  FN std_function_overhead | rewrite fail (compile_error)
+  e10_shared_ptr_copy           13.9 s  FP missing_reserve@16, FP shared_ptr_copy@17, TP shared_ptr_copy@20 | rewrite faster 5.21x
+  e11_aos_vs_soa                10.2 s  FP heap_alloc_in_loop@10, FN aos_vs_soa | rewrite same 1.03x
+  e12_heap_alloc_scratch         7.2 s  FN heap_alloc_in_loop, FN missing_reserve | rewrite faster 3.89x
+
+Per pattern:
+  pattern                     TP  FP  FN  precision  recall
+  aos_vs_soa                   0   0   1         -    0.0%
+  copy_by_value                0   0   1         -    0.0%
+  exceptions_on_hot_path       0   0   1         -    0.0%
+  expensive_division           0   1   1       0.0%    0.0%
+  hash_map_misuse              1   0   0     100.0%  100.0%
+  heap_alloc_in_loop           0   3   2       0.0%    0.0%
+  missing_reserve              0   2   2       0.0%    0.0%
+  node_container               1   0   0     100.0%  100.0%
+  redundant_work_in_loop       0   0   1         -    0.0%
+  shared_ptr_copy              1   1   0      50.0%  100.0%
+  std_function_overhead        0   0   1         -    0.0%
+  string_building              1   0   0     100.0%  100.0%
+  text_parsing                 1   0   0     100.0%  100.0%
+  ALL                          5   7  10      41.7%   33.3%
+
+Clean snippets: 0 finding(s), all false positives.
+
+Rewrites on the 12 snippets with issues: 4 faster, 2 same, 0 slower, 6 fail, 0 error, 0 none
+  PASS:  50.0%   PASS and faster (beyond the 1.35x noise band):  33.3%   geometric mean speed-up of those: 8.03x
+  Why rewrites failed: 3 compile_error, 1 crashed, 2 wrong output
+    e01_map_orderbook: FAIL: different output on input n=1 (original 39, rewrite 0).
+    e02_stringstream_parser: FAIL: rewrite crashed on input n=1: abort() (UCRT fast-fail): usually an uncaught C++ exception (e.g. std::stoi on text that isn't a number), or a stack buffer 
+    e03_missing_reserve: FAIL: different output on input n=7 (original 1211336128, rewrite 3389375142).
+    e07_hash_map_misuse: FAIL: the rewrite does not build: snippet.cpp:5:25: error: 'vector' in namespace 'std' does not name a template type
+    e08_exceptions: FAIL: the rewrite does not build: snippet.cpp:11:25: error: 'vector' in namespace 'std' does not name a template type
+    e09_std_function: FAIL: the rewrite does not build: snippet.cpp:4:25: error: 'vector' in namespace 'std' does not name a template type
+
+Seconds per review: mean 9.0, max 16.9

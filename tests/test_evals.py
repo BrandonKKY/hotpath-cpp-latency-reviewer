@@ -9,8 +9,8 @@ import pytest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from evals.run import (LabelError, evaluate_case, format_report, load_cases, main, rewrite_outcome,  # noqa: E402
-                       score_findings)
+from evals.run import (LabelError, evaluate_case, failure_kind, format_report, load_cases, main,  # noqa: E402
+                       rewrite_outcome, score_findings)
 import providers  # noqa: E402
 from providers import ProviderError  # noqa: E402
 from verify import compile_code  # noqa: E402
@@ -181,6 +181,24 @@ def test_main_unknown_snippet_name_is_a_clear_error(capsys, monkeypatch):
 
 def test_report_uses_the_geometric_mean_of_real_speed_ups():
     """Speed-ups are ratios, so they are averaged geometrically: 2x and 8x give 4x, not 5x."""
-    rows = [{"name": n, "issues": True, "error": "", "dropped": 0, "marks": [], "rewrite": "faster", "speedup": s,
+    rows = [{"name": n, "issues": True, "error": "", "dropped": 0, "marks": [], "rewrite": "faster", "speedup": s, "fail_kind": "", "check_message": "",
              "seconds": 1.0} for n, s in (("a", 2.0), ("b", 8.0))]
     assert "geometric mean speed-up of those: 4.00x" in format_report(rows, "m", rewrites=True)
+
+
+@pytest.mark.parametrize("rewrite, first_diff, expected", [
+    ({"status": "compile_error"}, None, "compile_error"), ({"status": "crashed"}, None, "crashed"),
+    ({"status": "ran"}, "n=7", "wrong output on n=7"), ({"status": "ran"}, "timed inputs", "wrong output on timed inputs")])
+def test_failure_kind_names_the_build_status_or_the_input(rewrite, first_diff, expected):
+    """A FAIL is either a build/run problem or a wrong answer on a named input; the report needs which."""
+    assert failure_kind({"rewrite": rewrite, "first_diff": first_diff}) == expected
+
+
+def test_report_groups_rewrite_failures_by_kind():
+    """Two wrong-output FAILs on different inputs are one kind; each snippet's check message is listed."""
+    rows = [{"name": n, "issues": True, "error": "", "dropped": 0, "marks": [], "rewrite": "fail", "speedup": None,
+             "fail_kind": k, "check_message": f"FAIL: {k}", "seconds": 1.0}
+            for n, k in (("a", "wrong output on n=7"), ("b", "wrong output on n=1"), ("c", "compile_error"))]
+    report = format_report(rows, "m", rewrites=True)
+    assert "Why rewrites failed: 1 compile_error, 2 wrong output" in report
+    assert "    c: FAIL: compile_error" in report
