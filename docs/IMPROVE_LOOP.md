@@ -40,6 +40,8 @@ One round = one improvement, judged by numbers, on branch `work/improve-loop`.
 - Keep a change the evals didn't support.
 
 ## Needs Brandon
+- (answered 17 Dec, before sleep) Item 10: adding the `mcp` package to requirements.txt on this branch is APPROVED. Item 7: run the 14B comparison and recommend; the model choice stays Brandon's.
+- Unattended night: permissions are pre-allowed in .claude/settings.local.json; push/merge/reset --hard/switching to main are denied. Don't ask, don't wait: if something needs Brandon, log it here and move to the next item.
 
 ## Loop log
 - R1 held-out set: KEPT (743d5d7). 6 snippets labelled before any model run. Held-out baseline (gate + includes): precision 100% (3 TP 0 FP), recall 50% (3 FN), PASS 60%, PASS-and-faster 1/5. 2 compile_errors whose real error is hidden (report shows only g++'s "In function" line) -> add to queue: show the first "error:" line. evidence/loop-1-heldout-baseline.txt
