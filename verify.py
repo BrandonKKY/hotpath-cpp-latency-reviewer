@@ -155,7 +155,181 @@ def compile_code(code, timeout=COMPILE_TIMEOUT_S):
     return {"ok": ok, "errors": errors, "seconds": time.perf_counter() - start}
 
 
+ROOT = os.path.dirname(os.path.abspath(__file__))
+TEMPLATE = os.path.join(ROOT, "bench", "template.cpp")  # trusted harness with main(); see its comments
+BENCH_INCLUDE = os.path.join(ROOT, "patterns")  # bench.hpp: random_input, median_ns, do_not_optimize
+TIME_N = 65536  # timed input size: ~3 ms (map demo) to ~18 ms (stringstream demo) per call on Brandon's PC
+REPS = 15  # median of 15 calls per run
+BENCH_ROUNDS = 5  # runs per version, alternating; the best median is kept (identical code: worst 1.10x apart)
+NOISE_BAND = 1.15  # speed-ups between 1/1.15 and 1.15 are reported as "within noise"
+RUN_TIMEOUT_S = 60  # total for running both versions
+RUN_SIGNATURE = "uint64_t run(const std::vector<uint64_t>& input)"
+# Outside calls a snippet may not make (matched on nm -C -u names): shell, files, environment, loading code,
+# network, raw output handles, threads. Checking the compiled object also catches macro tricks.
+FORBIDDEN = re.compile(r"^(?:__imp_)?(?:_?w?system|_?w?popen|_?w?fopen(?:_s)?|_?w?freopen|_?w?open|_?w?sopen\w*|creat|"
+                       r"_?w?remove|_?w?rename|_?unlink|_?w?rmdir|_?w?mkdir|_?w?getenv(?:_s)?|_?w?dupenv_s|_?w?putenv|"
+                       r"_?write|_?dup2?|_?fdopen|_get_osfhandle|_?exec\w*|_?spawn\w*|CreateProcess\w*|"
+                       r"ShellExecute\w*|WinExec|LoadLibrary\w*|GetProcAddress|dlopen|dlsym|VirtualProtect\w*|"
+                       r"VirtualAlloc\w*|socket|connect|WSA\w*|CreateFile\w*|DeleteFile\w*|MoveFile\w*|CopyFile\w*|"
+                       r"WriteFile|GetStdHandle|GetCommandLine\w*|__p___w?argv|__w?argv|CreateThread|_beginthread\w*|"
+                       r"pthread_create)$"
+                       r"|basic_filebuf|__basic_file|std::filesystem::|std::thread::|std::jthread")
+CRASH_CODES = {0xC0000005: "access violation (bad pointer or index out of range)", 0xC00000FD: "stack overflow",
+               0xC0000094: "integer divide by zero", 0xC0000409: "stack buffer overrun or abort()",
+               3: "abort(), usually an uncaught C++ exception (e.g. std::stoi on text that isn't a number)"}
+DIFF_HINT = "different output"
+
+
+def forbidden_imports(folder, timeout):
+    """Return the forbidden outside functions snippet.o calls, from nm -C -u (empty list if none)."""
+    nm = shutil.which("nm", path=os.path.dirname(shutil.which(GXX))) or shutil.which("nm")
+    if nm is None:
+        return ["(nm not found next to g++, so the calls can't be checked)"]
+    _, out, _ = run_cmd([nm, "-C", "-u", "snippet.o"], folder, timeout)
+    names = [line.split(None, 1)[1] if " " in line.strip() else line.strip() for line in out.splitlines() if line.strip()]
+    return sorted({n for n in (x.strip() for x in names) if FORBIDDEN.search(n)})
+
+
+def crash_reason(rc):
+    """Describe a non-zero exit code of the harness in words."""
+    code = rc & 0xFFFFFFFF
+    if rc < 0:
+        return f"killed by signal {-rc}"
+    return CRASH_CODES.get(code, f"exit code {code:#x}" if code > 255 else f"exit code {code}")
+
+
+def parse_output(out):
+    """Turn harness lines into (cases [(name, value)], times [ns], name of the case that started but never finished)."""
+    cases, times, started = [], [], None
+    for line in out.splitlines():
+        parts = line.split("|")
+        if parts[0] == "START" and len(parts) == 2:
+            started = parts[1]
+        elif parts[0] == "CASE" and len(parts) == 3:
+            cases.append((parts[1], parts[2]))
+            started = None
+        elif parts[0] == "TIME" and len(parts) == 2:
+            times.append(float(parts[1]))
+    return cases, times, started
+
+
+def build_version(code, folder, template_obj, deadline):
+    """Compile, check imports and link one version into folder/bench.exe; return {"status", "errors"}."""
+    if not isinstance(code, str) or not code.strip():
+        return {"status": "no_code", "errors": "No code."}
+    ok, errors = build_object(code, folder, deadline)
+    if not ok:
+        return {"status": "compile_error", "errors": errors}
+    bad = forbidden_imports(folder, max(0.1, deadline - time.perf_counter()))
+    if bad:
+        return {"status": "refused", "errors": "Not run: the code calls " + ", ".join(bad[:5]) +
+                ". Only computation is allowed (no shell, files, environment, threads or raw output)."}
+    rc, _, err = run_gxx([*CXX_FLAGS, template_obj, "snippet.o", "-o", "bench.exe"], folder,
+                         max(0.1, deadline - time.perf_counter()))
+    if rc != 0:
+        if "undefined reference to `run(" in err:
+            return {"status": "link_error", "errors": f"The code must define {RUN_SIGNATURE}."}
+        return {"status": "link_error", "errors": trim_lines(err)}
+    return {"status": "built", "errors": ""}
+
+
+def run_version(folder, version, timeout):
+    """Run folder/bench.exe once and add its cases and time to version; returns False if it crashed or timed out."""
+    try:
+        rc, out, _ = run_cmd([os.path.join(folder, "bench.exe")], folder, timeout)
+    except subprocess.TimeoutExpired:
+        version.update(status="timeout", errors=f"Stopped: run() didn't finish within {timeout:.0f} s.")
+        return False
+    cases, times, started = parse_output(out)
+    if rc != 0 or not times:
+        where = f" on input {started}" if started else ""
+        version.update(status="crashed", errors=f"Crashed{where}: {crash_reason(rc)}.")
+        return False
+    version.setdefault("cases", cases)
+    version.setdefault("times", []).extend(times)
+    version["status"] = "ran"
+    return True
+
+
+def check(original, rewrite, timeout=COMPILE_TIMEOUT_S, run_timeout=RUN_TIMEOUT_S):
+    """Build, run, compare and time both versions; return a dict for the page (see README); never raises."""
+    start = time.perf_counter()
+    result = {"original": {"status": "no_code", "errors": ""}, "rewrite": {"status": "no_code", "errors": ""},
+              "verdict": None, "first_diff": None, "original_ns": None, "rewrite_ns": None, "speedup": None,
+              "within_noise": None, "message": "", "seconds": 0.0}
+    if shutil.which(GXX) is None:
+        result["message"] = f"{GXX} wasn't found on PATH. Install g++ (WinLibs on Windows) and restart the app."
+        return result
+    try:
+        with tempfile.TemporaryDirectory(prefix="hotpath_", ignore_cleanup_errors=True) as root:
+            result["message"] = bench_in(root, original, rewrite, result, start + timeout, run_timeout)
+    except subprocess.TimeoutExpired:
+        result["message"] = f"g++ timed out after {timeout} s and was stopped."
+    except Exception as e:  # last resort: callers rely on "never raises"
+        result["message"] = f"Unexpected error while checking: {type(e).__name__}: {e}"
+    result["seconds"] = time.perf_counter() - start
+    return result
+
+
+def bench_in(root, original, rewrite, result, deadline, run_timeout):
+    """Do the work of check() inside the temp folder root, filling result; return the summary message."""
+    template_obj = os.path.join(root, "template.o")
+    rc, _, err = run_gxx([*CXX_FLAGS, "-I", BENCH_INCLUDE, f"-DTIME_N={TIME_N}", f"-DREPS={REPS}", "-c", TEMPLATE,
+                          "-o", template_obj], root, max(0.1, deadline - time.perf_counter()))
+    if rc != 0:
+        return "The harness bench/template.cpp didn't compile:\n" + trim_lines(err)
+    folders = {}
+    for key, code in (("original", original), ("rewrite", rewrite)):
+        folders[key] = os.path.join(root, key)
+        os.mkdir(folders[key])
+        result[key] = build_version(code, folders[key], template_obj, deadline)
+    built = [k for k in folders if result[k]["status"] == "built"]
+    run_deadline = time.perf_counter() + run_timeout
+    for key in built:  # first run: correctness (and one timing)
+        run_version(folders[key], result[key], max(0.1, run_deadline - time.perf_counter()))
+    orig, new = result["original"], result["rewrite"]
+    if orig["status"] != "ran" or new["status"] not in ("ran", "crashed", "timeout"):
+        return "Nothing to compare: " + ("the original didn't run." if orig["status"] != "ran" else "no rewrite ran.")
+    if new["status"] != "ran":
+        result["verdict"] = "FAIL"
+        return f"FAIL: rewrite {new['errors'][0].lower()}{new['errors'][1:]}"
+    for (name, a), (_, b) in zip(orig["cases"], new["cases"]):
+        if a != b:
+            result.update(verdict="FAIL", first_diff=name)
+            return f"FAIL: {DIFF_HINT} on input {name} (original {a}, rewrite {b})."
+    for _ in range(BENCH_ROUNDS - 1):  # same output everywhere: time both, alternating
+        for key in ("original", "rewrite"):
+            if not run_version(folders[key], result[key], max(0.1, run_deadline - time.perf_counter())):
+                result["verdict"] = "FAIL"
+                return f"FAIL: the {key} {result[key]['status']} while timing ({result[key]['errors']})"
+    result["original_ns"], result["rewrite_ns"] = min(orig["times"]), min(new["times"])
+    result["speedup"] = result["original_ns"] / max(result["rewrite_ns"], 1.0)
+    result["within_noise"] = 1 / NOISE_BAND <= result["speedup"] <= NOISE_BAND
+    result["verdict"] = "PASS"
+    return f"PASS: same output on all {len(orig['cases'])} inputs."
+
+
 if __name__ == "__main__":
+    if len(sys.argv) == 4 and sys.argv[1] == "--bench":
+        try:
+            sources = []
+            for p in sys.argv[2:]:
+                with open(p, encoding="utf-8") as f:
+                    sources.append(f.read())
+        except (OSError, UnicodeDecodeError) as e:
+            sys.exit(f"Error: couldn't read a file: {e}")
+        r = check(*sources)
+        for key, path in (("original", sys.argv[2]), ("rewrite", sys.argv[3])):
+            v = r[key]
+            ns = f", best median {min(v['times']) / 1e6:.3f} ms" if v.get("times") else ""
+            print(f"{key:8} {path}: {v['status']}{ns}")
+            if v["errors"]:
+                print("   " + v["errors"].replace("\n", "\n   "))
+        if r["speedup"]:
+            noise = " (within noise)" if r["within_noise"] else ""
+            print(f"speed-up: {r['speedup']:.2f}x{noise}")
+        print(f"{r['message']} ({r['seconds']:.1f} s)")
+        sys.exit(0)
     path = sys.argv[1] if len(sys.argv) > 1 else "examples/map_orderbook.cpp"
     try:
         with open(path, encoding="utf-8") as f:
