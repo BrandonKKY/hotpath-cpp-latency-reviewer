@@ -38,6 +38,7 @@ OUT OF SCOPE: bench/template.cpp, equivalence check, timing (step 7); retry on c
 - Step 6: compile is `-c` only (no main, no run); the original is compiled too, because the 7B model answers not_cpp for broken.cpp with no rewrite. The compile is chained with `.then` so it runs even when Ollama is down.
 - Step 6 open policy choices for Brandon: do warnings (e.g. -Wreturn-type, a missing return is UB) count as a failure? How many error lines to show (now 30 lines / 4000 chars)?
 - Step 6 observation: the map_orderbook rewrite compiles but is still wrong (`price < max_levels` never true, prices ~100), and the not_cpp message ("Please paste valid C++ code") is misleading for broken C++. Compiles != correct: that's step 7.
+- Step 6 /code-review (16 Dec): the guard checked one g++ run and compiled in another, so `__has_include("deps.d")` leaked a file. Now one `-v -E` run writes snippet.ii, the compile reads only that, and allowed folders are g++ -v's own search list. #4 (path-exists oracle) deferred to after the MVP: docs/ROADMAP.md #12.
 
 ## Next session starts with
 Tier 2 step 7: bench/template.cpp (main that builds one deterministic input, calls both run() versions, checks equal output, times median of N), compile+link+run from verify.py, "AI claimed / measured" table in the page. Reuse verify.run_gxx (tree kill, deadline) and the foreign-file check for both sources. Then README (non-droppable).

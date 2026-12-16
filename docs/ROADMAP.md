@@ -16,6 +16,7 @@ using a local model. This is what a version usable on the job would add, in prio
 | 9 | **Realistic input** (replayed market data) | Branch-prediction wins on random data can vanish on real feeds |
 | 10 | **Diff / PR review mode** and an **MCP server** for the IDE | Fits the normal review workflow instead of copy-paste |
 | 11 | **Linux + gcc/clang toolchains**, pinned cores, repeated runs | Matches production; laptop timings are noisy |
+| 12 | **One message for refused and missing include paths** (/code-review #4, deferred 16 Dec until after the MVP) | Today "isn't a standard header" vs g++'s "No such file" tells a page user whether a path exists on the machine; only matters once the page is reachable by others |
 
 **Rule for using it at work:** firm code only goes into the tool with the firm's approval, and only
 with a local model (Ollama), so no code leaves the machine.
