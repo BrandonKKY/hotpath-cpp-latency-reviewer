@@ -1,5 +1,5 @@
 # Progress
-Status: Tier 1 done + step 7. The page reviews C++, then builds, runs, compares and times the original and the rewrite (PASS/FAIL + AI expected vs measured).
+Status: Tier 1 + steps 7-8 + README done and pushed (main ad58290, 17 Dec). Next: slides for Day 10.
 
 ## Milestones (from context/HotPath_Build_Plan.md, Tier 1)
 - [x] 1 (a6e6966, pushed 16 Dec) Repo + .gitignore + .env.example + first commit + first push (done-check: `git ls-files` lists .env.example, not .env; `git ls-remote --heads origin` shows main)
@@ -49,7 +49,8 @@ OUT OF SCOPE: Gemini fallback (step 9), chat (10), RAG/evals/Docker/MCP (Tier 3)
 ## Decisions (step 8)
 - Step 8 experiment (17 Dec): repair prompt A (failure only, temp 0), B (+ input range, trace-by-hand), C (B + temp 0.7). All ESCALATE on both demos with qwen2.5-coder:7b; A kept (simplest, repeatable). Open choice for Brandon: a stronger fix model (Gemini, step 9) vs accept ESCALATE as the demo story ("the AI isn't trusted").
 - /code-review (17 Dec, Brandon: fix before merge): an address-keyed cache faked a speed-up because timed calls rotated over 4 inputs. Now 16 distinct live inputs, one per call (1 warm-up + 15). Re-measured: identical code worst 1.11x in 10 trials; flat-array fix still PASS ~62x.
+- Claude provider tried and dropped (17 Dec, Brandon): branch work/claude-provider worked but the API account has no credit; staying free on Ollama. Branch deleted, .env holds no Anthropic key. CLAUDE.md rule 5 stands.
 - Step 8: MAX_FIXES = 3 repair calls after the review's rewrite (Day 8 reference counts the same way). A PASS that is measurably slower (< 1/1.35x) is fed back as a failure.
 
 ## Next session starts with
-Checkpoint B for branch work/readme-agent (README, agent.py, Optimize button), then push main before Day 9. Then step 9 (Gemini fallback) or slides.
+1. Check the GitHub repo is public. 2. Slides (4-5) on Moodle by 9 am Fri 18 Dec. 3. Rehearse the demo twice (map_orderbook, stringstream_parser, Optimize, broken.cpp / non-C++). 4. Record the backup video. 5. Q&A prep. Optional after that: ROADMAP #2 keyword gate (weak findings), step 9 Gemini fallback.
