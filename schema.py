@@ -156,15 +156,55 @@ def squash(text):
 INCLUDE_RE = re.compile(r"^[ \t]*#[ \t]*include[ \t]*[<\"][^>\"\n]+[>\"]", re.M)  # one #include <...> or "..." line
 
 
+HEADER_DIRECTIVES = ("#define", "#undef", "#include", "#pragma")  # may sit above the put-back headers
+
+
+def top_level_includes(code):
+    """Return the #include lines that always take effect: not inside #if/#ifdef blocks or /* */ comments."""
+    found, depth, in_comment = [], 0, False
+    for line in code.splitlines():
+        text = line.strip()
+        if not in_comment and text.startswith("#"):
+            directive = squash(text[1:])
+            if directive.startswith("if"):  # #if, #ifdef, #ifndef
+                depth += 1
+            elif directive.startswith("endif"):
+                depth = max(depth - 1, 0)
+            elif depth == 0 and INCLUDE_RE.match(line):
+                found.append(text)
+        if in_comment:
+            in_comment = "*/" not in line
+        elif "/*" in code_only(line):
+            in_comment = "*/" not in line[line.index("/*"):]
+    return found
+
+
+def insertion_line(rewrite):
+    """Return the line index just after the rewrite's leading #define/#undef/#include/#pragma lines (blanks and // comments may sit among them)."""
+    after = 0
+    for i, line in enumerate(rewrite.splitlines()):
+        text = line.strip()
+        if squash(text).startswith(HEADER_DIRECTIVES):
+            after = i + 1
+        elif text and not text.startswith("//"):
+            break
+    return after
+
+
 def with_original_includes(original, rewrite):
-    """Put back at the top any #include line of the original that the rewrite dropped; return (code, lines added)."""
-    have = {squash(line) for line in INCLUDE_RE.findall(rewrite)}
+    """Put back any top-level #include of the original that the rewrite dropped; return (code, lines added)."""
+    have = {squash(line) for line in INCLUDE_RE.findall(rewrite)}  # an include anywhere in the rewrite counts
     added = []
-    for line in INCLUDE_RE.findall(original):
-        if squash(line) not in have:  # headers only declare things, so adding one can't change what run() computes
-            added.append(line.strip())
+    for line in top_level_includes(original):
+        if squash(line) not in have:
+            added.append(line)
             have.add(squash(line))
-    return ("\n".join(added) + "\n" + rewrite if added else rewrite), added
+    if not added:
+        return rewrite, []
+    # After a leading #define NDEBUG or _USE_MATH_DEFINES, so the macro still applies to the added headers.
+    lines = rewrite.splitlines()
+    at = insertion_line(rewrite)
+    return "\n".join(lines[:at] + added + lines[at:]) + ("\n" if rewrite.endswith("\n") else ""), added
 
 
 MIN_EVIDENCE_CHARS = 6  # quotes like "for", "{" or "return" match almost anything

@@ -254,10 +254,27 @@ def test_review_drops_a_gated_finding_and_says_why():
 ORIGINAL = "#include <cstdint>\n#include <vector>\n\n" + CODE
 
 
-def test_dropped_include_is_put_back_at_the_top():
+def test_dropped_include_is_put_back_after_the_rewrites_own_includes():
     """The 7B model's most common FAIL (3 of 6 in the evals): the rewrite lost #include <vector>."""
     code, added = with_original_includes(ORIGINAL, "#include <cstdint>\n" + CODE)
-    assert added == ["#include <vector>"] and code == "#include <vector>\n#include <cstdint>\n" + CODE
+    assert added == ["#include <vector>"] and code == "#include <cstdint>\n#include <vector>\n" + CODE
+
+
+def test_put_back_goes_below_a_leading_define_so_the_macro_still_applies():
+    """#define NDEBUG or _USE_MATH_DEFINES must stay above every header, including the added one."""
+    code, _ = with_original_includes(ORIGINAL, "#define _USE_MATH_DEFINES\n#include <cstdint>\n\n" + CODE)
+    assert code.splitlines()[:3] == ["#define _USE_MATH_DEFINES", "#include <cstdint>", "#include <vector>"]
+
+
+@pytest.mark.parametrize("hidden", [
+    "#ifdef _MSC_VER\n#include <windows.h>\n#endif\n",   # conditional: may not apply on this compiler
+    "#if 0\n#  include <windows.h>\n#endif\n",           # switched off
+    "/* old version:\n#include <windows.h>\n*/\n"])     # inside a block comment
+def test_conditional_or_commented_includes_are_not_put_back(hidden):
+    """Only includes that always take effect are copied: windows.h would add min/max macros the rewrite never had."""
+    original = "#include <cstdint>\n" + hidden + "#include <vector>\n" + CODE
+    _, added = with_original_includes(original, "#include <cstdint>\n" + CODE)
+    assert added == ["#include <vector>"]
 
 
 def test_includes_already_there_are_not_duplicated_whatever_the_spacing():
@@ -278,4 +295,11 @@ def test_review_puts_back_dropped_includes_and_reports_them():
     answer = json.dumps({"status": "ok", "findings": [], "message": "m", "rewritten_code": "#include <cstdint>\n" + CODE})
     out = review_code(ORIGINAL, ask_fn=scripted_ask(answer))
     assert out["includes_added"] == ["#include <vector>"]
-    assert out["review"]["rewritten_code"].startswith("#include <vector>\n")
+    assert out["review"]["rewritten_code"].startswith("#include <cstdint>\n#include <vector>\n")
+
+
+def test_not_cpp_review_gets_no_put_back():
+    """A not_cpp answer is never checked, so its rewritten_code is left exactly as the model sent it."""
+    answer = json.dumps({"status": "not_cpp", "findings": [], "message": "Paste C++.", "rewritten_code": "x"})
+    out = review_code(ORIGINAL, ask_fn=scripted_ask(answer))
+    assert out["includes_added"] == [] and out["review"]["rewritten_code"] == "x"
