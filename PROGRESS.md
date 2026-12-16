@@ -62,4 +62,4 @@ OUT OF SCOPE: keyword gate (step 3), clang-tidy (4), bigger model (5), merging t
 - Step 8: MAX_FIXES = 3 repair calls after the review's rewrite (Day 8 reference counts the same way). A PASS that is measurably slower (< 1/1.35x) is fed back as a failure.
 
 ## Next session starts with
-Day 10 first if not done (slides by 9 am 18 Dec, rehearse map_orderbook + stringstream_parser, backup video). Then REFINEMENT step 2 (edge inputs), then the next accuracy levers, each judged by `python evals/run.py`: detectors + narrow yes/no questions (recall is the weak side: 33%), best-of-N rewrites, 14B comparison (step 5). RAG only after an oracle-note experiment shows a gain; MCP (Day 7) is the strongest course item for work use.
+Day 10 first if not done (slides by 9 am 18 Dec, rehearse map_orderbook + stringstream_parser, record the 56x map_orderbook run: the demo verdict varies run to run). The improve loop finished on `work/improve-loop` (see the end of docs/IMPROVE_LOOP.md): decide whether to merge it into main, and run the 14B comparison yourself (the loop's run was stopped for low memory).
