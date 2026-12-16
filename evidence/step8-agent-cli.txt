@@ -14,3 +14,33 @@ round 2 (fix 1: Changed std::stoi and std::stod to std::stoull to avoid overflow
    FAIL: rewrite crashed on input n=1: abort() (UCRT fast-fail): usually an uncaught C++ exception (e.g. std::stoi on text that isn't a number), or a stack buffer overrun.
 ESCALATE: The same failure twice in a row, so the feedback isn't helping: FAIL: rewrite crashed on input n=1: abort() (UCRT fast-fail): usually an uncaught C++ exception (e.g. std::stoi on text that isn't a number), or a stack buffer overrun.
 32.7 s, 2949 in / 783 out tokens
+
+# Repair-prompt experiment (same day, 3 variants, both demos; full outputs were long, summary lines kept)
+## A baseline (committed): failure message only, temperature 0 -> both ESCALATE (above)
+## B + input description ('uniform in [0, 2^32), sizes 0/1/7/1000/65536') + 'trace one value by hand, don't resend the same code', temperature 0
+/tmp/b1.txt:round 1 (the review's rewrite):
+/tmp/b1.txt:   FAIL: different output on input n=1 (original 39, rewrite 0).
+/tmp/b1.txt:round 2 (fix 1: The original code uses a map to store prices and sizes, which allows for arbitrary precision and sorting. The rewrite uses a vector to store sizes, which limits the number of levels to 10 and avoids sorting. The 
+/tmp/b1.txt:   FAIL: different output on input n=1 (original 39, rewrite 0).
+/tmp/b1.txt:ESCALATE: The model sent back a rewrite it had already tried. A person should look at it.
+/tmp/b1.txt:57.7 s, 3172 in / 1080 out tokens
+/tmp/b2.txt:round 1 (the review's rewrite):
+/tmp/b2.txt:   FAIL: rewrite crashed on input n=1: abort() (UCRT fast-fail): usually an uncaught C++ exception (e.g. std::stoi on text that isn't a number), or a stack buffer overrun.
+/tmp/b2.txt:round 2 (fix 1: Changed std::stoi and std::stod to std::stoull to avoid overflow and ensure correct parsing of the input values.):
+/tmp/b2.txt:   FAIL: rewrite crashed on input n=1: abort() (UCRT fast-fail): usually an uncaught C++ exception (e.g. std::stoi on text that isn't a number), or a stack buffer overrun.
+/tmp/b2.txt:ESCALATE: The same failure twice in a row, so the feedback isn't helping: FAIL: rewrite crashed on input n=1: abort() (UCRT fast-fail): usually an uncaught C++ exception (e.g. std::stoi on text that isn't a number), or a stack b
+/tmp/b2.txt:46.5 s, 3035 in / 785 out tokens
+## C = B + temperature 0.7 on fix calls
+/tmp/c1.txt:round 1 (the review's rewrite):
+/tmp/c1.txt:   FAIL: different output on input n=1 (original 39, rewrite 0).
+/tmp/c1.txt:round 2 (fix 1: The original code used a map to store prices and sizes, allowing for prices greater than 10, which were not accounted for in the final total. The rewritten code uses a vector with a fixed size of 10, ensuring tha
+/tmp/c1.txt:   FAIL: different output on input n=1 (original 39, rewrite 0).
+/tmp/c1.txt:ESCALATE: The model sent back a rewrite it had already tried. A person should look at it.
+/tmp/c1.txt:46.0 s, 3172 in / 1055 out tokens
+/tmp/c2.txt:round 1 (the review's rewrite):
+/tmp/c2.txt:   FAIL: rewrite crashed on input n=1: abort() (UCRT fast-fail): usually an uncaught C++ exception (e.g. std::stoi on text that isn't a number), or a stack buffer overrun.
+/tmp/c2.txt:round 2 (fix 1: The original code used std::stod and std::stoi, which can throw exceptions if the input is not a valid number. The rewritten code uses std::stoull, which does not throw exceptions and is safer for this use case.)
+/tmp/c2.txt:   FAIL: rewrite crashed on input n=1: abort() (UCRT fast-fail): usually an uncaught C++ exception (e.g. std::stoi on text that isn't a number), or a stack buffer overrun.
+/tmp/c2.txt:ESCALATE: The same failure twice in a row, so the feedback isn't helping: FAIL: rewrite crashed on input n=1: abort() (UCRT fast-fail): usually an uncaught C++ exception (e.g. std::stoi on text that isn't a number), or a stack b
+/tmp/c2.txt:43.4 s, 3035 in / 807 out tokens
+## Result: no variant got a PASS; B and C only added prompt text and randomness, so A (simpler, repeatable) stays. qwen2.5-coder:7b doesn't repair its own rewrite; the loop escalates instead of accepting it.

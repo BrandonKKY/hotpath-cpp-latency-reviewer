@@ -81,7 +81,9 @@ Tested on Windows 11 with PowerShell. The commands below are PowerShell.
 
 **1. Review an order book in the web page.** Run `python app.py`, open http://127.0.0.1:7860, click
 **Demo: map order book**, then **Review**. After about 20 seconds the page shows the findings table, the
-AI's rewrite, and the "Run on the same inputs" section with PASS or FAIL. The same review on the
+AI's rewrite, and the "Run on the same inputs" section with PASS or FAIL. **Optimize** does the same,
+then sends a failing rewrite back to the model (up to 3 fixes) and ends with ACCEPT, STOP or ESCALATE
+(on the command line: `python agent.py examples/map_orderbook.cpp`). The review alone on the
 command line:
 
 ```text
@@ -124,7 +126,9 @@ uint64_t run(const std::vector<uint64_t>& input);
 
 1. **The 7B model's rewrites are often wrong**, and some findings are weak (for example, a
    `missing_reserve` on a `std::map`). HotPath catches a wrong rewrite (FAIL, with the input where the
-   outputs differ) but does not yet ask the model to try again.
+   outputs differ), and **Optimize** sends that failure back to the model up to 3 times. On both demos
+   the 7B model resent the same wrong fix, so Optimize stops with ESCALATE instead of accepting it
+   (`evidence/step8-agent-cli.txt`, 3 prompt variants tried).
 2. **Only one function shape is supported**: `uint64_t run(const std::vector<uint64_t>&)`. Real code
    needs a harness written for its own signature.
 3. **Snippets run natively, not in a sandbox.** An allow-list on the compiled object refuses files, the
@@ -137,7 +141,7 @@ uint64_t run(const std::vector<uint64_t>& input);
 
 ## Future Improvements
 
-1. **Optimize mode**: when a rewrite fails, send the failing input and both outputs back to the
-   model and retry, up to 3 rounds, with a clear stop reason.
+1. **A stronger model for the fix step** (the planned Gemini fallback, or a larger local model), since
+   the 7B model can find a problem but can't repair its own rewrite.
 2. **A sandbox for running snippets** (Docker with no network and a read-only filesystem), then Linux
    support and p50 / p99 timings instead of the median only. The full list is in `docs/ROADMAP.md`.

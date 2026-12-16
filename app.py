@@ -6,6 +6,7 @@ import os
 import re
 import time
 
+from agent import MAX_FIXES, optimize
 from providers import ProviderError, ollama_ask
 from reviewer import review_code
 from verify import CXX_FLAGS, TIME_N, check
@@ -107,13 +108,40 @@ def format_check(r, findings=None):
     return " · ".join(parts) + f" ({r['seconds']:.1f} s, g++ {' '.join(CXX_FLAGS)})", rows, "\n\n".join(outputs)
 
 
+def format_rounds(r):
+    """Describe the optimize decision and each checked rewrite as a Markdown list."""
+    lines = [f"**Optimize: {r['decision']}.** {md_escape(r['reason'])}"]
+    for n, rnd in enumerate(r["rounds"], start=1):
+        lines.append(f"{n}. {md_escape(rnd['note'])}: {md_escape(rnd['failure'] or rnd['check']['message'])}")
+    return "\n".join(lines)
+
+
+def run_optimize(code, ask_fn=ollama_ask, check_fn=check):
+    """Run the optimize loop; return the review outputs, the round log and the last check's outputs for the page."""
+    try:
+        r = optimize(code, ask_fn=ask_fn, check_fn=check_fn)
+    except Exception as e:  # last resort so the page never shows a traceback
+        return f"**Unexpected error:** {type(e).__name__}: {e}", [], "", "", "", "", "", [], ""
+    if r["review"] is None:  # the model call failed: nothing to show but the reason
+        return f"**Error:** {md_escape(r['reason'])}", [], "", "", "", format_rounds(r), "", [], ""
+    summary, rows, dropped, rewrite, _ = format_review(r["review"], r["seconds"])
+    verdict, bench, run_out = "", [], ""
+    if r["rounds"]:  # show the last rewrite that was checked: the accepted one, or the last that failed
+        rewrite = r["rounds"][-1]["rewrite"]
+        verdict, bench, run_out = format_check(r["rounds"][-1]["check"], rows)
+    info = (f"{r['review']['model']}, {r['seconds']:.1f} s in all, {len(r['rounds'])} rewrite(s) checked, "
+            f"{r['tokens_in']} in / {r['tokens_out']} out tokens")
+    return summary, rows, dropped, rewrite, info, format_rounds(r), verdict, bench, run_out
+
+
 def build_ui():
     """Lay out the page: code box and buttons on the left, the review on the right."""
     import gradio as gr  # imported here so the tests above don't need to load Gradio
 
     with gr.Blocks(title="HotPath C++ latency reviewer") as demo:
         gr.Markdown("# HotPath\nPaste a C++ function `uint64_t run(const std::vector<uint64_t>& input)` "
-                    "and click **Review** to find hot-path latency problems.")
+                    "and click **Review** to find hot-path latency problems, or **Optimize** to also send a failing "
+                    "rewrite back to the model.")
         with gr.Row():
             with gr.Column():
                 code = gr.Code(language="cpp", label="Your C++ code", lines=22)
@@ -122,6 +150,7 @@ def build_ui():
                     demo_parse = gr.Button("Demo: stringstream parser")
                     demo_broken = gr.Button("Demo: broken code")
                 review_btn = gr.Button("Review", variant="primary")
+                optimize_btn = gr.Button(f"Optimize: review, then fix a failing rewrite (up to {MAX_FIXES} tries)")
             with gr.Column():
                 summary = gr.Markdown()
                 table = gr.Dataframe(headers=TABLE_HEADERS, label="Findings", wrap=True, type="array")
@@ -131,6 +160,7 @@ def build_ui():
                 bench_table = gr.Dataframe(headers=BENCH_HEADERS, label="Run on the same inputs", wrap=True)
                 run_output = gr.Code(label="g++ / run output", lines=8)  # plain text: no Markdown or HTML parsing
                 info = gr.Markdown()
+                rounds = gr.Markdown()  # the optimize loop's decision and one line per checked rewrite
 
         # Demo text is set in the browser (js, no server round trip), so a Review click right after
         # can't send the old empty box: a server-side load left a gap of a few ms where it could.
@@ -140,6 +170,9 @@ def build_ui():
         # .then (not .success): the original is still built and run when the model call failed
         review_btn.click(run_review, inputs=code, outputs=[summary, table, dropped, rewrite, info]).then(
             verify_report, inputs=[code, rewrite, table], outputs=[verdict, bench_table, run_output])
+        review_btn.click(None, outputs=rounds, js="() => ''")  # a plain review has no optimize log (browser only)
+        optimize_btn.click(run_optimize, inputs=code, outputs=[summary, table, dropped, rewrite, info, rounds,
+                                                               verdict, bench_table, run_output])
     return demo
 
 

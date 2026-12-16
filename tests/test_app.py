@@ -11,7 +11,7 @@ import pytest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from app import load_example, md_escape, run_review, verify_report  # noqa: E402
+from app import load_example, md_escape, run_optimize, run_review, verify_report  # noqa: E402
 from providers import ProviderError, fake_ask  # noqa: E402
 
 CODE = "uint64_t run(const std::vector<uint64_t>& input) {\n  return input.size();\n}\n"
@@ -114,8 +114,8 @@ def test_demo_buttons_run_in_browser_only():
     events = build_ui().config["dependencies"]
     browser_only = [e for e in events if e.get("js") and not e.get("backend_fn")]
     server = [e for e in events if e.get("backend_fn")]
-    assert len(browser_only) == 3  # the three demo buttons
-    assert len(server) == 2  # Review, then the verify step chained after it
+    assert len(browser_only) == 4  # the three demo buttons + Review clearing the optimize log
+    assert len(server) == 3  # Review, the verify step chained after it, Optimize
 
 
 def fake_check(original, rewrite, verdict="PASS", rewrite_status="ran", speedup=4.2, message="PASS: same output on all 5 inputs."):
@@ -180,6 +180,28 @@ def test_review_click_chains_verify_with_then():
     pytest.importorskip("gradio")
     from app import build_ui
     deps = [e for e in build_ui().config["dependencies"] if e.get("backend_fn")]
-    review, verify_step = deps
+    verify_step = next(e for e in deps if e.get("trigger_after") is not None)
+    review = next(e for e in deps if e["id"] == verify_step["trigger_after"])
     assert len(verify_step["inputs"]) == 3 and len(verify_step["outputs"]) == 3
-    assert verify_step["trigger_after"] == review["id"] and verify_step["trigger_only_on_success"] is False
+    assert len(review["outputs"]) == 5  # the Review handler (summary, table, dropped, rewrite, info), not Optimize
+    assert verify_step["trigger_only_on_success"] is False
+
+
+def test_optimize_shows_the_decision_and_every_round():
+    """A rewrite that keeps failing the same way ends in ESCALATE, with each round listed on the page."""
+    def check_fn(original, rewrite):
+        """Every rewrite fails the same way."""
+        return fake_check(original, rewrite, verdict="FAIL", speedup=None,
+                          message="FAIL: different output on input n=1 (original 1, rewrite 0).")
+    out = run_optimize(CODE, ask_fn=fake_ask, check_fn=check_fn)
+    summary, rows, rounds, verdict = out[0], out[1], out[5], out[6]
+    assert "Status:** ok" in summary and rows
+    assert "Optimize: ESCALATE" in rounds and "1. the review" in rounds
+    assert "**FAIL**" in verdict
+
+
+def test_optimize_with_the_model_down_shows_an_error_not_a_traceback():
+    """Ollama down: the page gets the reason and empty outputs, and nothing raises."""
+    out = run_optimize(CODE, ask_fn=failing_ask, check_fn=fake_check)
+    assert out[0].startswith("**Error:**") and "isn" in out[0] and "Optimize: STOP" in out[5]
+    assert len(out) == 9
