@@ -1,0 +1,60 @@
+{
+  "_comment": "Per snippet: expect = issues it really has (pattern id -> text on the line(s) where it is); allow = defensible extras (not counted right or wrong). A finding is correct when its id is expected and its line is within 1 of one of that id's lines. c* snippets are clean: any finding is a false positive.",
+  "e01_map_orderbook": {
+    "expect": {"node_container": ["std::map<double, int*"], "heap_alloc_in_loop": ["new int(size)"]},
+    "allow": {}
+  },
+  "e02_stringstream_parser": {
+    "expect": {
+      "text_parsing": ["std::stringstream ss(msg)", "std::getline(ss, price_text", "std::getline(ss, qty_text", "std::stod(price_text)", "std::stoi(qty_text)"],
+      "string_building": ["std::to_string(v % 100000)"]
+    },
+    "allow": {"heap_alloc_in_loop": ["std::to_string(v % 100000)", "std::stringstream ss(msg)", "std::string price_text"]}
+  },
+  "e03_missing_reserve": {
+    "expect": {"missing_reserve": ["kept.push_back"]},
+    "allow": {}
+  },
+  "e04_copy_by_value": {
+    "expect": {"copy_by_value": ["score(std::vector<uint64_t> prices", "total += score(input, start)"]},
+    "allow": {"heap_alloc_in_loop": ["total += score(input, start)"]}
+  },
+  "e05_redundant_work": {
+    "expect": {"redundant_work_in_loop": ["double scale = std::log"]},
+    "allow": {"float_double_mixing": ["double scale = std::log", "static_cast<double>(v & 0xFFFF)"]}
+  },
+  "e06_expensive_division": {
+    "expect": {"expensive_division": ["++count[v % buckets]"]},
+    "allow": {}
+  },
+  "e07_hash_map_misuse": {
+    "expect": {"hash_map_misuse": ["std::unordered_map<uint64_t, uint64_t> counts", "counts.find(id)", "counts[id] += 1", "counts[id] = 1"]},
+    "allow": {"node_container": ["std::unordered_map<uint64_t, uint64_t> counts"]}
+  },
+  "e08_exceptions": {
+    "expect": {"exceptions_on_hot_path": ["throw std::invalid_argument", "try {", "catch (const std::invalid_argument&)"]},
+    "allow": {"heap_alloc_in_loop": ["throw std::invalid_argument"]}
+  },
+  "e09_std_function": {
+    "expect": {"std_function_overhead": ["std::vector<std::function", "rules[(v >> 30) & 3]"]},
+    "allow": {}
+  },
+  "e10_shared_ptr_copy": {
+    "expect": {"shared_ptr_copy": ["notional(std::shared_ptr<Order> o)", "for (auto o : orders)"]},
+    "allow": {
+      "copy_by_value": ["notional(std::shared_ptr<Order> o)", "for (auto o : orders)"],
+      "heap_alloc_in_loop": ["std::make_shared<Order>"]
+    }
+  },
+  "e11_aos_vs_soa": {
+    "expect": {"aos_vs_soa": ["struct Order {", "uint64_t id, price, qty", "for (const Order& o : orders)", "if (o.venue == venue)"]},
+    "allow": {"redundant_work_in_loop": ["for (uint64_t venue = 0", "for (const Order& o : orders)"]}
+  },
+  "e12_heap_alloc_scratch": {
+    "expect": {"heap_alloc_in_loop": ["std::vector<uint64_t> digits;"], "missing_reserve": ["digits.push_back"]},
+    "allow": {}
+  },
+  "c01_clean_weighted_sum": {"expect": {}, "allow": {}},
+  "c02_clean_top10": {"expect": {}, "allow": {}},
+  "c03_clean_histogram": {"expect": {}, "allow": {}}
+}

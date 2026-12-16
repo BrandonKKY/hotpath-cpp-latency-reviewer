@@ -56,15 +56,16 @@ def test_requirements_cover_every_third_party_import():
     """Every package imported by the repo's .py files is either stdlib, a repo module, or in requirements.txt."""
     required = {re.split(r"[<>=!~ \[]", line)[0].strip().lower()
                 for line in (ROOT / "requirements.txt").read_text().splitlines() if line.strip() and not line.startswith("#")}
-    local = {p.stem for p in ROOT.glob("*.py")}
+    packages = ["tests", "evals"]  # repo folders with .py files: scanned too, and importable as packages
+    local = {p.stem for p in ROOT.glob("*.py")} | set(packages)
     missing = set()
-    for path in list(ROOT.glob("*.py")) + list((ROOT / "tests").glob("*.py")):
+    for path in [*ROOT.glob("*.py"), *(p for d in packages for p in (ROOT / d).glob("*.py"))]:
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             mods = [a.name for a in node.names] if isinstance(node, ast.Import) else \
                    [node.module] if isinstance(node, ast.ImportFrom) and node.module and node.level == 0 else []
             for mod in mods:
                 top = mod.split(".")[0]
-                if top not in sys.stdlib_module_names and top not in local and top != "tests":
+                if top not in sys.stdlib_module_names and top not in local:
                     if PIP_NAME.get(top, top).lower() not in required:
                         missing.add(f"{top} ({path.name})")
     assert not missing, f"imported but not in requirements.txt: {sorted(missing)}"
