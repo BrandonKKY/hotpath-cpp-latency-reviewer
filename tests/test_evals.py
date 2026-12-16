@@ -150,7 +150,15 @@ def test_evaluate_case_scores_grounded_findings_and_checks_the_rewrite():
 def test_ungrounded_findings_are_dropped_before_scoring():
     """A finding whose quote isn't on its line never reaches the scorer, but the count is reported."""
     row = evaluate_case(REAL, review_answer([("node_container", 20, "std::map<double, int*")]), fake_check(), False)
-    assert row["dropped"] == 1 and ("node_container", "fn", None) in row["marks"]
+    assert row["dropped"] == ["evidence"] and ("node_container", "fn", None) in row["marks"]
+
+
+def test_report_says_which_check_dropped_each_finding():
+    """A wrong-line missing_reserve is dropped by the keyword gate, and the report names that check."""
+    ask = review_answer([("missing_reserve", 15, "book[price] = new int(size);")])
+    row = evaluate_case(REAL, ask, fake_check(), rewrites=False)
+    assert row["dropped"] == ["keyword gate"]
+    assert "dropped: 1 by keyword gate" in format_report([row], "m", rewrites=False)
 
 
 def test_model_down_scores_every_expected_issue_as_missed():
@@ -181,7 +189,7 @@ def test_main_unknown_snippet_name_is_a_clear_error(capsys, monkeypatch):
 
 def test_report_uses_the_geometric_mean_of_real_speed_ups():
     """Speed-ups are ratios, so they are averaged geometrically: 2x and 8x give 4x, not 5x."""
-    rows = [{"name": n, "issues": True, "error": "", "dropped": 0, "marks": [], "rewrite": "faster", "speedup": s, "fail_kind": "", "check_message": "",
+    rows = [{"name": n, "issues": True, "error": "", "dropped": [], "marks": [], "rewrite": "faster", "speedup": s, "fail_kind": "", "check_message": "",
              "seconds": 1.0} for n, s in (("a", 2.0), ("b", 8.0))]
     assert "geometric mean speed-up of those: 4.00x" in format_report(rows, "m", rewrites=True)
 
@@ -196,7 +204,7 @@ def test_failure_kind_names_the_build_status_or_the_input(rewrite, first_diff, e
 
 def test_report_groups_rewrite_failures_by_kind():
     """Two wrong-output FAILs on different inputs are one kind; each snippet's check message is listed."""
-    rows = [{"name": n, "issues": True, "error": "", "dropped": 0, "marks": [], "rewrite": "fail", "speedup": None,
+    rows = [{"name": n, "issues": True, "error": "", "dropped": [], "marks": [], "rewrite": "fail", "speedup": None,
              "fail_kind": k, "check_message": f"FAIL: {k}", "seconds": 1.0}
             for n, k in (("a", "wrong output on n=7"), ("b", "wrong output on n=1"), ("c", "compile_error"))]
     report = format_report(rows, "m", rewrites=True)

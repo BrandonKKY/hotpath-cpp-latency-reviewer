@@ -105,7 +105,7 @@ def failure_kind(result):
 
 def evaluate_case(case, ask_fn, check_fn, rewrites):
     """Review one snippet (and check its rewrite if asked); return its row for the report; never raises."""
-    row = {"name": case["name"], "issues": bool(case["expect"]), "error": "", "dropped": 0, "marks": [],
+    row = {"name": case["name"], "issues": bool(case["expect"]), "error": "", "dropped": [], "marks": [],
            "rewrite": "none", "speedup": None, "fail_kind": "", "check_message": "", "seconds": 0.0}
     start = time.perf_counter()
     try:
@@ -115,7 +115,9 @@ def evaluate_case(case, ask_fn, check_fn, rewrites):
         return row
     row["seconds"] = time.perf_counter() - start  # review time only, so models can be compared
     review = out["review"]
-    row.update(dropped=len(out["dropped"]), marks=score_findings(case, review["findings"]))
+    # Which check dropped each finding: "keyword gate" or "evidence" (quote not on the cited line)
+    row.update(dropped=["keyword gate" if f["dropped_because"].startswith("keyword gate") else "evidence"
+                        for f in out["dropped"]], marks=score_findings(case, review["findings"]))
     if rewrites and review["status"] == "ok" and review["rewritten_code"].strip():
         result = check_fn(case["code"], review["rewritten_code"])
         row.update(rewrite=rewrite_outcome(result), speedup=result["speedup"], check_message=result["message"])
@@ -147,7 +149,8 @@ def format_report(rows, model, rewrites):
     for r in rows:
         marks = ", ".join(f"{o.upper()} {pid}" + (f"@{line}" if line else "") for pid, o, line in r["marks"]) or "no findings"
         extra = f" | ERROR {r['error']}" if r["error"] else ""
-        extra += f" | {r['dropped']} dropped (ungrounded)" if r["dropped"] else ""
+        if r["dropped"]:
+            extra += " | dropped: " + ", ".join(f"{r['dropped'].count(k)} by {k}" for k in sorted(set(r["dropped"])))
         if rewrites:
             extra += f" | rewrite {r['rewrite']}" + (f" {r['speedup']:.2f}x" if r["speedup"] else "")
             extra += f" ({r['fail_kind']})" if r["fail_kind"] else ""
