@@ -43,6 +43,8 @@ def optimize(code, ask_fn=ollama_ask, check_fn=verify.check):
         return finish("STOP", "The model returned no rewrite to check.")
 
     note, seen, last_failure = "the review's rewrite", set(), None
+    if out["review"]["includes_added"]:  # review_code already put them back; say so in round 1 like the fixes do
+        note += f" ({len(out['review']['includes_added'])} #include put back from the original)"
     for fix in range(MAX_FIXES + 1):
         result = check_fn(code, rewrite)
         kind, failure = failure_of(result)
