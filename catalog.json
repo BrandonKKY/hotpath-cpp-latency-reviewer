@@ -164,7 +164,23 @@
       "caveat": "Small-string optimisation makes very short strings allocation-free; measure before assuming.",
       "benchmark": "examples/map_orderbook.cpp",
       "category": "memory",
-      "source": "hotpath"
+      "source": "hotpath",
+      "gate": {
+        "near": [
+          "new ",
+          "new(",
+          "malloc",
+          "calloc",
+          "make_unique",
+          "make_shared",
+          "string",
+          "vector",
+          "push_back",
+          "emplace_back",
+          "insert",
+          "throw"
+        ]
+      }
     },
     {
       "id": "missing_reserve",
@@ -175,7 +191,15 @@
       "caveat": "Over-reserving wastes memory; only reserve when the size is known or tightly bounded.",
       "benchmark": null,
       "category": "memory",
-      "source": "hotpath"
+      "source": "hotpath",
+      "gate": {
+        "near": [
+          "push_back",
+          "emplace_back",
+          "emplace(",
+          "insert("
+        ]
+      }
     },
     {
       "id": "shared_ptr_copy",
@@ -186,7 +210,12 @@
       "caveat": "If the callee really stores the pointer, take it by value and std::move it in.",
       "benchmark": null,
       "category": "memory",
-      "source": "hotpath"
+      "source": "hotpath",
+      "gate": {
+        "anywhere": [
+          "shared_ptr"
+        ]
+      }
     },
     {
       "id": "node_container",
@@ -197,7 +226,15 @@
       "caveat": "Flat sorted vectors make inserts in the middle O(n); fine for small or append-mostly data, bad for large random inserts.",
       "benchmark": "examples/map_orderbook.cpp",
       "category": "containers",
-      "source": "hotpath"
+      "source": "hotpath",
+      "gate": {
+        "anywhere": [
+          "map<",
+          "set<",
+          "list<",
+          "deque<"
+        ]
+      }
     },
     {
       "id": "hash_map_misuse",
@@ -208,7 +245,13 @@
       "caveat": "Open-addressing maps aren't in the standard library; adding a dependency may not be allowed.",
       "benchmark": null,
       "category": "containers",
-      "source": "hotpath"
+      "source": "hotpath",
+      "gate": {
+        "anywhere": [
+          "unordered_",
+          "hash"
+        ]
+      }
     },
     {
       "id": "aos_vs_soa",
@@ -219,7 +262,13 @@
       "caveat": "If every loop uses most fields together, array-of-structs is already the better layout.",
       "benchmark": null,
       "category": "containers",
-      "source": "hotpath"
+      "source": "hotpath",
+      "gate": {
+        "anywhere": [
+          "struct",
+          "class"
+        ]
+      }
     },
     {
       "id": "copy_by_value",
@@ -241,7 +290,20 @@
       "caveat": "std::from_chars for floating point needs a recent standard library (GCC 11+); check the toolchain.",
       "benchmark": "examples/stringstream_parser.cpp",
       "category": "strings_io",
-      "source": "hotpath"
+      "source": "hotpath",
+      "gate": {
+        "near": [
+          "stringstream",
+          "sto",
+          "atof",
+          "atoi",
+          "atol",
+          "scanf",
+          "getline",
+          "strto",
+          ">>"
+        ]
+      }
     },
     {
       "id": "string_building",
@@ -252,7 +314,18 @@
       "caveat": "Building text is often only needed for logging; move it off the hot path instead of optimising it.",
       "benchmark": "examples/stringstream_parser.cpp",
       "category": "strings_io",
-      "source": "hotpath"
+      "source": "hotpath",
+      "gate": {
+        "near": [
+          "to_string",
+          "+",
+          "stringstream",
+          "format",
+          "append",
+          "printf",
+          "string"
+        ]
+      }
     },
     {
       "id": "logging_on_hot_path",
@@ -274,7 +347,16 @@
       "caveat": "A try block that never throws is almost free with the zero-cost model; the cost is in the throw.",
       "benchmark": null,
       "category": "control_flow",
-      "source": "hotpath"
+      "source": "hotpath",
+      "gate": {
+        "near": [
+          "throw",
+          "try",
+          "catch",
+          "sto",
+          ".at("
+        ]
+      }
     },
     {
       "id": "redundant_work_in_loop",
@@ -296,7 +378,12 @@
       "caveat": "Templates increase code size and compile time; fine for a few hot call sites, not for every callback.",
       "benchmark": null,
       "category": "dispatch",
-      "source": "hotpath"
+      "source": "hotpath",
+      "gate": {
+        "anywhere": [
+          "function<"
+        ]
+      }
     },
     {
       "id": "false_sharing",
@@ -329,7 +416,13 @@
       "caveat": "Masking only equals % for powers of two and non-negative values.",
       "benchmark": null,
       "category": "numeric",
-      "source": "hotpath"
+      "source": "hotpath",
+      "gate": {
+        "near": [
+          "/",
+          "%"
+        ]
+      }
     }
   ]
 }

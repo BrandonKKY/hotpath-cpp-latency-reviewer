@@ -7,20 +7,38 @@ import re
 CATALOG_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "catalog.json")
 
 
+GATE_KINDS = ("near", "anywhere")  # tokens needed on the cited line (+-1), or anywhere in the code
+
+
+def check_gate(pattern):
+    """Raise ValueError if a pattern's optional gate isn't one kind with a non-empty list of token strings."""
+    gate = pattern.get("gate")
+    if gate is None:
+        return
+    if not (isinstance(gate, dict) and len(gate) == 1 and next(iter(gate)) in GATE_KINDS):
+        raise ValueError(f"{pattern['id']}: gate must be {{\"near\": [...]}} or {{\"anywhere\": [...]}}")
+    tokens = next(iter(gate.values()))
+    if not (isinstance(tokens, list) and tokens and all(isinstance(t, str) and t for t in tokens)):
+        raise ValueError(f"{pattern['id']}: gate tokens must be a non-empty list of non-empty strings")
+
+
 def load_catalog(path=CATALOG_PATH):
     """Read the approved pattern catalog and return its entries; exit with one clear line if it's broken."""
     try:
         with open(path, encoding="utf-8") as f:
             patterns = json.load(f)["patterns"]
         [p["id"] for p in patterns]  # every entry needs an id
+        for p in patterns:
+            check_gate(p)
         return patterns
-    except (OSError, ValueError, KeyError, TypeError) as e:  # missing file, bad JSON, missing keys
+    except (OSError, ValueError, KeyError, TypeError) as e:  # missing file, bad JSON, missing keys, bad gate
         # SystemExit prints the message without a traceback; nothing works without the catalog.
         raise SystemExit(f"catalog.json is missing or invalid ({type(e).__name__}: {e}). Restore it from git.") from e
 
 
 CATALOG = load_catalog()
 CATALOG_IDS = [p["id"] for p in CATALOG]  # the only pattern ids a finding may use (Day 3 approved list)
+GATES = {p["id"]: p["gate"] for p in CATALOG if "gate" in p}  # patterns without a gate are never dropped by it
 
 IMPACTS = ["high", "medium", "low"]
 STATUSES = ["ok", "not_cpp"]
@@ -149,3 +167,24 @@ def is_grounded(finding, code):
     nearby = lines[max(finding["line"] - 2, 0): finding["line"] + 1]
     # Check each nearby line, and all of them joined, so a quote that spans two lines still matches.
     return any(evidence in squash(line) for line in nearby) or evidence in squash("".join(nearby))
+
+
+def code_only(line):
+    """Drop a // comment from a line, so a token in a comment doesn't count as code."""
+    return line.split("//")[0]
+
+
+def gate_failure(finding, code, gates=None):
+    """Return why the finding fails its pattern's keyword gate (e.g. "no push_back near line 14"), or "" if it passes."""
+    gate = (GATES if gates is None else gates).get(finding["pattern_id"])
+    if not gate:
+        return ""
+    (kind, tokens), = gate.items()
+    lines = [code_only(line) for line in code.splitlines()]
+    if kind == "near":
+        lines = lines[max(finding["line"] - 2, 0): finding["line"] + 1]
+    if any(token in line for line in lines for token in tokens):
+        return ""
+    where = f"on or next to line {finding['line']}" if kind == "near" else "anywhere in the code"
+    shown = ", ".join(t.strip() for t in tokens[:4]) + (", ..." if len(tokens) > 4 else "")
+    return f"none of {shown} {where}"

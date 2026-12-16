@@ -53,10 +53,10 @@ def format_review(out, seconds):
     rows = [[f["line"], f["expected_impact"], f["pattern_id"], f["evidence"], f["problem"], f["fix"]]
             for f in review["findings"]]
     summary = f"**Status:** {review['status']}, {len(rows)} finding(s). {md_escape(review['message'])}"
-    dropped = "\n".join(f"- line {f['line']} `{f['pattern_id']}`: evidence \"{md_escape(f['evidence'])}\" "
-                        "isn't on that line" for f in out["dropped"])
-    if dropped:  # Markdown hides its label, so say in the text that these failed the grounding check
-        dropped = "**Dropped (quoted evidence not found on the cited line):**\n" + dropped
+    dropped = "\n".join(f"- line {f['line']} `{f['pattern_id']}`: evidence \"{md_escape(f['evidence'])}\": "
+                        f"{md_escape(f['dropped_because'])}" for f in out["dropped"])
+    if dropped:  # Markdown hides its label, so say in the text why these were dropped
+        dropped = "**Dropped (failed the evidence or keyword check):**\n" + dropped
     info = (f"{out['model']}, {seconds:.1f} s, {out['attempts']} attempt(s), "
             f"{out['tokens_in']} in / {out['tokens_out']} out tokens")
     return summary, rows, dropped, review["rewritten_code"], info

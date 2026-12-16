@@ -12,7 +12,9 @@ sys.path.insert(0, ROOT)
 from prompts import build_review_prompt  # noqa: E402
 from providers import ProviderError, fake_ask  # noqa: E402
 from reviewer import review_code  # noqa: E402
-from schema import CATALOG, CATALOG_IDS, REVIEW_SCHEMA, is_grounded, load_catalog, validate_review  # noqa: E402
+from schema import (CATALOG, CATALOG_IDS, GATES, REVIEW_SCHEMA, gate_failure, is_grounded, load_catalog,  # noqa: E402
+                    validate_review)
+from evals.run import load_cases  # noqa: E402
 
 CODE = "uint64_t run(const std::vector<uint64_t>& input) {\n  return input.size();\n}\n"
 
@@ -179,3 +181,70 @@ def test_not_cpp_needs_no_rewrite():
     answer = json.dumps({"status": "not_cpp", "message": "Paste C++ code.", "findings": [], "rewritten_code": ""})
     _, errors = validate_review(answer, code_line_count=1)
     assert errors == []
+
+
+GATE_CODE = ("uint64_t run(const std::vector<uint64_t>& input) {\n"   # 1
+             "  std::vector<uint64_t> out;\n"                          # 2
+             "  // push_back would go here\n"                          # 3
+             "  for (uint64_t v : input) out.push_back(v);\n"          # 4
+             "  return out.size();\n"                                  # 5
+             "}\n")
+
+
+def gated(pattern_id, line):
+    """Return a finding with only the fields the keyword gate reads."""
+    return {"pattern_id": pattern_id, "line": line}
+
+
+def test_near_gate_keeps_a_finding_with_its_keyword_on_or_next_to_the_line():
+    """missing_reserve at the push_back line, or one line away, passes."""
+    assert gate_failure(gated("missing_reserve", 4), GATE_CODE) == ""
+    assert gate_failure(gated("missing_reserve", 5), GATE_CODE) == ""
+
+
+def test_near_gate_drops_a_finding_without_its_keyword_and_says_which():
+    """missing_reserve on line 2: the only push_back nearby is in a comment (line 3), which doesn't count."""
+    assert gate_failure(gated("missing_reserve", 2), GATE_CODE) == "none of push_back, emplace_back, emplace(, insert( " \
+                                                                  "on or next to line 2"
+
+
+def test_anywhere_gate_checks_the_whole_code():
+    """shared_ptr_copy needs a shared_ptr somewhere: `for (auto p : ptrs)` doesn't name the type on its line."""
+    with_ptr = GATE_CODE.replace("std::vector<uint64_t> out;", "std::vector<std::shared_ptr<int>> out;")
+    assert gate_failure(gated("shared_ptr_copy", 4), with_ptr) == ""
+    assert "anywhere in the code" in gate_failure(gated("shared_ptr_copy", 4), GATE_CODE)
+
+
+def test_pattern_without_a_gate_is_never_dropped_by_it():
+    """Patterns like branch_reduction have no reliable keyword, so the gate leaves them alone."""
+    assert "branch_reduction" not in GATES
+    assert gate_failure(gated("branch_reduction", 2), GATE_CODE) == ""
+
+
+@pytest.mark.parametrize("gate", [{"near": []}, {"near": "push_back"}, {"close": ["x"]},
+                                  {"near": ["x"], "anywhere": ["y"]}, {"near": [""]}])
+def test_malformed_gate_stops_with_a_clear_message(tmp_path, gate):
+    """A typo in a gate would silently drop or keep findings, so loading the catalog refuses it."""
+    path = tmp_path / "catalog.json"
+    path.write_text(json.dumps({"patterns": [{"id": "x", "gate": gate}]}), encoding="utf-8")
+    with pytest.raises(SystemExit, match="gate"):
+        load_catalog(str(path))
+
+
+def test_gate_keeps_every_labelled_issue_in_the_eval_set():
+    """A finding on exactly the line of a labelled issue must pass its gate, or the gate would cost recall."""
+    misses = [f"{case['name']} {pid}@{line}: {gate_failure(gated(pid, line), case['code'])}"
+              for case in load_cases() for pid, lines in case["expect"].items() for line in lines
+              if gate_failure(gated(pid, line), case["code"])]
+    assert misses == []
+
+
+def test_review_drops_a_gated_finding_and_says_why():
+    """End to end: a grounded quote with the wrong pattern for that line is dropped with the gate's reason."""
+    bad = {"line": 2, "evidence": "std::vector<uint64_t> out;", "pattern_id": "missing_reserve", "problem": "p",
+           "fix": "f", "expected_impact": "low"}
+    answer = json.dumps({"status": "ok", "findings": [bad], "message": "m",
+                         "rewritten_code": "uint64_t run(const std::vector<uint64_t>& input) { return 0; }"})
+    out = review_code(GATE_CODE, ask_fn=scripted_ask(answer))
+    assert out["review"]["findings"] == []
+    assert out["dropped"][0]["dropped_because"].startswith("keyword gate: none of push_back")

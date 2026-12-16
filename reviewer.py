@@ -2,7 +2,7 @@
 
 from prompts import RETRY_PROMPT, SYSTEM_PROMPT, build_review_prompt
 from providers import NUM_CTX, ProviderError, ollama_ask
-from schema import REVIEW_SCHEMA, is_grounded, validate_review
+from schema import REVIEW_SCHEMA, gate_failure, is_grounded, validate_review
 
 MAX_TRIES = 2  # first answer + one retry
 MAX_ANSWER_TOKENS = 3000
@@ -13,6 +13,14 @@ CHARS_PER_TOKEN = 3  # rough and on the safe side for C++ (real tokenisers give 
 def estimate_tokens(text):
     """Roughly estimate how many tokens a text uses, rounding up to stay safe."""
     return len(text) // CHARS_PER_TOKEN + 1
+
+
+def drop_reason(finding, code):
+    """Return why a finding is dropped (its quote isn't on the cited line, or its pattern's keywords aren't there), or ""."""
+    if not is_grounded(finding, code):
+        return "its quoted evidence isn't on that line"
+    failure = gate_failure(finding, code)
+    return f"keyword gate: {failure}" if failure else ""
 
 
 def review_code(code, ask_fn=ollama_ask):
@@ -36,9 +44,11 @@ def review_code(code, ask_fn=ollama_ask):
         tokens_out += result["tokens_out"]
         review, errors = validate_review(result["answer"], line_count)
         if not errors:
-            # Grounding check: drop findings whose quoted evidence isn't really on the cited line.
-            dropped = [f for f in review["findings"] if not is_grounded(f, code)]
-            review["findings"] = [f for f in review["findings"] if is_grounded(f, code)]
+            kept, dropped = [], []
+            for f in review["findings"]:
+                reason = drop_reason(f, code)
+                (dropped if reason else kept).append({**f, "dropped_because": reason} if reason else f)
+            review["findings"] = kept
             return {"review": review, "dropped": dropped, "model": result["model"], "attempts": attempt,
                     "tokens_in": tokens_in, "tokens_out": tokens_out}
         if result["finish"] == "length":
@@ -69,7 +79,7 @@ if __name__ == "__main__":
         for f in r["findings"]:
             print(f"  line {f['line']:>3} [{f['expected_impact']:<6}] {f['pattern_id']}: `{f['evidence']}` {f['problem']}")
         for f in out["dropped"]:
-            print(f"  DROPPED (evidence not on line {f['line']}): {f['pattern_id']}: `{f['evidence']}`")
+            print(f"  DROPPED line {f['line']} {f['pattern_id']}: `{f['evidence']}` ({f['dropped_because']})")
     except UnicodeDecodeError:
         print(f"Error: {path} isn't UTF-8 text. Save it as UTF-8 and try again.")
     except (OSError, ProviderError) as e:
