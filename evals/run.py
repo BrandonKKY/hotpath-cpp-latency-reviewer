@@ -48,6 +48,14 @@ def load_cases(snippets_dir=SNIPPETS_DIR, labels_path=LABELS_PATH):
     if names != set(labels):
         raise LabelError(f"Snippets without labels: {sorted(names - set(labels))}; "
                          f"labels without snippets: {sorted(set(labels) - names)}.")
+    for name, entry in labels.items():  # a typo here would crash with a KeyError or silently mislabel
+        if not (isinstance(entry, dict) and set(entry) == {"expect", "allow"}
+                and all(isinstance(entry[k], dict) for k in entry)):
+            raise LabelError(f"{name}: each label needs exactly an \"expect\" and an \"allow\" object.")
+        for kind in entry:
+            for pattern_id, anchors in entry[kind].items():
+                if not (isinstance(anchors, list) and anchors and all(isinstance(a, str) and a for a in anchors)):
+                    raise LabelError(f"{name} {kind} {pattern_id}: anchors must be a non-empty list of text.")
     cases = []
     for name in sorted(labels):
         with open(os.path.join(snippets_dir, name + ".cpp"), encoding="utf-8") as f:
@@ -100,6 +108,8 @@ def failure_kind(result):
     status = result.get("rewrite", {}).get("status", "")
     if status != "ran":
         return status or "unknown"
+    if result.get("first_diff") == "timing run":  # either version's output changed between runs: not a wrong answer
+        return "output changed between runs"
     return f"wrong output on {result['first_diff']}" if result.get("first_diff") else "unknown"
 
 

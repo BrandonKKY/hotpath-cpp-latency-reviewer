@@ -210,3 +210,17 @@ def test_report_groups_rewrite_failures_by_kind():
     report = format_report(rows, "m", rewrites=True)
     assert "Why rewrites failed: 1 compile_error, 2 wrong output" in report
     assert "    c: FAIL: compile_error" in report
+
+
+@pytest.mark.parametrize("entry", [{"expect": {}}, {"expect": {}, "allow": {}, "extra": {}}, {"expect": [], "allow": {}},
+                                   {"expect": {"node_container": "std::map"}, "allow": {}},
+                                   {"expect": {"node_container": []}, "allow": {}}])
+def test_malformed_label_entry_is_a_clear_error(tmp_path, entry):
+    """A missing key is no KeyError, and an anchor written as a string isn't read letter by letter."""
+    with pytest.raises(LabelError, match=r"^a\b"):
+        load_cases(*write_set(tmp_path, {"a": entry}))
+
+
+def test_timing_run_change_is_not_called_a_wrong_answer():
+    """verify sets first_diff='timing run' when either version's output changes between runs (nondeterminism)."""
+    assert failure_kind({"rewrite": {"status": "ran"}, "first_diff": "timing run"}) == "output changed between runs"
