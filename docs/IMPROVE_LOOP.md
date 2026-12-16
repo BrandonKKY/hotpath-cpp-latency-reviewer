@@ -14,6 +14,7 @@ One round = one improvement, judged by numbers, on branch `work/improve-loop`.
 
 ## Queue (in order)
 1. Held-out set: 5 new snippets in `evals/heldout/`, labelled BEFORE running any model on them; `evals/run.py --set heldout`. (Guards every later round against overfitting the 15 tuning snippets.)
+1b. Report the first `error:` line of a compile_error (not g++'s "In function" header), so failures can be classified. Target: test only.
 2. Edge-case differential inputs (REFINEMENT step 2): sorted, reverse-sorted, all-equal, all-max, duplicates; test that a rewrite wrong only on sorted input FAILs naming it.
 3. Detectors: deterministic candidate lines per gated pattern (push_back in a loop without reserve, new/vector in a loop, % by a variable, throw in a loop, ...). Target: recall.
 4. Narrow questions: for each detector candidate, ask the model a yes/no "does line N have <pattern>? quote it". Target: recall without losing precision.
@@ -41,3 +42,4 @@ One round = one improvement, judged by numbers, on branch `work/improve-loop`.
 ## Needs Brandon
 
 ## Loop log
+- R1 held-out set: KEPT (743d5d7). 6 snippets labelled before any model run. Held-out baseline (gate + includes): precision 100% (3 TP 0 FP), recall 50% (3 FN), PASS 60%, PASS-and-faster 1/5. 2 compile_errors whose real error is hidden (report shows only g++'s "In function" line) -> add to queue: show the first "error:" line. evidence/loop-1-heldout-baseline.txt

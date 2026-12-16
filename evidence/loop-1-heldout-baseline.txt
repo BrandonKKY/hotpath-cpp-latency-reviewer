@@ -1,0 +1,30 @@
+> python evals/run.py --model qwen2.5-coder:7b --set heldout   (2026-12-17 02:28, gate + include fix, loop round 1 baseline)
+set: heldout
+model qwen2.5-coder:7b: 6 snippets (5 with issues, 1 clean). A finding is right if its id is labelled and its line is within 1 of the labelled line.
+
+Per snippet:
+  h01_string_key                13.1 s  TP string_building@9 | rewrite fail (compile_error)
+  h02_list_fifo                  6.6 s  FN node_container | rewrite same 1.06x
+  h03_ring_modulo                6.8 s  FN expensive_division | rewrite same 0.94x
+  h04_stoull_parse              10.7 s  TP string_building@9, TP text_parsing@11 | rewrite fail (compile_error)
+  h05_clean_running_max          5.4 s  no findings | rewrite same 1.01x
+  h06_emplace_pairs              5.9 s  FN missing_reserve | rewrite faster 9.58x
+
+Per pattern:
+  pattern                     TP  FP  FN  precision  recall
+  expensive_division           0   0   1         -    0.0%
+  missing_reserve              0   0   1         -    0.0%
+  node_container               0   0   1         -    0.0%
+  string_building              2   0   0     100.0%  100.0%
+  text_parsing                 1   0   0     100.0%  100.0%
+  ALL                          3   0   3     100.0%   50.0%
+
+Clean snippets: 0 finding(s), all false positives.
+
+Rewrites on the 5 snippets with issues: 1 faster, 2 same, 0 slower, 2 fail, 0 error, 0 none
+  PASS:  60.0%   PASS and faster (beyond the 1.35x noise band):  20.0%   geometric mean speed-up of those: 9.58x
+  Why rewrites failed: 2 compile_error
+    h01_string_key: FAIL: the rewrite does not build: snippet.cpp: In function 'uint64_t run(const std::vector<long long unsigned int>&)':
+    h04_stoull_parse: FAIL: the rewrite does not build: snippet.cpp: In function 'uint64_t run(const std::vector<long long unsigned int>&)':
+
+Seconds per review: mean 8.1, max 13.1
