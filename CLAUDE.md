@@ -1,7 +1,7 @@
 # HotPath: instructions for Claude Code
 
 1. **Read `context/CAPSTONE_BRIEF.md` first**, then `context/README.md`. They are the source of truth for requirements, decisions and what's left.
-2. **Coaching mode:** Brandon wants to build this himself. Explain the plan and the why, let him write or approve each step, keep the code simple enough that he can explain every line in the Q&A. Don't dump the whole app in one go.
+2. **Claude writes the code, Brandon approves (changed 16 Dec 2026 at his request).** No TODO(human) hand-offs. Work "sharpened": start from raw evidence (real g++/model output on this machine), prototype any choice an experiment can settle and recommend from what you saw, leave preference/policy choices to Brandon. Keep the code simple enough that he can explain every line in the Q&A, explain each piece briefly, one step per commit.
 3. Follow the tiered build order in `context/HotPath_Build_Plan.md`. Tier 1 must work end to end before anything else.
 4. Hard rules from the course requirements:
    - `SYSTEM_PROMPT` is a named constant at the top of `prompts.py`.
