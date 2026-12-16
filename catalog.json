@@ -1,5 +1,5 @@
 {
-  "source": "arXiv:2309.04259 (Bilokon & Gunduz, 2023)",
+  "source": "14 patterns from arXiv:2309.04259 (Bilokon & Gunduz, 2023) plus 16 HotPath additions from general low-latency practice",
   "patterns": [
     {
       "id": "cache_warming",
@@ -8,7 +8,9 @@
       "fix": "Touch (read) the tables and objects the hot path uses during idle time or on a timer, so they stay resident in cache when the next order arrives.",
       "code_smell": "Hot path reads lookup tables / order objects that are only touched when an event arrives; latency spikes on the first message after a quiet period.",
       "caveat": "Warming code must not run on the hot path itself, and it can evict other useful data if the warmed set is bigger than the cache.",
-      "benchmark": "patterns/p01_*.cpp"
+      "benchmark": "patterns/p01_*.cpp",
+      "category": "memory",
+      "source": "paper"
     },
     {
       "id": "compile_time_dispatch",
@@ -17,7 +19,9 @@
       "fix": "Make the concrete type known at compile time with templates or CRTP, and process objects in batches of one type so calls are inlined.",
       "code_smell": "virtual function called per message or per element in a hot loop; std::vector<std::unique_ptr<Base>> iterated on the fast path.",
       "caveat": "Code size grows with each instantiation; only worth it where the set of types is known at build time.",
-      "benchmark": "patterns/p02_*.cpp"
+      "benchmark": "patterns/p02_*.cpp",
+      "category": "dispatch",
+      "source": "paper"
     },
     {
       "id": "constexpr",
@@ -26,7 +30,9 @@
       "fix": "Compute them with constexpr functions or tables so the compiler bakes the results into the binary.",
       "code_smell": "Loops or maths over constant inputs inside the hot path, e.g. building powers of ten, factorials, CRC tables per call.",
       "caveat": "Large constexpr tables increase binary size and compile time; the input must truly be known at compile time.",
-      "benchmark": "patterns/p03_*.cpp"
+      "benchmark": "patterns/p03_*.cpp",
+      "category": "compiler",
+      "source": "paper"
     },
     {
       "id": "inlining",
@@ -35,7 +41,9 @@
       "fix": "Keep small hot helpers visible in headers and mark them inline; use always_inline sparingly for proven hot spots.",
       "code_smell": "Small helpers (getters, mid-price, tick conversion) defined in a .cpp file and called per element, or marked noinline.",
       "caveat": "Over-inlining bloats code and can hurt the instruction cache; measure first.",
-      "benchmark": "patterns/p04_*.cpp"
+      "benchmark": "patterns/p04_*.cpp",
+      "category": "compiler",
+      "source": "paper"
     },
     {
       "id": "loop_unrolling",
@@ -44,7 +52,9 @@
       "fix": "Unroll by 4 or 8 with separate partial sums, then combine them at the end.",
       "code_smell": "Floating-point sums, dot products or running notional totals over arrays with one accumulator.",
       "caveat": "Results can differ in the last bits because the order of additions changes; check within a tolerance.",
-      "benchmark": "patterns/p05_*.cpp"
+      "benchmark": "patterns/p05_*.cpp",
+      "category": "compiler",
+      "source": "paper"
     },
     {
       "id": "short_circuit",
@@ -53,7 +63,9 @@
       "fix": "Order conditions so the cheapest and most likely to fail is first.",
       "code_smell": "An expensive function call (risk check, map lookup) on the left of && or || with a cheap filter on the right.",
       "caveat": "Only valid if the checks have no side effects that must always happen.",
-      "benchmark": "patterns/p06_*.cpp"
+      "benchmark": "patterns/p06_*.cpp",
+      "category": "control_flow",
+      "source": "paper"
     },
     {
       "id": "slowpath_removal",
@@ -62,7 +74,9 @@
       "fix": "Move rare-case code into a separate noinline/[[gnu::cold]] function and mark the branch unlikely ([[unlikely]] or __builtin_expect).",
       "code_smell": "snprintf/std::string/iostream/throw inside a hot loop guarded by a rarely true if.",
       "caveat": "Gains are small when the loop is memory-bound; matters most for tight loops and code size.",
-      "benchmark": "patterns/p07_*.cpp"
+      "benchmark": "patterns/p07_*.cpp",
+      "category": "control_flow",
+      "source": "paper"
     },
     {
       "id": "branch_reduction",
@@ -71,7 +85,9 @@
       "fix": "Compute all conditions as 0/1 values, OR them into one error mask, and test it once (or add it arithmetically).",
       "code_smell": "Chains of validation ifs with early continue/return on order fields, where the outcomes are hard to predict.",
       "caveat": "Branchless code always evaluates every condition; if one check is expensive and usually fails first, keep it as a branch.",
-      "benchmark": "patterns/p08_*.cpp"
+      "benchmark": "patterns/p08_*.cpp",
+      "category": "control_flow",
+      "source": "paper"
     },
     {
       "id": "prefetching",
@@ -80,7 +96,9 @@
       "fix": "When the next addresses are known ahead of time, issue __builtin_prefetch a few iterations early so loads overlap with work.",
       "code_smell": "Indexed or hashed lookups into tables much larger than cache, inside a loop that knows the upcoming indices.",
       "caveat": "Wrong distance or prefetching data already in cache can make things slower; always benchmark (an early version of this benchmark was 0.79x).",
-      "benchmark": "patterns/p09_*.cpp"
+      "benchmark": "patterns/p09_*.cpp",
+      "category": "memory",
+      "source": "paper"
     },
     {
       "id": "signed_vs_unsigned",
@@ -89,7 +107,9 @@
       "fix": "Use size_t or a signed int index for loop counters used in address arithmetic; avoid mixing signed and unsigned in comparisons.",
       "code_smell": "for (unsigned i ...) used as a[i * stride], or signed/unsigned comparison warnings in hot loops.",
       "caveat": "On modern x86 with GCC the difference is often within noise (as our benchmark shows); treat it as low priority.",
-      "benchmark": "patterns/p10_*.cpp"
+      "benchmark": "patterns/p10_*.cpp",
+      "category": "numeric",
+      "source": "paper"
     },
     {
       "id": "float_double_mixing",
@@ -98,7 +118,9 @@
       "fix": "Use float literals (1.1f) and float functions consistently, or use double everywhere.",
       "code_smell": "float variables combined with unsuffixed decimal literals or double variables in a hot loop.",
       "caveat": "Precision changes slightly; confirm the result is still acceptable.",
-      "benchmark": "patterns/p11_*.cpp"
+      "benchmark": "patterns/p11_*.cpp",
+      "category": "numeric",
+      "source": "paper"
     },
     {
       "id": "simd",
@@ -107,7 +129,9 @@
       "fix": "Write simple, contiguous loops the compiler can auto-vectorise, or use SSE/AVX intrinsics for proven hot spots.",
       "code_smell": "Element-wise array maths (add, scale, compare) over contiguous data written in a way the compiler can't vectorise (aliasing, branches, function calls).",
       "caveat": "Intrinsics are platform-specific and harder to maintain; GCC -O2/-O3 often vectorises the plain loop already.",
-      "benchmark": "patterns/p12_*.cpp"
+      "benchmark": "patterns/p12_*.cpp",
+      "category": "compiler",
+      "source": "paper"
     },
     {
       "id": "lock_free_atomic",
@@ -116,7 +140,9 @@
       "fix": "Use std::atomic with fetch_add / compare_exchange and the weakest memory order that is correct.",
       "code_smell": "std::mutex / lock_guard protecting a single counter or flag on the hot path.",
       "caveat": "Atomics still contend on the same cache line; for multi-field state, a lock or a single-writer design may be clearer.",
-      "benchmark": "patterns/p13_*.cpp"
+      "benchmark": "patterns/p13_*.cpp",
+      "category": "concurrency",
+      "source": "paper"
     },
     {
       "id": "spsc_ring_buffer",
@@ -125,7 +151,185 @@
       "fix": "Use a pre-allocated power-of-two ring buffer with one producer and one consumer, only two atomic indices, and head/tail on separate cache lines.",
       "code_smell": "std::queue/std::deque + std::mutex (+ condition_variable) to pass market data or orders between threads.",
       "caveat": "Fixed capacity: decide what to do when full (spin, drop, back-pressure). Only safe for exactly one producer and one consumer.",
-      "benchmark": "patterns/p14_*.cpp"
+      "benchmark": "patterns/p14_*.cpp",
+      "category": "concurrency",
+      "source": "paper"
+    },
+    {
+      "id": "heap_alloc_in_loop",
+      "name": "Heap allocation on the hot path",
+      "problem": "new/malloc (and anything that allocates: std::string, std::vector, std::to_string, make_shared) inside a per-event loop costs an allocator call, possible locking and cache misses on every iteration, with rare very slow calls that hurt tail latency.",
+      "fix": "Allocate once up front: reuse buffers, preallocate a pool or arena, store objects by value in a contiguous container.",
+      "code_smell": "new, malloc, make_unique/make_shared, std::string or std::vector construction inside a loop or per-message handler.",
+      "caveat": "Small-string optimisation makes very short strings allocation-free; measure before assuming.",
+      "benchmark": "examples/map_orderbook.cpp",
+      "category": "memory",
+      "source": "hotpath"
+    },
+    {
+      "id": "missing_reserve",
+      "name": "Vector growth without reserve",
+      "problem": "push_back into a vector of known or bounded size reallocates and copies the whole buffer each time capacity runs out.",
+      "fix": "Call reserve(n) once before the loop, or size the vector up front and assign by index.",
+      "code_smell": "push_back/emplace_back in a loop whose count is known (input.size(), a constant) with no reserve before it.",
+      "caveat": "Over-reserving wastes memory; only reserve when the size is known or tightly bounded.",
+      "benchmark": null,
+      "category": "memory",
+      "source": "hotpath"
+    },
+    {
+      "id": "shared_ptr_copy",
+      "name": "shared_ptr copies on the hot path",
+      "problem": "Copying a std::shared_ptr does an atomic increment and later an atomic decrement; across threads this bounces the control block's cache line.",
+      "fix": "Pass const std::shared_ptr<T>& or a plain T& / T* when ownership isn't transferred; use unique_ptr or values when sharing isn't needed.",
+      "code_smell": "shared_ptr passed by value to functions called per event, or copied in range-for loops (for (auto p : ptrs)).",
+      "caveat": "If the callee really stores the pointer, take it by value and std::move it in.",
+      "benchmark": null,
+      "category": "memory",
+      "source": "hotpath"
+    },
+    {
+      "id": "node_container",
+      "name": "Node-based container where a flat one would do",
+      "problem": "std::map, std::set and std::list allocate one node per element and chase pointers on every lookup, so each step is a likely cache miss.",
+      "fix": "Use a flat layout: std::vector (sorted, binary search), a fixed array indexed by price level / id, or a flat hash map.",
+      "code_smell": "std::map / std::set / std::list on the hot path, especially keyed by small integers or price ticks; std::map<double, ...> order books.",
+      "caveat": "Flat sorted vectors make inserts in the middle O(n); fine for small or append-mostly data, bad for large random inserts.",
+      "benchmark": "examples/map_orderbook.cpp",
+      "category": "containers",
+      "source": "hotpath"
+    },
+    {
+      "id": "hash_map_misuse",
+      "name": "Hash map misuse",
+      "problem": "std::unordered_map allocates a node per entry, rehashes when it grows, and a poor hash or double lookups (find then operator[]) add work to every access.",
+      "fix": "reserve() to the expected size, do one lookup (try_emplace / the iterator from find), use a good hash, or an open-addressing flat map.",
+      "code_smell": "unordered_map without reserve in a hot loop; find() followed by operator[] or insert on the same key; std::hash on strings per message.",
+      "caveat": "Open-addressing maps aren't in the standard library; adding a dependency may not be allowed.",
+      "benchmark": null,
+      "category": "containers",
+      "source": "hotpath"
+    },
+    {
+      "id": "aos_vs_soa",
+      "name": "Array-of-structs layout for column scans",
+      "problem": "Looping over one field of a big struct (array of structs) loads whole cache lines of fields you don't use.",
+      "fix": "Store hot fields in their own arrays (struct of arrays), or split hot and cold fields into separate structs.",
+      "code_smell": "A loop over a vector of large structs that only reads one or two fields (e.g. sum of order.qty over orders).",
+      "caveat": "If every loop uses most fields together, array-of-structs is already the better layout.",
+      "benchmark": null,
+      "category": "containers",
+      "source": "hotpath"
+    },
+    {
+      "id": "copy_by_value",
+      "name": "Unneeded copies",
+      "problem": "Passing large objects (vectors, strings, structs) by value, copying in range-for loops, or returning by copy without move duplicates memory and allocations.",
+      "fix": "Take const T& for read-only arguments, use for (const auto& x : v), and std::move when transferring ownership.",
+      "code_smell": "Function parameters like std::vector<T> v or std::string s that are only read; for (auto x : container) over non-trivial types.",
+      "caveat": "Small trivially copyable types (ints, small structs) are cheaper by value than by reference.",
+      "benchmark": null,
+      "category": "copies",
+      "source": "hotpath"
+    },
+    {
+      "id": "text_parsing",
+      "name": "Slow text parsing",
+      "problem": "std::stringstream, std::stod/stoi/atof and std::getline allocate, are locale-aware and check for errors in slow ways; parsing market data with them costs microseconds per message.",
+      "fix": "Parse with std::from_chars (no allocation, no locale) over a std::string_view, or a hand-written fixed-format parser.",
+      "code_smell": "std::stringstream / istringstream, std::stod, std::stoi, atof, sscanf or getline used to parse each message.",
+      "caveat": "std::from_chars for floating point needs a recent standard library (GCC 11+); check the toolchain.",
+      "benchmark": "examples/stringstream_parser.cpp",
+      "category": "strings_io",
+      "source": "hotpath"
+    },
+    {
+      "id": "string_building",
+      "name": "String building on the hot path",
+      "problem": "std::to_string, operator+ concatenation and std::format/ostringstream create temporary strings and allocate on every message.",
+      "fix": "Write into a preallocated char buffer (std::to_chars), reuse one std::string with reserve, or avoid building text at all on the hot path.",
+      "code_smell": "std::to_string, string + string, or ostringstream inside a loop or per-event handler.",
+      "caveat": "Building text is often only needed for logging; move it off the hot path instead of optimising it.",
+      "benchmark": "examples/stringstream_parser.cpp",
+      "category": "strings_io",
+      "source": "hotpath"
+    },
+    {
+      "id": "logging_on_hot_path",
+      "name": "Synchronous logging or I/O on the hot path",
+      "problem": "std::cout, printf, std::endl (which flushes) and synchronous log calls do formatting and system calls, adding microseconds and big jitter.",
+      "fix": "Log asynchronously: push a small binary record to a lock-free queue and format it on another thread; use '\\n' instead of std::endl.",
+      "code_smell": "std::cout / printf / std::cerr / logger calls inside the per-event path; std::endl in loops.",
+      "caveat": "Some logs (risk, compliance) must be durable; async logging must still guarantee they are written.",
+      "benchmark": null,
+      "category": "strings_io",
+      "source": "hotpath"
+    },
+    {
+      "id": "exceptions_on_hot_path",
+      "name": "Exceptions for control flow",
+      "problem": "Throwing an exception is very slow (thousands of cycles: allocation plus stack unwinding); using throw/catch for expected cases like 'order rejected' puts that on the hot path.",
+      "fix": "Return error codes, std::optional or std::expected for expected failures; keep exceptions for truly exceptional cases.",
+      "code_smell": "throw inside loops or per-message handlers for routine outcomes; try/catch around code that fails often; std::stoi relying on exceptions for bad input.",
+      "caveat": "A try block that never throws is almost free with the zero-cost model; the cost is in the throw.",
+      "benchmark": null,
+      "category": "control_flow",
+      "source": "hotpath"
+    },
+    {
+      "id": "redundant_work_in_loop",
+      "name": "Redundant work inside a loop",
+      "problem": "Work whose result doesn't change between iterations (size(), strlen, a lookup, a division by a constant, a function call the compiler can't see through) is recomputed every iteration.",
+      "fix": "Hoist loop-invariant work above the loop and keep the result in a local variable.",
+      "code_smell": "Calls like strlen(s), container lookups or config reads inside a loop condition or body with unchanged arguments.",
+      "caveat": "The compiler hoists simple cases itself at -O2; it can't when the call might have side effects or aliasing is possible.",
+      "benchmark": null,
+      "category": "control_flow",
+      "source": "hotpath"
+    },
+    {
+      "id": "std_function_overhead",
+      "name": "std::function / type-erased callbacks",
+      "problem": "std::function adds an indirect call that can't be inlined and may heap-allocate when it stores a large lambda.",
+      "fix": "Use templates or auto lambda parameters (static dispatch), a function pointer, or a small fixed-capacity callback type.",
+      "code_smell": "std::function members or parameters called per event; vectors of std::function handlers in the hot loop.",
+      "caveat": "Templates increase code size and compile time; fine for a few hot call sites, not for every callback.",
+      "benchmark": null,
+      "category": "dispatch",
+      "source": "hotpath"
+    },
+    {
+      "id": "false_sharing",
+      "name": "False sharing",
+      "problem": "Two threads write different variables that sit in the same 64-byte cache line, so the line ping-pongs between cores even though no data is shared.",
+      "fix": "Align or pad per-thread data to its own cache line, e.g. alignas(std::hardware_destructive_interference_size) or alignas(64).",
+      "code_smell": "Arrays of per-thread counters or atomics next to each other; producer and consumer indices of a queue in the same struct without padding.",
+      "caveat": "Padding costs memory and can hurt if the variables are read together by one thread. The single-threaded run() harness can't measure this (review-only).",
+      "benchmark": null,
+      "category": "concurrency",
+      "source": "hotpath"
+    },
+    {
+      "id": "syscall_on_hot_path",
+      "name": "System calls and clock reads on the hot path",
+      "problem": "Calls that enter the kernel or are slow to read (system_clock::now on some systems, gettimeofday, sleep/yield, file or socket calls, mutexes that block) add microseconds and jitter.",
+      "fix": "Read time with steady_clock or the TSC once per event batch, move I/O and sleeps off the hot thread, busy-poll instead of blocking.",
+      "code_smell": "now()/time()/gettimeofday() several times per message; std::this_thread::sleep_for or yield in the hot loop; file writes in handlers.",
+      "caveat": "rdtsc needs a constant, invariant TSC and calibration. Review-only: the run() harness can't measure system effects.",
+      "benchmark": null,
+      "category": "concurrency",
+      "source": "hotpath"
+    },
+    {
+      "id": "expensive_division",
+      "name": "Division and modulo by runtime values",
+      "problem": "Integer division and % by a value unknown at compile time take tens of cycles, versus about one cycle for shifts and masks.",
+      "fix": "Make the divisor a compile-time constant, use a power of two with & (n - 1), or multiply by a precomputed reciprocal.",
+      "code_smell": "x / n or x % n inside a loop where n is a variable (ring buffer index % capacity, tick size division).",
+      "caveat": "Masking only equals % for powers of two and non-negative values.",
+      "benchmark": null,
+      "category": "numeric",
+      "source": "hotpath"
     }
   ]
 }

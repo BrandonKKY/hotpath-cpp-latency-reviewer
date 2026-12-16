@@ -9,6 +9,7 @@ from dotenv import load_dotenv
 load_dotenv()  # read .env; variables already set in the shell win
 OLLAMA_HOST = os.getenv("OLLAMA_HOST", "http://localhost:11434").rstrip("/")  # no trailing / so URLs aren't //api/chat
 OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "qwen2.5-coder:7b")
+NUM_CTX = 16384  # context window in tokens (prompt + answer); 7B model + 16k fits in 8 GB VRAM
 
 
 class ProviderError(Exception):
@@ -27,7 +28,7 @@ def ollama_ask(prompt, system="", temperature=0.2, max_tokens=1500, json_mode=Fa
         "options": {
             "temperature": temperature,
             "num_predict": max_tokens,  # cap on output tokens
-            "num_ctx": 8192,  # Ollama's default window is small and silently cuts long prompts
+            "num_ctx": NUM_CTX,  # Ollama's default window is small and silently cuts long prompts
             "seed": 42,  # same prompt -> same answer, so demos and evals are repeatable
         },
     }
@@ -80,8 +81,9 @@ def fake_ask(prompt, system="", temperature=0.2, max_tokens=1500, json_mode=Fals
             "status": "ok",
             "message": "",
             "findings": [{
+                "line": 2,
+                "evidence": "return input.size();",
                 "pattern_id": "short_circuit",  # must match an id in catalog.json
-                "line": 3,
                 "problem": "The expensive check runs before the cheap one.",
                 "fix": "Put the cheap, usually-false condition first in the &&.",
                 "expected_impact": "medium",

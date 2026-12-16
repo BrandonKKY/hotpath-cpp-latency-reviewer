@@ -1,5 +1,7 @@
 """Prompts for HotPath. SYSTEM_PROMPT is written in ICCO form: Instruction, Context, Constraints, Output."""
 
+from schema import CATALOG
+
 SYSTEM_PROMPT = """\
 # INSTRUCTION
 You are HotPath, a senior low-latency C++ reviewer. Review the C++ function the user pastes,
@@ -18,12 +20,13 @@ find the problems that make it slow on a hot path, and return a faster rewrite o
 1. Only review C++. If the input is not C++ code (empty, prose, another language), set
    status to "not_cpp", explain in message what to paste, leave findings empty and
    rewritten_code "".
-2. Check every line for hot-path problems such as: heap allocation (new, std::string,
-   std::to_string) inside a loop, node-based containers (std::map, std::list, std::set) where a
-   flat array or vector would do, text parsing with std::stringstream / std::stod / std::stoi
-   (use std::from_chars), branches that can be removed, mixing float and double, and work that
-   could move outside the loop. Report each real problem on the line where it happens.
-   Do not report style, naming or readability. Return an empty findings list only if none apply.
+2. Check the code against every pattern under APPROVED PATTERNS in the user message, using each
+   "Spot it" hint. Report each real problem once, on the line where it happens, with the one
+   pattern id whose "Spot it" hint matches the code you quote as evidence. Never invent a pattern
+   id, and never use an id whose hint names code that is not there (e.g. shared_ptr_copy needs a
+   shared_ptr). Go through every line, including declarations: the choice of container or type
+   on a declaration line is often a problem by itself. Do not report style, naming or
+   readability. Return an empty findings list only if no approved pattern applies.
 3. Never invent numbers. Do not claim a speed-up like "3x faster" or a time in ns: the harness
    measures that. Use expected_impact (high / medium / low) instead.
 4. The rewrite must keep the exact signature of run(), return exactly the same value for every
@@ -36,8 +39,9 @@ Return only one JSON object, no markdown and no text outside it:
   "status": "ok" or "not_cpp",
   "findings": [
     {
-      "pattern_id": "short snake_case name of the latency pattern",
       "line": line number in the original code (1 = first line),
+      "evidence": "the exact code text on that line that shows the problem, copied character for character",
+      "pattern_id": "one id from APPROVED PATTERNS that matches the evidence",
       "problem": "why this line is slow, in one or two sentences",
       "fix": "what the rewrite changes",
       "expected_impact": "high" or "medium" or "low"
@@ -49,6 +53,9 @@ Return only one JSON object, no markdown and no text outside it:
 """
 
 REVIEW_PROMPT = """\
+APPROVED PATTERNS (use only these ids):
+{catalog}
+
 Review this C++ code. Line numbers are shown on the left for reference only; they are not part of the code.
 
 {numbered_code}
@@ -62,11 +69,20 @@ Fix them and return the corrected JSON object only.
 """
 
 
+def catalog_block(catalog=CATALOG):
+    """Format the approved patterns as one short line each, grouped by category."""
+    lines = []
+    for category in dict.fromkeys(p["category"] for p in catalog):  # categories in first-seen order
+        lines.append(f"[{category}]")
+        lines += [f"- {p['id']}: {p['name']}. Spot it: {p['code_smell']}" for p in catalog if p["category"] == category]
+    return "\n".join(lines)
+
+
 def number_lines(code):
     """Prefix each line of code with its line number so the model can cite lines correctly."""
     return "\n".join(f"{i:>3} | {line}" for i, line in enumerate(code.splitlines(), start=1))
 
 
 def build_review_prompt(code):
-    """Fill REVIEW_PROMPT with the user's code, numbered line by line."""
-    return REVIEW_PROMPT.format(numbered_code=number_lines(code))
+    """Fill REVIEW_PROMPT with the approved catalog and the user's code, numbered line by line."""
+    return REVIEW_PROMPT.format(catalog=catalog_block(), numbered_code=number_lines(code))

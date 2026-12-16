@@ -1,29 +1,26 @@
 # Progress
-Status: Baseline committed (patterns, catalog, knowledge). App code not started. Nothing pushed yet.
+Status: Tier 1 steps 1-4 done (step 4 uncommitted). Reviewer runs end to end on the CLI with a 30-pattern catalog; no UI yet.
 
 ## Milestones (from context/HotPath_Build_Plan.md, Tier 1)
 - [x] 1 (a6e6966, pushed 16 Dec) Repo + .gitignore + .env.example + first commit + first push (done-check: `git ls-files` lists .env.example, not .env; `git ls-remote --heads origin` shows main)
-- [x] 2 (all 4 checks pass, 16 Dec; written by Claude at Brandon's request) providers.py: ollama_ask (OLLAMA_HOST/OLLAMA_MODEL from .env) + fake_ask + ProviderError; gemini_ask/with_backup moved to step 9 (done-check: `python providers.py` answers; bad OLLAMA_HOST -> "isn't running" message, bad OLLAMA_MODEL -> "ollama pull" message, no traceback; fake_ask JSON parses)
-- [x] 3 (16 Dec; written by Claude at Brandon's request) prompts.py SYSTEM_PROMPT (ICCO) + schema.py validation + reviewer.py 1 retry + examples/ (done-check: `python -m pytest -q tests` 6 passed; `python reviewer.py examples\map_orderbook.cpp` 3 findings, `...stringstream_parser.cpp` 1 finding, non-C++ text -> not_cpp)
-- [ ] 4 catalog.json injected; unknown ids rejected
+- [x] 2 (fa69b6f; written by Claude at Brandon's request) providers.py: ollama_ask (OLLAMA_HOST/OLLAMA_MODEL from .env) + fake_ask + ProviderError; gemini_ask/with_backup moved to step 9 (done-check: `python providers.py` answers; bad OLLAMA_HOST -> "isn't running" message, bad OLLAMA_MODEL -> "ollama pull" message, no traceback; fake_ask JSON parses)
+- [x] 3 (837f7bb; written by Claude at Brandon's request) prompts.py SYSTEM_PROMPT (ICCO) + schema.py validation + reviewer.py 1 retry + examples/ (done-check: pytest 8 passed; map_orderbook 3 findings, stringstream_parser 1 finding, non-C++ -> not_cpp)
+- [x] 4 (16 Dec, uncommitted; written by Claude at Brandon's request) catalog.json 14 -> 30 patterns with category + source, knowledge/15-30, ids enforced by schema enum + validation, evidence field + grounding check, docs/ROADMAP.md; review fixes: clear exit on broken catalog, grounding (min 6 chars, strips "NN |", multi-line), num_ctx 16384 + too-long-code guard (done-check: `python -m pytest -q tests` 18 passed; map_orderbook -> node_container + heap_alloc_in_loop; stringstream_parser -> text_parsing + string_building; non-C++ -> not_cpp)
 - [ ] 5 app.py Gradio: paste code -> findings + rewrite, 2 demo snippets
 - [ ] 6 verify.py step 1: compile rewrite, show g++ errors
+- [ ] README (7 sections) right after step 6: non-droppable
 
 ## Current task
-GOAL: Finish Tier 1 step 1 so the repo meets the GitHub criterion's file requirements.
-SYMPTOM: Repo and .gitignore exist (.env ignored since the first commit), but no .env.example and nothing pushed (origin/main is "gone").
-WHERE: repo root: .env.example (new), .gitignore (check only).
-CONSTRAINTS: placeholder values only, never a real key; Brandon writes .env himself; push only with his OK.
-DONE-CHECK: `git ls-files | Select-String env` shows only .env.example; `git check-ignore .env` prints .env; `git ls-remote --heads origin` shows refs/heads/main.
-OUT OF SCOPE: requirements.txt contents beyond what step 2 needs, any Python code.
+Tier 1 step 5: app.py (Gradio).
 
 ## Decisions
 - Provider change (16 Dec, Brandon): Ollama is primary (OLLAMA_MODEL from .env, default qwen2.5-coder:7b, pulled locally). Gemini (GEMINI_API_KEY) is an optional fallback. Claude API is not used. This replaces the Claude-primary decision in CLAUDE.md rule 5 and CAPSTONE_BRIEF.md §6/§9, which are now stale.
 - Rubric check (16 Dec): README is a pass/fail criterion but sits in Tier 3 step 15, the "drop first" slot. Treat README + requirements.txt + slides/video as non-droppable.
-
 - Step 3: Ollama structured output (JSON Schema in `format`), temperature 0, seed 42. In the schema, findings come before message; with message first, qwen2.5-coder:7b wrote "already efficient" and found 0 issues on both demos.
-- OPEN for step 4: catalog.json's 14 paper patterns have no id for the demos' main problems (std::map/node container, heap alloc in loop, stringstream/stod parsing). Add catalog entries for these, or the demos' findings get rejected.
 - Pytest added early (plan had it in Tier 3) because it is the done-check for the retry logic.
+- Step 4 (Brandon, 16 Dec): widen the catalog to 30 job-common patterns now; other job-grade features go in docs/ROADMAP.md for after Day 10.
+- Step 4: each finding quotes `evidence` before picking an id; findings whose evidence isn't on the cited line (+-1) are dropped (not retried). This fixed made-up ids (shared_ptr_copy with no shared_ptr in the code).
+- Step 4 known gap (7B model): with the "declarations count" hint, map_orderbook finds node_container but also 2 weak findings (heap_alloc_in_loop quoting the `for` line; missing_reserve on a map find). Next fix is the per-pattern keyword gate (ROADMAP #2) or evals (step 12), not more prompt tuning.
 
 ## Next session starts with
-Tier 1 step 4: decide catalog entries for the demo problems (see Decisions), inject catalog.json, reject unknown pattern ids.
+Tier 1 step 5: app.py Gradio UI over review_code(); show findings table, dropped findings, rewrite, model + seconds.
