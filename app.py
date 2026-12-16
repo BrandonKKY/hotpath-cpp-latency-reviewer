@@ -122,13 +122,16 @@ def run_optimize(code, ask_fn=ollama_ask, check_fn=check):
         r = optimize(code, ask_fn=ask_fn, check_fn=check_fn)
     except Exception as e:  # last resort so the page never shows a traceback
         return f"**Unexpected error:** {type(e).__name__}: {e}", [], "", "", "", "", "", [], ""
-    if r["review"] is None:  # the model call failed: nothing to show but the reason
-        return f"**Error:** {md_escape(r['reason'])}", [], "", "", "", format_rounds(r), "", [], ""
-    summary, rows, dropped, rewrite, _ = format_review(r["review"], r["seconds"])
-    verdict, bench, run_out = "", [], ""
     if r["rounds"]:  # show the last rewrite that was checked: the accepted one, or the last that failed
+        last = r["rounds"][-1]["check"]
+    else:  # no rewrite was checked (model down or no rewrite): still build and run the original, like Review
+        last = check_fn(code, "")
+    if r["review"] is None:  # the model call failed: the reason, plus the original's compile result
+        return (f"**Error:** {md_escape(r['reason'])}", [], "", "", "", format_rounds(r)) + format_check(last)
+    summary, rows, dropped, rewrite, _ = format_review(r["review"], r["seconds"])
+    if r["rounds"]:
         rewrite = r["rounds"][-1]["rewrite"]
-        verdict, bench, run_out = format_check(r["rounds"][-1]["check"], rows)
+    verdict, bench, run_out = format_check(last, rows)
     info = (f"{r['review']['model']}, {r['seconds']:.1f} s in all, {len(r['rounds'])} rewrite(s) checked, "
             f"{r['tokens_in']} in / {r['tokens_out']} out tokens")
     return summary, rows, dropped, rewrite, info, format_rounds(r), verdict, bench, run_out

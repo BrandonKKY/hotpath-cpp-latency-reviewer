@@ -127,8 +127,9 @@ uint64_t run(const std::vector<uint64_t>& input);
 1. **The 7B model's rewrites are often wrong**, and some findings are weak (for example, a
    `missing_reserve` on a `std::map`). HotPath catches a wrong rewrite (FAIL, with the input where the
    outputs differ), and **Optimize** sends that failure back to the model up to 3 times. On both demos
-   the 7B model resent the same wrong fix, so Optimize stops with ESCALATE instead of accepting it
-   (`evidence/step8-agent-cli.txt`, 3 prompt variants tried).
+   the 7B model resent the same wrong fix or failed the same way again, so Optimize stops with
+   ESCALATE instead of accepting it (`evidence/step8-agent-cli.txt`, 3 prompt variants tried).
+   Optimize also sends back a rewrite that is correct but measurably slower (below 1/1.35x).
 2. **Only one function shape is supported**: `uint64_t run(const std::vector<uint64_t>&)`. Real code
    needs a harness written for its own signature.
 3. **Snippets run natively, not in a sandbox.** An allow-list on the compiled object refuses files, the

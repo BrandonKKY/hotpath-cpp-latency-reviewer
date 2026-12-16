@@ -188,7 +188,7 @@ def test_review_click_chains_verify_with_then():
 
 
 def test_optimize_shows_the_decision_and_every_round():
-    """A rewrite that keeps failing the same way ends in ESCALATE, with each round listed on the page."""
+    """A fix that resends the same rewrite ends in ESCALATE, with each round listed on the page."""
     def check_fn(original, rewrite):
         """Every rewrite fails the same way."""
         return fake_check(original, rewrite, verdict="FAIL", speedup=None,
@@ -197,6 +197,7 @@ def test_optimize_shows_the_decision_and_every_round():
     summary, rows, rounds, verdict = out[0], out[1], out[5], out[6]
     assert "Status:** ok" in summary and rows
     assert "Optimize: ESCALATE" in rounds and "1. the review" in rounds
+    assert "already tried" in rounds  # fake_ask's fix resends the review's rewrite
     assert "**FAIL**" in verdict
 
 
@@ -205,3 +206,4 @@ def test_optimize_with_the_model_down_shows_an_error_not_a_traceback():
     out = run_optimize(CODE, ask_fn=failing_ask, check_fn=fake_check)
     assert out[0].startswith("**Error:**") and "isn" in out[0] and "Optimize: STOP" in out[5]
     assert len(out) == 9
+    assert out[7][0][1] == "ran", "the original is still built and run when the model is down, like Review"

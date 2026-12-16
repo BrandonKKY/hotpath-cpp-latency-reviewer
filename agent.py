@@ -12,17 +12,18 @@ MAX_FIXES = 3  # repair requests after the review's own rewrite, so at most 4 re
 
 
 def failure_of(result):
-    """Return what was wrong with a checked rewrite, or "" if it can be accepted (PASS and not measurably slower)."""
+    """Return (kind, text) of what was wrong with a checked rewrite, or ("", "") if it is a PASS and not measurably slower."""
     if result["verdict"] != "PASS":
-        return result["message"]
+        return result["message"], result["message"]  # FAIL messages are deterministic: same bug, same text
     if result["speedup"] is not None and result["speedup"] < 1 / verify.NOISE_BAND:
-        return (f"The rewrite gives the same output but is slower: {1 / result['speedup']:.2f}x the original's "
-                f"time ({result['original_ns'] / 1e6:.3f} ms original, {result['rewrite_ns'] / 1e6:.3f} ms rewrite).")
-    return ""
+        return "slower", (f"The rewrite gives the same output but is slower: {1 / result['speedup']:.2f}x the "
+                          f"original's time ({result['original_ns'] / 1e6:.3f} ms original, "
+                          f"{result['rewrite_ns'] / 1e6:.3f} ms rewrite).")  # times vary, so the kind is "slower"
+    return "", ""
 
 
 def optimize(code, ask_fn=ollama_ask, check_fn=verify.check):
-    """Run review -> check -> fix up to MAX_FIXES times; return the decision, reason and every round; never raises."""
+    """Run review -> check -> fix up to MAX_FIXES times; return the decision, reason and every round (a ProviderError ends it with STOP)."""
     start = time.perf_counter()
     out = {"decision": "STOP", "reason": "", "review": None, "rounds": [], "rewrite": None,
            "tokens_in": 0, "tokens_out": 0, "seconds": 0.0}
@@ -44,21 +45,21 @@ def optimize(code, ask_fn=ollama_ask, check_fn=verify.check):
     note, seen, last_failure = "the review's rewrite", set(), None
     for fix in range(MAX_FIXES + 1):
         result = check_fn(code, rewrite)
-        failure = failure_of(result)
+        kind, failure = failure_of(result)
         out["rounds"].append({"rewrite": rewrite, "note": note, "check": result, "failure": failure})
-        if result["original"]["status"] != "ran":  # nothing the model can fix
+        if result["verdict"] is None:  # no comparison happened (original broken, no g++, checker error): not the model's to fix
             return finish("STOP", result["message"])
         if not failure:
             out["rewrite"] = rewrite
             return finish("ACCEPT", result["message"])
         if squash(rewrite) in seen:
             return finish("ESCALATE", "The model sent back a rewrite it had already tried. A person should look at it.")
-        if failure == last_failure:
+        if kind == last_failure:
             return finish("ESCALATE", f"The same failure twice in a row, so the feedback isn't helping: {failure}")
         if fix == MAX_FIXES:
             return finish("STOP", f"Still failing after {MAX_FIXES} fixes: {failure}")
         seen.add(squash(rewrite))
-        last_failure = failure
+        last_failure = kind
 
         prompt = build_fix_prompt(code, rewrite, failure)
         if estimate_tokens(FIX_SYSTEM_PROMPT + prompt) > NUM_CTX - MAX_ANSWER_TOKENS:

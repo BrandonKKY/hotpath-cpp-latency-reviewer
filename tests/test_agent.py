@@ -31,14 +31,22 @@ def asker(*fixes):
     return ask
 
 
+def result(message, speedup=None, verdict=None):
+    """A check()-shaped result; the verdict comes from the message ('PASS...' is PASS) unless given."""
+    if verdict is None:
+        verdict = "PASS" if message.startswith("PASS") else "FAIL"
+    ns = 1e6 / speedup if speedup else None
+    return {"original": {"status": "ran"}, "verdict": verdict, "message": message, "speedup": speedup,
+            "original_ns": 1e6 if speedup else None, "rewrite_ns": ns}
+
+
 def checker(*messages):
-    """Return a check function giving the scripted messages in order ('PASS...' means PASS)."""
+    """Return a check function giving the scripted results in order (a str is a message, a dict a full result)."""
     def check(original, rewrite):
         """Pretend to build and run both versions."""
-        msg = messages[min(len(check.calls), len(messages) - 1)]
+        item = messages[min(len(check.calls), len(messages) - 1)]
         check.calls.append(rewrite)
-        return {"original": {"status": "ran"}, "verdict": "PASS" if msg.startswith("PASS") else "FAIL",
-                "message": msg, "speedup": None, "original_ns": None, "rewrite_ns": None}
+        return item if isinstance(item, dict) else result(item)
     check.calls = []
     return check
 
@@ -68,8 +76,53 @@ def test_repeated_rewrite_and_repeated_failure_escalate():
 
 
 def test_model_errors_stop_without_raising():
-    """A failing model call or an unusable fix ends the loop with a message, never an exception."""
+    """A failing model call is STOP and an unusable fix is ESCALATE (Day 8 reference), never an exception."""
     r = optimize(CODE, asker(ProviderError("Ollama isn't running")), checker("FAIL: a"))
     assert r["decision"] == "STOP" and "isn't running" in r["reason"]
     r = optimize(CODE, asker("no signature here"), checker("FAIL: a"))
     assert r["decision"] == "ESCALATE" and "signature" in r["reason"]
+
+
+def test_correct_but_slower_rewrite_is_sent_back_then_a_fast_one_accepted():
+    """A PASS that is measurably slower isn't accepted: the model is told it is slower and tries again."""
+    ask = asker(SIG + " { return 11; }")
+    r = optimize(CODE, ask, checker(result("PASS: same output", speedup=0.5), result("PASS: same output", speedup=3.0)))
+    assert r["decision"] == "ACCEPT" and len(r["rounds"]) == 2
+    assert "slower: 2.00x" in ask.calls[1]
+
+
+def test_slower_twice_with_different_times_escalates():
+    """Two slower rewrites in a row are the same failure even though their measured times differ."""
+    fixes = [SIG + f" {{ return {i + 20}; }}" for i in range(MAX_FIXES)]
+    r = optimize(CODE, asker(*fixes), checker(result("PASS", speedup=0.5), result("PASS", speedup=0.6)))
+    assert r["decision"] == "ESCALATE" and "same failure" in r["reason"] and len(r["rounds"]) == 2
+
+
+def test_no_comparison_stops_without_asking_the_model():
+    """No verdict (original broken, no g++, checker error) is STOP: there is nothing for the model to fix."""
+    for message in ("Unexpected error while checking: OSError: disk full",
+                    "Nothing to compare: the original didn't build (compile_error)."):
+        ask = asker()
+        r = optimize(CODE, ask, checker({**result(message), "verdict": None}))
+        assert r["decision"] == "STOP" and r["reason"] == message
+        assert len(ask.calls) == 1  # only the review: no fix request
+
+
+def test_review_without_a_rewrite_stops():
+    """A not_cpp review (no rewrite) is STOP before any check runs."""
+    def not_cpp(prompt, **kwargs):
+        """Answer that the code isn't C++."""
+        return {"answer": json.dumps({"status": "not_cpp", "message": "Paste C++.", "findings": [],
+                                      "rewritten_code": ""}), "finish": "stop", "model": "s",
+                "tokens_in": 1, "tokens_out": 1}
+    check = checker("PASS")
+    r = optimize(CODE, not_cpp, check)
+    assert r["decision"] == "STOP" and "no rewrite" in r["reason"] and check.calls == []
+
+
+def test_too_long_to_send_back_stops(monkeypatch):
+    """If the code plus the failure can't fit in the context window, the loop stops instead of cutting it."""
+    import agent
+    monkeypatch.setattr(agent, "NUM_CTX", agent.MAX_ANSWER_TOKENS + 10)
+    r = optimize(CODE, asker(), checker("FAIL: a"))
+    assert r["decision"] == "STOP" and "too long" in r["reason"]
