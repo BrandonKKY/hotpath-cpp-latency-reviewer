@@ -43,8 +43,11 @@ def run_review(code, ask_fn=ollama_ask):
         return f"**Error:** {e}", [], "", "", ""
     except Exception as e:  # last resort so the page never shows a traceback
         return f"**Unexpected error:** {type(e).__name__}: {e}", [], "", "", ""
-    seconds = time.perf_counter() - start
+    return format_review(out, time.perf_counter() - start)
 
+
+def format_review(out, seconds):
+    """Turn review_code's result into (summary, table rows, dropped findings, rewrite, info) for the UI."""
     review = out["review"]
     rows = [[f["line"], f["expected_impact"], f["pattern_id"], f["evidence"], f["problem"], f["fix"]]
             for f in review["findings"]]
@@ -78,7 +81,11 @@ def measured(result):
 
 def verify_report(code, rewrite, findings=None, check_fn=check):
     """Build, run, compare and time both versions; return (verdict line, results rows, g++/run output) for the page."""
-    r = check_fn(code, rewrite)
+    return format_check(check_fn(code, rewrite), findings)
+
+
+def format_check(r, findings=None):
+    """Turn check()'s result into (verdict line, results rows, g++/run output) for the page."""
     rows, outputs = [], []
     for key, label in (("original", "Original"), ("rewrite", "Rewrite")):
         v = r[key]
