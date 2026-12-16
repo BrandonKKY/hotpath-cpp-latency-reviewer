@@ -9,7 +9,7 @@ import pytest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from app import load_example, run_review  # noqa: E402
+from app import load_example, md_escape, run_review  # noqa: E402
 from providers import ProviderError, fake_ask  # noqa: E402
 
 CODE = "uint64_t run(const std::vector<uint64_t>& input) {\n  return input.size();\n}\n"
@@ -45,7 +45,26 @@ def test_ungrounded_finding_is_shown_as_dropped_not_as_a_finding():
     summary, rows, dropped, _, _ = run_review(CODE, ask_fn=ungrounded_ask)
     assert rows == []
     assert dropped.startswith("**Dropped")
-    assert "line 2" in dropped and "made_up_call" in dropped
+    assert "line 2" in dropped and md_escape("made_up_call(price);") in dropped
+
+
+def test_md_escape_keeps_cpp_literal():
+    """Template brackets, pointers and backticks are escaped instead of read as HTML or Markdown."""
+    assert md_escape("std::map<double, int*> a_b `x`") == r"std::map&lt;double, int\*&gt; a\_b \`x\`"
+
+
+def test_model_message_is_escaped_in_summary():
+    """The model's free-text message goes through md_escape before reaching the page."""
+    def ask(prompt, **kwargs):
+        """Fake review whose message holds C++ that Markdown would mangle."""
+        result = fake_ask(prompt, json_mode=True)
+        answer = json.loads(result["answer"])
+        answer["message"] = "Replace std::map<double, int*> with a flat array"
+        result["answer"] = json.dumps(answer)
+        return result
+
+    summary, _, _, _, _ = run_review(CODE, ask_fn=ask)
+    assert "std::map&lt;double, int\\*&gt;" in summary
 
 
 def test_provider_error_becomes_message_not_traceback():

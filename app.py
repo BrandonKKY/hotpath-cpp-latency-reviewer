@@ -1,6 +1,8 @@
 """Gradio UI: paste C++, click Review, see findings and a rewrite. All the logic lives in reviewer.py."""
 
+import html
 import os
+import re
 import time
 
 from providers import ProviderError, ollama_ask
@@ -8,6 +10,12 @@ from reviewer import review_code
 
 EXAMPLES_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "examples")
 TABLE_HEADERS = ["Line", "Impact", "Pattern", "Evidence", "Problem", "Fix"]
+
+
+def md_escape(text):
+    """Make model text show literally in Markdown, so std::map<int*> isn't eaten as HTML or turned into italics."""
+    text = html.escape(str(text), quote=False)  # < > & become entities: no HTML tags
+    return re.sub(r"([\\`*_\[\]#|~])", r"\\\1", text)  # backslash the Markdown formatting characters
 
 
 def load_example(name):
@@ -33,9 +41,9 @@ def run_review(code, ask_fn=ollama_ask):
     review = out["review"]
     rows = [[f["line"], f["expected_impact"], f["pattern_id"], f["evidence"], f["problem"], f["fix"]]
             for f in review["findings"]]
-    summary = f"**Status:** {review['status']}, {len(rows)} finding(s). {review['message']}"
-    dropped = "\n".join(f"- line {f['line']} `{f['pattern_id']}`: evidence `{f['evidence']}` isn't on that line"
-                        for f in out["dropped"])
+    summary = f"**Status:** {review['status']}, {len(rows)} finding(s). {md_escape(review['message'])}"
+    dropped = "\n".join(f"- line {f['line']} `{f['pattern_id']}`: evidence \"{md_escape(f['evidence'])}\" "
+                        "isn't on that line" for f in out["dropped"])
     if dropped:  # Markdown hides its label, so say in the text that these failed the grounding check
         dropped = "**Dropped (quoted evidence not found on the cited line):**\n" + dropped
     info = (f"{out['model']}, {seconds:.1f} s, {out['attempts']} attempt(s), "
