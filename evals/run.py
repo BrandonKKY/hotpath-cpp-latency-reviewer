@@ -13,6 +13,7 @@ sys.path.insert(0, ROOT)  # so `python evals/run.py` can import the app's module
 import providers  # noqa: E402
 import verify  # noqa: E402
 from providers import ProviderError, ollama_ask  # noqa: E402
+from agent import best_of  # noqa: E402
 from reviewer import review_code  # noqa: E402
 from schema import CATALOG_IDS  # noqa: E402
 
@@ -133,8 +134,9 @@ def evaluate_case(case, ask_fn, check_fn, rewrites):
     row.update(dropped=["keyword gate" if f["dropped_because"].startswith("keyword gate") else "evidence"
                         for f in out["dropped"]], marks=score_findings(case, review["findings"]))
     if rewrites and review["status"] == "ok" and review["rewritten_code"].strip():
-        result = check_fn(case["code"], review["rewritten_code"])
-        row.update(rewrite=rewrite_outcome(result), speedup=result["speedup"], check_message=result["message"])
+        _, result, checked = best_of(case["code"], review["rewritten_code"], ask_fn, check_fn)  # as Optimize round 1
+        row.update(rewrite=rewrite_outcome(result), speedup=result["speedup"], check_message=result["message"],
+                   rewrites_checked=checked)
         if row["rewrite"] == "fail":
             row["fail_kind"] = failure_kind(result)
     return row

@@ -17,7 +17,9 @@ def asker(*fixes):
     calls = []
 
     def ask(prompt, **kwargs):
-        """Answer the review with fake_ask, then each repair with the next scripted rewrite."""
+        """Answer the review with fake_ask, then each repair with the next scripted rewrite (no extra samples)."""
+        if kwargs.get("seed", 42) != 42:
+            raise ProviderError("no samples in this test")  # best_of then has only the review's rewrite
         calls.append(prompt)
         if len(calls) == 1:
             return fake_ask(prompt, **kwargs)
@@ -142,3 +144,42 @@ def test_put_back_on_the_reviews_own_rewrite_is_noted_in_round_1():
     r = optimize("#include <vector>\n" + CODE, asker(), checker("PASS: same output"))
     assert r["rounds"][0]["rewrite"].count("#include <vector>") == 1
     assert "1 #include put back" in r["rounds"][0]["note"]
+
+
+def sampler(*rewrites):
+    """Return an ask function: fake_ask's review, then each sample (seed 1, 2, ...) answers with the next rewrite."""
+    def ask(prompt, **kwargs):
+        """Scripted model: review first, then samples."""
+        seed = kwargs.get("seed", 42)
+        if seed == 42:
+            return fake_ask(prompt, **kwargs)
+        ask.seeds.append(seed)
+        answer = {"status": "ok", "message": "m", "findings": [], "rewritten_code": rewrites[seed - 1]}
+        return {"answer": json.dumps(answer), "finish": "stop", "model": "s", "tokens_in": 1, "tokens_out": 1}
+    ask.seeds = []
+    return ask
+
+
+def test_failing_review_rewrite_is_replaced_by_a_faster_sample():
+    """The review's rewrite FAILs, sample 1 is the same speed, sample 2 is 3x faster: round 1 checks sample 2 and ACCEPTs."""
+    ask = sampler(SIG + " { return 1; }", SIG + " { return 2; }", SIG + " { return 3; }")
+    check = checker("FAIL: different output on input n=1", {**result("PASS: same", 1.0), "within_noise": True},
+                    {**result("PASS: faster", 3.0), "within_noise": False})
+    r = optimize(CODE, ask, check)
+    assert r["decision"] == "ACCEPT" and "return 2;" in r["rewrite"]
+    assert ask.seeds == [1, 2, 3] and len(check.calls) == 3  # sample 3 isn't checked once a win is found
+    assert "best of 3 rewrites" in r["rounds"][0]["note"]
+
+
+def test_winning_review_rewrite_asks_for_no_samples():
+    """A correct and faster review rewrite is checked once and no more rewrites are requested."""
+    ask = sampler()
+    r = optimize(CODE, ask, checker({**result("PASS: faster", 5.0), "within_noise": False}))
+    assert r["decision"] == "ACCEPT" and ask.seeds == []
+
+
+def test_no_comparison_asks_for_no_samples():
+    """When the checker couldn't compare (verdict None, e.g. no g++), sampling more rewrites can't help."""
+    ask = sampler()
+    r = optimize(CODE, ask, checker({**result("g++ not found"), "verdict": None}))
+    assert r["decision"] == "STOP" and ask.seeds == []
