@@ -1,0 +1,5 @@
+> python oracle.py   (2026-12-17 04:12, loop round 9: oracle-note experiment, model-only findings, qwen2.5-coder:7b, code at 4450304)
+tuning   none    model-only TP 5 FP 3 FN 10  precision 62.5% recall 33.3%
+tuning   oracle  model-only TP 8 FP 4 FN 7  precision 66.7% recall 53.3%
+heldout  none    model-only TP 3 FP 0 FN 3  precision 100.0% recall 50.0%
+heldout  oracle  model-only TP 4 FP 2 FN 2  precision 66.7% recall 66.7%
