@@ -207,6 +207,50 @@ def with_original_includes(original, rewrite):
     return "\n".join(lines[:at] + added + lines[at:]) + ("\n" if rewrite.endswith("\n") else ""), added
 
 
+# Standard names a rewrite often uses without including their header (seen in the evals: strlen, strchr).
+# std:: names must be written with std::, so a local variable called "array" doesn't add <array>.
+HEADER_OF = {
+    "<cstring>": ["strlen", "strchr", "strrchr", "strcmp", "strncmp", "strstr", "memcpy", "memmove", "memset",
+                  "memcmp", "memchr"],
+    "<charconv>": ["std::to_chars", "std::from_chars"],
+    "<algorithm>": ["std::sort", "std::min", "std::max", "std::fill", "std::copy", "std::find", "std::count",
+                    "std::nth_element", "std::partial_sort", "std::lower_bound", "std::upper_bound", "std::reverse",
+                    "std::max_element", "std::min_element", "std::unique", "std::stable_sort"],
+    "<numeric>": ["std::accumulate", "std::iota", "std::reduce", "std::partial_sum", "std::inner_product"],
+    "<array>": ["std::array"], "<string>": ["std::string", "std::to_string", "std::stoi", "std::stoull", "std::stod"],
+    "<string_view>": ["std::string_view"], "<unordered_map>": ["std::unordered_map"],
+    "<unordered_set>": ["std::unordered_set"], "<map>": ["std::map"], "<set>": ["std::set"],
+    "<utility>": ["std::pair", "std::move", "std::swap"], "<memory>": ["std::unique_ptr", "std::make_unique",
+    "std::shared_ptr", "std::make_shared"], "<cmath>": ["std::sqrt", "std::log", "std::exp", "std::pow", "std::fabs",
+    "std::floor", "std::ceil"], "<limits>": ["std::numeric_limits"], "<bit>": ["std::bit_ceil", "std::popcount",
+    "std::countl_zero", "std::countr_zero", "std::has_single_bit"], "<functional>": ["std::function", "std::greater",
+    "std::less"], "<optional>": ["std::optional"], "<span>": ["std::span"],
+}
+
+
+def needed_headers(code):
+    """Return the #include lines for standard names the code uses (from HEADER_OF) but doesn't include."""
+    text = "\n".join(code_only(line) for line in code.splitlines())
+    have = {squash(line) for line in INCLUDE_RE.findall(code)}
+    needed = []
+    for header, names in HEADER_OF.items():
+        line = f"#include {header}"
+        if squash(line) not in have and any(re.search(rf"(?<![\w:]){re.escape(n)}\b", text) for n in names):
+            needed.append(line)
+    return needed
+
+
+def repair_includes(original, rewrite):
+    """Put back the original's top-level includes and add headers for standard names the rewrite uses; return (code, lines added)."""
+    code, added = with_original_includes(original, rewrite)
+    extra = needed_headers(code)
+    if not extra:
+        return code, added
+    lines = code.splitlines()
+    at = insertion_line(code)
+    return "\n".join(lines[:at] + extra + lines[at:]) + ("\n" if code.endswith("\n") else ""), added + extra
+
+
 MIN_EVIDENCE_CHARS = 6  # quotes like "for", "{" or "return" match almost anything
 
 

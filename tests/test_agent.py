@@ -134,11 +134,11 @@ def test_fix_that_drops_an_include_gets_it_back_before_the_check():
     r = optimize(original, asker(SIG + " { return 1; }"), checker("FAIL: different output on input n=1",
                                                                   "PASS: same output"))
     fixed = r["rounds"][1]
-    assert fixed["rewrite"].startswith("#include <vector>\n") and "1 #include put back" in fixed["note"]
+    assert fixed["rewrite"].startswith("#include <vector>\n") and "1 missing #include added" in fixed["note"]
 
 
 def test_put_back_on_the_reviews_own_rewrite_is_noted_in_round_1():
     """fake_ask's rewrite has no #include, so round 1 says one was put back from the original."""
     r = optimize("#include <vector>\n" + CODE, asker(), checker("PASS: same output"))
     assert r["rounds"][0]["rewrite"].count("#include <vector>") == 1
-    assert "1 #include put back" in r["rounds"][0]["note"]
+    assert "1 missing #include added" in r["rounds"][0]["note"]

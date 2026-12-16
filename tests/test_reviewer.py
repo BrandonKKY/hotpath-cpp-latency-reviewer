@@ -13,7 +13,7 @@ from prompts import build_review_prompt  # noqa: E402
 from providers import ProviderError, fake_ask  # noqa: E402
 from reviewer import review_code  # noqa: E402
 from schema import (CATALOG, CATALOG_IDS, GATES, REVIEW_SCHEMA, gate_failure, is_grounded, load_catalog,  # noqa: E402
-                    validate_review, with_original_includes)
+                    needed_headers, repair_includes, validate_review, with_original_includes)
 from verify import compile_code  # noqa: E402
 from evals.run import load_cases  # noqa: E402
 
@@ -303,3 +303,28 @@ def test_not_cpp_review_gets_no_put_back():
     answer = json.dumps({"status": "not_cpp", "findings": [], "message": "Paste C++.", "rewritten_code": "x"})
     out = review_code(ORIGINAL, ask_fn=scripted_ask(answer))
     assert out["includes_added"] == [] and out["review"]["rewritten_code"] == "x"
+
+
+# The two held-out compile_errors (loop round 2): headers the rewrite needs that the original never had.
+NEEDS_CSTRING = ("#include <cstdint>\n#include <vector>\n"
+                 "uint64_t run(const std::vector<uint64_t>& input) {\n"
+                 "  const char* s = \"id-7\";\n  return std::strlen(s) + (strchr(s, '-') != nullptr) + input.size();\n}\n")
+
+
+def test_header_for_a_standard_name_the_rewrite_uses_is_added_and_it_compiles():
+    """std::strlen / strchr need <cstring>; real g++ fails without it and builds with it."""
+    assert needed_headers(NEEDS_CSTRING) == ["#include <cstring>"]
+    assert not compile_code(NEEDS_CSTRING)["ok"]
+    code, added = repair_includes(NEEDS_CSTRING, NEEDS_CSTRING)
+    assert added == ["#include <cstring>"] and compile_code(code)["ok"]
+
+
+def test_names_without_std_or_in_comments_add_no_header():
+    """A local variable called array, or std::sort in a comment, is not a use of the standard name."""
+    code = "#include <vector>\nint f() { int array = 1; return array; } // std::sort later\n"
+    assert needed_headers(code) == []
+
+
+def test_header_already_included_is_not_added_again():
+    """<cstring> already there: nothing to add."""
+    assert needed_headers("#include <cstring>\n" + NEEDS_CSTRING) == []
