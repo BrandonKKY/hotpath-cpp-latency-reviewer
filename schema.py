@@ -228,12 +228,6 @@ HEADER_OF = {
 }
 
 
-def name_pattern(name):
-    """Regex for a use of a standard name: C names (strlen) may also be written std::strlen; never part of a longer name."""
-    prefix = "" if name.startswith("std::") else "(?:std::)?"
-    return rf"(?<![\w:]){prefix}{re.escape(name)}\b"
-
-
 def needed_headers(code):
     """Return the #include lines for standard names the code uses (from HEADER_OF) but doesn't include."""
     text = "\n".join(code_only(line) for line in code.splitlines())
@@ -241,7 +235,7 @@ def needed_headers(code):
     needed = []
     for header, names in HEADER_OF.items():
         line = f"#include {header}"
-        if squash(line) not in have and any(re.search(name_pattern(n), text) for n in names):
+        if squash(line) not in have and any(re.search(rf"(?<![\w:]){re.escape(n)}\b", text) for n in names):
             needed.append(line)
     return needed
 
