@@ -13,7 +13,8 @@ from prompts import build_review_prompt  # noqa: E402
 from providers import ProviderError, fake_ask  # noqa: E402
 from reviewer import review_code  # noqa: E402
 from schema import (CATALOG, CATALOG_IDS, GATES, REVIEW_SCHEMA, gate_failure, is_grounded, load_catalog,  # noqa: E402
-                    validate_review)
+                    validate_review, with_original_includes)
+from verify import compile_code  # noqa: E402
 from evals.run import load_cases  # noqa: E402
 
 CODE = "uint64_t run(const std::vector<uint64_t>& input) {\n  return input.size();\n}\n"
@@ -248,3 +249,33 @@ def test_review_drops_a_gated_finding_and_says_why():
     out = review_code(GATE_CODE, ask_fn=scripted_ask(answer))
     assert out["review"]["findings"] == []
     assert out["dropped"][0]["dropped_because"].startswith("keyword gate: none of push_back")
+
+
+ORIGINAL = "#include <cstdint>\n#include <vector>\n\n" + CODE
+
+
+def test_dropped_include_is_put_back_at_the_top():
+    """The 7B model's most common FAIL (3 of 6 in the evals): the rewrite lost #include <vector>."""
+    code, added = with_original_includes(ORIGINAL, "#include <cstdint>\n" + CODE)
+    assert added == ["#include <vector>"] and code == "#include <vector>\n#include <cstdint>\n" + CODE
+
+
+def test_includes_already_there_are_not_duplicated_whatever_the_spacing():
+    """#include<vector> and #include <vector> are the same header."""
+    rewrite = "#include<cstdint>\n#  include <vector>\n" + CODE
+    assert with_original_includes(ORIGINAL, rewrite) == (rewrite, [])
+
+
+def test_fixed_rewrite_really_compiles():
+    """Real g++: the exact eval failure ('vector' does not name a template type) is gone once the include is back."""
+    rewrite = "#include <cstdint>\n" + CODE
+    assert not compile_code(rewrite)["ok"]
+    assert compile_code(with_original_includes(ORIGINAL, rewrite)[0])["ok"]
+
+
+def test_review_puts_back_dropped_includes_and_reports_them():
+    """End to end through review_code: the returned rewrite compiles and includes_added names what was added."""
+    answer = json.dumps({"status": "ok", "findings": [], "message": "m", "rewritten_code": "#include <cstdint>\n" + CODE})
+    out = review_code(ORIGINAL, ask_fn=scripted_ask(answer))
+    assert out["includes_added"] == ["#include <vector>"]
+    assert out["review"]["rewritten_code"].startswith("#include <vector>\n")

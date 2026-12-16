@@ -153,6 +153,20 @@ def squash(text):
     return "".join(text.split())
 
 
+INCLUDE_RE = re.compile(r"^[ \t]*#[ \t]*include[ \t]*[<\"][^>\"\n]+[>\"]", re.M)  # one #include <...> or "..." line
+
+
+def with_original_includes(original, rewrite):
+    """Put back at the top any #include line of the original that the rewrite dropped; return (code, lines added)."""
+    have = {squash(line) for line in INCLUDE_RE.findall(rewrite)}
+    added = []
+    for line in INCLUDE_RE.findall(original):
+        if squash(line) not in have:  # headers only declare things, so adding one can't change what run() computes
+            added.append(line.strip())
+            have.add(squash(line))
+    return ("\n".join(added) + "\n" + rewrite if added else rewrite), added
+
+
 MIN_EVIDENCE_CHARS = 6  # quotes like "for", "{" or "return" match almost anything
 
 

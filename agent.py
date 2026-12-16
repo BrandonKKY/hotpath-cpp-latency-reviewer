@@ -6,7 +6,7 @@ import verify
 from prompts import FIX_SYSTEM_PROMPT, build_fix_prompt
 from providers import NUM_CTX, ProviderError, ollama_ask
 from reviewer import MAX_ANSWER_TOKENS, estimate_tokens, review_code
-from schema import FIX_SCHEMA, squash, validate_fix
+from schema import FIX_SCHEMA, squash, validate_fix, with_original_includes
 
 MAX_FIXES = 3  # repair requests after the review's own rewrite, so at most 4 rewrites are checked
 
@@ -74,7 +74,10 @@ def optimize(code, ask_fn=ollama_ask, check_fn=verify.check):
         rewrite, reason, errors = validate_fix(answer["answer"])
         if errors:
             return finish("ESCALATE", f"Fix {fix + 1} wasn't a usable answer: {errors[0]}")
+        rewrite, added = with_original_includes(code, rewrite)
         note = f"fix {fix + 1}: {reason}" if reason else f"fix {fix + 1}"
+        if added:
+            note += f" ({len(added)} #include put back from the original)"
     # not reached: the last pass of the loop (fix == MAX_FIXES) always returns
 
 

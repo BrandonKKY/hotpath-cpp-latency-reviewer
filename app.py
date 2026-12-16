@@ -59,6 +59,8 @@ def format_review(out, seconds):
         dropped = "**Dropped (failed the evidence or keyword check):**\n" + dropped
     info = (f"{out['model']}, {seconds:.1f} s, {out['attempts']} attempt(s), "
             f"{out['tokens_in']} in / {out['tokens_out']} out tokens")
+    if out["includes_added"]:
+        info += f"; put back {len(out['includes_added'])} #include line(s) the rewrite dropped"
     return summary, rows, dropped, review["rewritten_code"], info
 
 

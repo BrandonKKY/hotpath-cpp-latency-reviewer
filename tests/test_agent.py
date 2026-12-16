@@ -126,3 +126,12 @@ def test_too_long_to_send_back_stops(monkeypatch):
     monkeypatch.setattr(agent, "NUM_CTX", agent.MAX_ANSWER_TOKENS + 10)
     r = optimize(CODE, asker(), checker("FAIL: a"))
     assert r["decision"] == "STOP" and "too long" in r["reason"]
+
+
+def test_fix_that_drops_an_include_gets_it_back_before_the_check():
+    """A repair answer without the original's #include <vector> is checked with it put back, and the round says so."""
+    original = "#include <vector>\n" + CODE
+    r = optimize(original, asker(SIG + " { return 1; }"), checker("FAIL: different output on input n=1",
+                                                                  "PASS: same output"))
+    fixed = r["rounds"][1]
+    assert fixed["rewrite"].startswith("#include <vector>\n") and "1 #include put back" in fixed["note"]
