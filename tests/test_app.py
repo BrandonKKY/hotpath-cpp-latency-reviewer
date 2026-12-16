@@ -103,3 +103,14 @@ def test_ui_builds_with_installed_gradio():
     pytest.importorskip("gradio")
     from app import build_ui
     assert build_ui() is not None
+
+
+def test_demo_buttons_run_in_browser_only():
+    """Demo loads have no server call, so a fast Review click can't send the old empty box (the step 5 race)."""
+    pytest.importorskip("gradio")
+    from app import build_ui
+    events = build_ui().config["dependencies"]
+    browser_only = [e for e in events if e.get("js") and not e.get("backend_fn")]
+    server = [e for e in events if e.get("backend_fn")]
+    assert len(browser_only) == 2  # the two demo buttons
+    assert len(server) == 1  # only Review talks to the server

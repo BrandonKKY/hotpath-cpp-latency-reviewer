@@ -1,6 +1,7 @@
 """Gradio UI: paste C++, click Review, see findings and a rewrite. All the logic lives in reviewer.py."""
 
 import html
+import json
 import os
 import re
 import time
@@ -72,8 +73,10 @@ def build_ui():
                 rewrite = gr.Code(language="cpp", label="Rewritten code")
                 info = gr.Markdown()
 
-        demo_map.click(lambda: load_example("map_orderbook.cpp"), outputs=code)
-        demo_parse.click(lambda: load_example("stringstream_parser.cpp"), outputs=code)
+        # Demo text is set in the browser (js, no server round trip), so a Review click right after
+        # can't send the old empty box: a server-side load left a gap of a few ms where it could.
+        demo_map.click(None, outputs=code, js=f"() => {json.dumps(load_example('map_orderbook.cpp'))}")
+        demo_parse.click(None, outputs=code, js=f"() => {json.dumps(load_example('stringstream_parser.cpp'))}")
         review_btn.click(run_review, inputs=code, outputs=[summary, table, dropped, rewrite, info])
     return demo
 
