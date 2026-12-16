@@ -1,0 +1,8 @@
+> python -m pytest -q tests/test_bench.py -k edge_input
+4 passed, 33 deselected in 8.96s
+
+> python verify.py --bench examples/map_orderbook.cpp examples/map_orderbook_fast.cpp
+original examples/map_orderbook.cpp: ran, best median 2.342 ms
+rewrite  examples/map_orderbook_fast.cpp: ran, best median 0.042 ms
+speed-up: 56.16x
+PASS: same output on all 10 inputs and the timed inputs. (2.6 s)
