@@ -20,3 +20,4 @@ using a local model. This is what a version usable on the job would add, in prio
 
 **Rule for using it at work:** firm code only goes into the tool with the firm's approval, and only
 with a local model (Ollama), so no code leaves the machine.
+| 13 | **Sandbox for running snippets** (Docker `--network none --read-only`, or a Windows Job Object + restricted token) | Step 7 runs untrusted code natively behind an import allow-list; inline-asm syscalls, intrinsics and FILE-struct pokes can still get past it (reviewer agent, 16 Dec) |

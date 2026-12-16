@@ -1,5 +1,5 @@
 # Progress
-Status: Tier 1 done (steps 1-6). The page reviews C++ and shows whether the original and the rewrite compile with g++; rewrites are not yet run or checked for equal output.
+Status: Tier 1 done + step 7. The page reviews C++, then builds, runs, compares and times the original and the rewrite (PASS/FAIL + AI expected vs measured).
 
 ## Milestones (from context/HotPath_Build_Plan.md, Tier 1)
 - [x] 1 (a6e6966, pushed 16 Dec) Repo + .gitignore + .env.example + first commit + first push (done-check: `git ls-files` lists .env.example, not .env; `git ls-remote --heads origin` shows main)
@@ -8,16 +8,11 @@ Status: Tier 1 done (steps 1-6). The page reviews C++ and shows whether the orig
 - [x] 4 (bbf6b87; written by Claude at Brandon's request) catalog.json 14 -> 30 patterns with category + source, knowledge/15-30, ids enforced by schema enum + validation, evidence field + grounding check, docs/ROADMAP.md; review fixes: clear exit on broken catalog, grounding (min 6 chars, strips "NN |", multi-line), num_ctx 16384 + too-long-code guard (done-check: `python -m pytest -q tests` 18 passed; map_orderbook -> node_container + heap_alloc_in_loop; stringstream_parser -> text_parsing + string_building; non-C++ -> not_cpp)
 - [x] 5 (5065a2f; written by Claude in 3 pieces, Brandon approved) app.py Gradio over review_code: code box, 2 demo buttons, Review -> status/message, findings table, dropped findings, rewrite, model/seconds/tokens; gradio 6.33.1 on Python 3.14 review fixes 7e11a97 (dropped findings labelled) + tests for catch-all, missing demo file, build_ui; /code-review fixes aa26b34 (escape model text) + the demo-load race fix (done-check: `python -m pytest -q tests` 28 passed; `python app.py` on 127.0.0.1:7860, both demos reviewed in Chrome with Review clicked right after the demo button: map_orderbook 4 findings 22.2 s, stringstream_parser 2 findings 13.0 s; evidence/step5-*)
 - [x] 6 (1cd7ec8 verify.py, 3da0113 app; written by Claude, sharpened: experiments first) compile_code + Compile section + Demo: broken code (done-check: `python -m pytest -q tests` 56 passed; `python verify.py examples/broken.cpp` matches g++ by hand, evidence/step6-verify-cli.txt; real Ollama runs evidence/step6-broken.jpg, step6-map_orderbook.jpg)
-- [ ] README (7 sections) right after step 6: non-droppable
+- [x] 7 (fc2d4f2 verify.check + bench/template.cpp, a5edb6c noise band, 8d5b618 page; written by Claude, experiments first) run both versions on 5 seeded inputs, compare, time best-of-5 alternating (review fixes 175024f; done-check: `python -m pytest -q tests` 89 passed; `python verify.py --bench examples/map_orderbook.cpp <rewrite>`; evidence/step7-bench-cli.txt, step7-map_orderbook-fail.jpg, step7-stringstream_parser-crash.jpg)
+- [ ] README (7 sections) next: non-droppable
 
 ## Current task
-GOAL: Tier 1 step 6. Compile the rewrite (and the pasted original) with g++ and show the result on the page.
-SYMPTOM: the 7B rewrites look plausible but nothing checks them; broken code goes straight to the model and nothing reports it.
-WHERE: new `verify.py` (compile_code, no UI); new `tests/test_verify.py`; new `examples/broken.cpp`; `app.py` gets one "Compile" output; `tests/test_app.py`.
-CONSTRAINTS: `g++ -O2 -std=c++20 -pthread -c` (object file only, no main: linking + running is step 7); temp dir, cleaned up; timeout; g++ missing / timeout / non-zero exit -> clear message, never a traceback; temp paths shown as `snippet.cpp`; long error output trimmed; one-sentence comment per function.
-DONE-CHECK: `python -m pytest -q tests` green (good code ok, broken code -> error with line number, g++ missing -> message, timeout -> message, empty rewrite -> skipped, app shows compile result); `python verify.py examples/broken.cpp` prints the g++ error.
-EVIDENCE: evidence/step6-verify-cli.txt (CLI on a good and the broken snippet), evidence/step6-broken.jpg + step6-map_orderbook.jpg (real Ollama run in the page).
-OUT OF SCOPE: bench/template.cpp, equivalence check, timing (step 7); retry on compile error (step 8); Docker gcc fallback (step 13).
+GOAL: Tier 2 step 7 (plan: C:/Users/Acer/.claude/plans/step-7-cryptic-clock-of-fd87f186-f6b5-4da9-8cf8-223fccf1d64a.md). Done; see milestone 7.
 
 ## Decisions
 - Provider change (16 Dec, Brandon): Ollama is primary (OLLAMA_MODEL from .env, default qwen2.5-coder:7b, pulled locally). Gemini (GEMINI_API_KEY) is an optional fallback. Claude API is not used. This replaces the Claude-primary decision in CLAUDE.md rule 5 and CAPSTONE_BRIEF.md §6/§9, which are now stale.
@@ -40,5 +35,10 @@ OUT OF SCOPE: bench/template.cpp, equivalence check, timing (step 7); retry on c
 - Step 6 observation: the map_orderbook rewrite compiles but is still wrong (`price < max_levels` never true, prices ~100), and the not_cpp message ("Please paste valid C++ code") is misleading for broken C++. Compiles != correct: that's step 7.
 - Step 6 /code-review (16 Dec): the guard checked one g++ run and compiled in another, so `__has_include("deps.d")` leaked a file. Now one `-v -E` run writes snippet.ii, the compile reads only that, and allowed folders are g++ -v's own search list. #4 (path-exists oracle) deferred to after the MVP: docs/ROADMAP.md #12.
 
+- Step 7 (Brandon, 16 Dec): snippets run natively on his PC with an import check, not in Docker. After the reviewer round the check is an allow-list (std::, C++ runtime, mem/str/strto/printf/math; anything else refused), only run() stays a global symbol (objcopy), bench.exe gets a minimal env (no .env keys), and output is parsed strictly (else "tampered" = FAIL). Residual risks until the Docker sandbox (step 13, ROADMAP #13): inline-asm syscalls, intrinsics finding kernel32 without imports, poking the FILE struct, no Job Object.
+- Step 7: one exe per version (snippet.o + bench/template.cpp), so same-named helpers can't clash. Timed calls rotate over 4 inputs and a checksum of every result is compared (catches cached answers). A rewrite that doesn't build/run while the original runs = FAIL. Matching outputs stay PASS even if timing runs out of budget; under 10 us per call no speed-up is claimed.
+- Step 7 measured (evidence/step7-bench-cli.txt): one run is up to 1.29x off for identical code; best median of 5 alternating runs, and below 1.35x counts as "within noise" (worst of 30 identical-code trials: 1.31x). Times are only shown on a PASS.
+- Step 7 real results (qwen2.5-coder:7b): map_orderbook rewrite FAIL (n=1: original 39, rewrite 0); stringstream_parser rewrite crashes (sscanf "%s,%s" + std::stoi throws). A hand-written flat-array version: PASS, ~65-70x. This is the case for step 8 (feed the failure back, retry).
+
 ## Next session starts with
-Tier 2 step 7: bench/template.cpp (main that builds one deterministic input, calls both run() versions, checks equal output, times median of N), compile+link+run from verify.py, "AI claimed / measured" table in the page. Reuse verify.run_gxx (tree kill, deadline) and the foreign-file check for both sources. Then README (non-droppable).
+README (7 sections, non-droppable), then Tier 2 step 8: agent.py optimize loop (review -> check() -> on FAIL feed the message back, max 3 rounds, ACCEPT/STOP/ESCALATE). check() already returns the failing input and values to feed back.
