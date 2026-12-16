@@ -2,8 +2,10 @@
 
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
+import time
 
 import pytest
 from hypothesis import given, settings
@@ -294,11 +296,19 @@ def test_a_failed_timing_run_keeps_the_times_already_measured(monkeypatch):
     assert "incomplete" in r["message"].lower()
 
 
-def test_each_version_gets_its_own_build_budget():
-    """A slow-to-compile original times out on its own row; the rewrite still builds (/code-review #3)."""
-    slow = HEAD + ("constexpr unsigned long long fib(int n) { return n < 2 ? n : fib(n - 1) + fib(n - 2); }\n"
-                   "static_assert(fib(42) > 0);\n" + SUM.split(HEAD, 1)[1])
-    r = check(slow, SUM, timeout=2)
+def test_each_version_gets_its_own_build_budget(monkeypatch):
+    """An original that uses up its whole build budget times out on its own row; the rewrite still builds (/code-review #3)."""
+    real = verify.build_object
+
+    def slow_original(code, folder, deadline):
+        """The original 'compiles' until 0.5 s before its deadline, then times out; the rewrite builds for real."""
+        if os.path.basename(folder) == "original":
+            time.sleep(max(0.0, deadline - time.perf_counter() - 0.5))
+            raise subprocess.TimeoutExpired("g++", 0)
+        return real(code, folder, deadline)
+
+    monkeypatch.setattr(verify, "build_object", slow_original)
+    r = check(SUM, SUM, timeout=10)  # rewrite needs ~1 s; a shared deadline would leave it 0.5 s
     assert r["original"]["status"] == "timeout"
     assert r["rewrite"]["status"] == "built"
     assert "original" in r["message"]

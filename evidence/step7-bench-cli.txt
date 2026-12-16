@@ -101,3 +101,14 @@ FAIL: different output on input n=1 (original 39, rewrite 0). (2.2 s)
 > python -m pytest -q tests   (x2)
 94 passed in 101.50s (0:01:41)
 1 failed, 93 passed in 108.24s (0:01:48)
+
+## 9. Flaky test found while re-running (1 of 8 suite runs failed)
+test_each_version_gets_its_own_build_budget gave the rewrite 2 s to build while the "slow" original was really a
+constexpr ops-limit compile error at ~6 s (measured: SUM builds in 0.37 s alone, more under load).
+Fixed: the original's build_object waits until 0.5 s before its deadline, then times out; the rewrite gets 10 s.
+Shared deadline put back -> CAUGHT.
+> python -m pytest -q tests   (x3)
+94 passed in 119.91s (0:01:59)
+94 passed in 112.53s (0:01:52)
+94 passed in 94.58s (0:01:34)
+
