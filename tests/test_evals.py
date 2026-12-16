@@ -9,7 +9,7 @@ import pytest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from evals.run import (SETS, LabelError, evaluate_case, failure_kind, format_report, load_cases, main,  # noqa: E402
+from evals.run import (SETS, LabelError, evaluate_case, failure_kind, failure_line, format_report, load_cases, main,  # noqa: E402
                        rewrite_outcome, score_findings)
 import providers  # noqa: E402
 from providers import ProviderError  # noqa: E402
@@ -247,3 +247,11 @@ def test_main_scores_the_heldout_set_when_asked(capsys, monkeypatch):
     assert main(["--set", "heldout", "--no-rewrites"], ask_fn=review_answer([]), check_fn=fake_check()) == 0
     out = capsys.readouterr().out
     assert "set: heldout" in out and f"{len(HELDOUT)} snippets" in out
+
+
+def test_failure_line_skips_gxx_in_function_header_to_the_real_error():
+    """g++ starts with "In function ...", which says nothing; the report needs the first error: line."""
+    msg = ("FAIL: the rewrite does not build: snippet.cpp: In function 'uint64_t run(...)':\n"
+           "snippet.cpp:9:14: error: 'to_chars' is not a member of 'std'\n  9 |   std::to_chars(...)")
+    assert failure_line(msg) == "FAIL: snippet.cpp:9:14: error: 'to_chars' is not a member of 'std'"
+    assert failure_line("FAIL: different output on input n=1.") == "FAIL: different output on input n=1."

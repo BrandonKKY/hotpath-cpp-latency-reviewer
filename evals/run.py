@@ -150,6 +150,13 @@ def tally(rows):
     return counts
 
 
+def failure_line(message):
+    """Return the line of a check message that says what went wrong: g++'s first "error:" line if there is one."""
+    lines = message.splitlines() or [""]
+    first_error = next((line.strip() for line in lines if "error:" in line), None)
+    return f"{lines[0].split(':')[0]}: {first_error}" if first_error else lines[0]
+
+
 def ratio(part, whole):
     """Return part/whole as a percentage string, or '-' when whole is 0."""
     return f"{100 * part / whole:5.1f}%" if whole else "    -"
@@ -199,7 +206,7 @@ def format_report(rows, model, rewrites):
                 kind = r["fail_kind"].split(" on ")[0]  # "wrong output on n=7" and "... on n=1" are one kind
                 kinds[kind] = kinds.get(kind, 0) + 1
             out.append("  Why rewrites failed: " + ", ".join(f"{v} {k}" for k, v in sorted(kinds.items())))
-            out += [f"    {r['name']}: {r['check_message'].splitlines()[0][:160]}" for r in fails]
+            out += [f"    {r['name']}: {failure_line(r['check_message'])[:160]}" for r in fails]
     secs = [r["seconds"] for r in rows]
     out += ["", f"Seconds per review: mean {sum(secs) / len(secs):.1f}, max {max(secs):.1f}"]
     return "\n".join(out)
