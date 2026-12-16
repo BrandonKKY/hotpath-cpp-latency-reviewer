@@ -69,6 +69,36 @@ Fix them and return the corrected JSON object only.
 """
 
 
+FIX_SYSTEM_PROMPT = """\
+You are HotPath, a senior low-latency C++ developer. A test harness ran your faster rewrite of a
+C++ function next to the original and rejected it. Fix the rewrite.
+- The original is the reference: its return value is correct for every input. The rewrite must
+  return exactly the same value for every input, keep the signature
+  uint64_t run(const std::vector<uint64_t>& input), include every header it needs, and compile
+  with g++ -O2 -std=c++20.
+- Keep it faster than the original. No undefined behaviour, intrinsics or extra threads.
+- Return only one JSON object: {"rewritten_code": "the full fixed C++ code", "reason": "one sentence: what was wrong and what you changed"}
+"""
+
+FIX_PROMPT = """\
+ORIGINAL (correct reference):
+{original}
+
+YOUR REWRITE:
+{rewrite}
+
+WHAT THE HARNESS FOUND:
+{failure}
+
+Return the fixed rewrite as JSON.
+"""
+
+
+def build_fix_prompt(original, rewrite, failure):
+    """Fill FIX_PROMPT with the original, the rejected rewrite and the harness's failure message."""
+    return FIX_PROMPT.format(original=original.strip(), rewrite=rewrite.strip(), failure=failure.strip())
+
+
 def catalog_block(catalog=CATALOG):
     """Format the approved patterns as one short line each, grouped by category."""
     lines = []

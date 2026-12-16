@@ -1,0 +1,16 @@
+# Step 8 evidence: python agent.py on real qwen2.5-coder:7b (2026-12-16)
+> python agent.py examples/map_orderbook.cpp
+round 1 (the review's rewrite):
+   FAIL: different output on input n=1 (original 39, rewrite 0).
+round 2 (fix 1: The original code uses a map to store prices and sizes, which allows for arbitrary precision and sorting. The rewrite uses a vector, which limits the number of levels to 10 and avoids sorting. The issue arises because the rewrite does not handle prices outside the range [0, 10) correctly, leading to incorrect results.):
+   FAIL: different output on input n=1 (original 39, rewrite 0).
+ESCALATE: The model sent back a rewrite it had already tried. A person should look at it.
+34.6 s, 3086 in / 1064 out tokens
+
+> python agent.py examples/stringstream_parser.cpp
+round 1 (the review's rewrite):
+   FAIL: rewrite crashed on input n=1: abort() (UCRT fast-fail): usually an uncaught C++ exception (e.g. std::stoi on text that isn't a number), or a stack buffer overrun.
+round 2 (fix 1: Changed std::stoi and std::stod to std::stoull to avoid overflow and ensure correct parsing of numbers.):
+   FAIL: rewrite crashed on input n=1: abort() (UCRT fast-fail): usually an uncaught C++ exception (e.g. std::stoi on text that isn't a number), or a stack buffer overrun.
+ESCALATE: The same failure twice in a row, so the feedback isn't helping: FAIL: rewrite crashed on input n=1: abort() (UCRT fast-fail): usually an uncaught C++ exception (e.g. std::stoi on text that isn't a number), or a stack buffer overrun.
+32.7 s, 2949 in / 783 out tokens

@@ -103,6 +103,33 @@ def validate_review(text, code_line_count):
     return data, errors
 
 
+FIX_SCHEMA = {  # the optimize loop's repair answer: only a new rewrite and why
+    "type": "object",
+    "properties": {"rewritten_code": {"type": "string"}, "reason": {"type": "string"}},
+    "required": ["rewritten_code", "reason"],
+}
+
+
+def validate_fix(text):
+    """Parse a repair answer and return (rewritten code, reason, list of problems); an empty list means valid."""
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as e:
+        return "", "", [f"The answer is not valid JSON ({e.msg})."]
+    if not isinstance(data, dict):
+        return "", "", ["The answer must be a JSON object."]
+    code, reason = data.get("rewritten_code"), data.get("reason")
+    errors = []
+    if not isinstance(code, str) or not code.strip():
+        errors.append("rewritten_code must be non-empty text.")
+        code = ""
+    elif squash(SIGNATURE) not in squash(code):
+        errors.append(f"rewritten_code must keep the exact signature: {SIGNATURE}")
+    if not isinstance(reason, str):
+        reason = ""
+    return code, reason, errors
+
+
 def squash(text):
     """Remove all whitespace so code compares equal however it is spaced."""
     return "".join(text.split())
