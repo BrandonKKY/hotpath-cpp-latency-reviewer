@@ -1,0 +1,43 @@
+> python evals/run.py --model qwen2.5-coder:7b   (2026-12-17 01:42, i7-14700HX, MinGW g++ 16.2 -O2)
+model qwen2.5-coder:7b: 15 snippets (12 with issues, 3 clean). A finding is right if its id is labelled and its line is within 1 of the labelled line.
+
+Per snippet:
+  c01_clean_weighted_sum         9.3 s  no findings | rewrite same 1.05x
+  c02_clean_top10                6.5 s  no findings | rewrite same 1.02x
+  c03_clean_histogram            6.2 s  no findings | rewrite same 1.09x
+  e01_map_orderbook             17.5 s  TP node_container@9, FP heap_alloc_in_loop@10, FP missing_reserve@14, FP heap_alloc_in_loop@26, FN heap_alloc_in_loop | rewrite fail
+  e02_stringstream_parser       12.7 s  TP string_building@11, TP text_parsing@12 | rewrite fail
+  e03_missing_reserve            5.7 s  FN missing_reserve | rewrite fail
+  e04_copy_by_value              7.4 s  FN copy_by_value | rewrite faster 37.50x
+  e05_redundant_work             7.6 s  FP expensive_division@9, FN redundant_work_in_loop | rewrite faster 5.04x
+  e06_expensive_division         6.9 s  FN expensive_division | rewrite same 1.03x
+  e07_hash_map_misuse            9.6 s  TP hash_map_misuse@7 | rewrite fail
+  e08_exceptions                 9.1 s  FN exceptions_on_hot_path | 1 dropped (ungrounded) | rewrite fail
+  e09_std_function               6.8 s  FN std_function_overhead | rewrite fail
+  e10_shared_ptr_copy           13.7 s  FP missing_reserve@16, FP shared_ptr_copy@17, TP shared_ptr_copy@20 | rewrite faster 4.53x
+  e11_aos_vs_soa                10.2 s  FP heap_alloc_in_loop@10, FN aos_vs_soa | rewrite same 1.10x
+  e12_heap_alloc_scratch         7.3 s  FN heap_alloc_in_loop, FN missing_reserve | rewrite faster 3.86x
+
+Per pattern:
+  pattern                     TP  FP  FN  precision  recall
+  aos_vs_soa                   0   0   1         -    0.0%
+  copy_by_value                0   0   1         -    0.0%
+  exceptions_on_hot_path       0   0   1         -    0.0%
+  expensive_division           0   1   1       0.0%    0.0%
+  hash_map_misuse              1   0   0     100.0%  100.0%
+  heap_alloc_in_loop           0   3   2       0.0%    0.0%
+  missing_reserve              0   2   2       0.0%    0.0%
+  node_container               1   0   0     100.0%  100.0%
+  redundant_work_in_loop       0   0   1         -    0.0%
+  shared_ptr_copy              1   1   0      50.0%  100.0%
+  std_function_overhead        0   0   1         -    0.0%
+  string_building              1   0   0     100.0%  100.0%
+  text_parsing                 1   0   0     100.0%  100.0%
+  ALL                          5   7  10      41.7%   33.3%
+
+Clean snippets: 0 finding(s), all false positives.
+
+Rewrites on the 12 snippets with issues: 4 faster, 2 same, 0 slower, 6 fail, 0 error, 0 none
+  PASS:  50.0%   PASS and faster (beyond the 1.35x noise band):  33.3%   geometric mean speed-up of those: 7.58x
+
+Seconds per review: mean 9.1, max 17.5

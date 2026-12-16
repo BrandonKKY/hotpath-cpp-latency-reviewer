@@ -1,12 +1,19 @@
 """Evals: score the reviewer on labelled snippets (precision/recall per pattern) and its rewrites (PASS and faster)."""
 
+import argparse
 import json
+import math
 import os
 import sys
+import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)  # so `python evals/run.py` can import the app's modules
 
+import providers  # noqa: E402
+import verify  # noqa: E402
+from providers import ProviderError, ollama_ask  # noqa: E402
+from reviewer import review_code  # noqa: E402
 from schema import CATALOG_IDS  # noqa: E402
 
 SNIPPETS_DIR = os.path.join(ROOT, "evals", "snippets")
@@ -53,3 +60,141 @@ def load_cases(snippets_dir=SNIPPETS_DIR, labels_path=LABELS_PATH):
                 case[kind][pattern_id] = anchor_lines(case["code"], anchors, f"{name} {kind} {pattern_id}")
         cases.append(case)
     return cases
+
+
+def near(line, lines):
+    """Return True if line is within LINE_SLACK of any of the labelled lines."""
+    return any(abs(line - labelled) <= LINE_SLACK for labelled in lines)
+
+
+def score_findings(case, findings):
+    """Mark each finding tp/fp/allowed and each expected pattern that no finding hit fn; return [(pattern_id, outcome, line)]."""
+    marks, hit = [], set()
+    for f in findings:
+        pid, line = f["pattern_id"], f["line"]
+        if pid in case["expect"] and near(line, case["expect"][pid]):
+            if pid not in hit:  # one expected issue counts once, however many findings point at it
+                marks.append((pid, "tp", line))
+            hit.add(pid)
+        elif pid in case["allow"] and near(line, case["allow"][pid]):
+            marks.append((pid, "allowed", line))
+        else:
+            marks.append((pid, "fp", line))  # wrong id, or right id on a line without that issue
+    marks += [(pid, "fn", None) for pid in case["expect"] if pid not in hit]
+    return marks
+
+
+def rewrite_outcome(result):
+    """Classify one verify.check result: faster / same / slower (all PASS), fail, or error (no comparison made)."""
+    if result["verdict"] == "FAIL":
+        return "fail"
+    if result["verdict"] != "PASS":
+        return "error"
+    if result["speedup"] is None or result["within_noise"]:
+        return "same"  # too fast to time, or inside the noise band
+    return "faster" if result["speedup"] > 1 else "slower"
+
+
+def evaluate_case(case, ask_fn, check_fn, rewrites):
+    """Review one snippet (and check its rewrite if asked); return its row for the report; never raises."""
+    row = {"name": case["name"], "issues": bool(case["expect"]), "error": "", "dropped": 0, "marks": [],
+           "rewrite": "none", "speedup": None, "check_message": "", "seconds": 0.0}
+    start = time.perf_counter()
+    try:
+        out = review_code(case["code"], ask_fn)
+    except ProviderError as e:
+        row.update(error=str(e), marks=score_findings(case, []), seconds=time.perf_counter() - start)
+        return row
+    row["seconds"] = time.perf_counter() - start  # review time only, so models can be compared
+    review = out["review"]
+    row.update(dropped=len(out["dropped"]), marks=score_findings(case, review["findings"]))
+    if rewrites and review["status"] == "ok" and review["rewritten_code"].strip():
+        result = check_fn(case["code"], review["rewritten_code"])
+        row.update(rewrite=rewrite_outcome(result), speedup=result["speedup"], check_message=result["message"])
+    return row
+
+
+def tally(rows):
+    """Count tp/fp/fn per pattern over all rows; return {pattern_id: {"tp", "fp", "fn"}} with only patterns seen."""
+    counts = {}
+    for row in rows:
+        for pid, outcome, _ in row["marks"]:
+            if outcome != "allowed":
+                counts.setdefault(pid, {"tp": 0, "fp": 0, "fn": 0})[outcome] += 1
+    return counts
+
+
+def ratio(part, whole):
+    """Return part/whole as a percentage string, or '-' when whole is 0."""
+    return f"{100 * part / whole:5.1f}%" if whole else "    -"
+
+
+def format_report(rows, model, rewrites):
+    """Turn the rows into the text table: per snippet, per pattern (precision/recall), clean snippets and rewrites."""
+    out = [f"model {model}: {len(rows)} snippets ({sum(r['issues'] for r in rows)} with issues, "
+           f"{sum(not r['issues'] for r in rows)} clean). A finding is right if its id is labelled and its line "
+           f"is within {LINE_SLACK} of the labelled line.", "", "Per snippet:"]
+    for r in rows:
+        marks = ", ".join(f"{o.upper()} {pid}" + (f"@{line}" if line else "") for pid, o, line in r["marks"]) or "no findings"
+        extra = f" | ERROR {r['error']}" if r["error"] else ""
+        extra += f" | {r['dropped']} dropped (ungrounded)" if r["dropped"] else ""
+        if rewrites:
+            extra += f" | rewrite {r['rewrite']}" + (f" {r['speedup']:.2f}x" if r["speedup"] else "")
+        out.append(f"  {r['name']:28} {r['seconds']:5.1f} s  {marks}{extra}")
+    counts = tally(rows)
+    out += ["", "Per pattern:", f"  {'pattern':26} {'TP':>3} {'FP':>3} {'FN':>3}  precision  recall"]
+    total = {"tp": 0, "fp": 0, "fn": 0}
+    for pid in sorted(counts):
+        c = counts[pid]
+        for k in total:
+            total[k] += c[k]
+        out.append(f"  {pid:26} {c['tp']:3} {c['fp']:3} {c['fn']:3}     {ratio(c['tp'], c['tp'] + c['fp'])}  "
+                   f"{ratio(c['tp'], c['tp'] + c['fn'])}")
+    out.append(f"  {'ALL':26} {total['tp']:3} {total['fp']:3} {total['fn']:3}     "
+               f"{ratio(total['tp'], total['tp'] + total['fp'])}  {ratio(total['tp'], total['tp'] + total['fn'])}")
+    clean_fp = sum(o == "fp" for r in rows if not r["issues"] for _, o, _ in r["marks"])
+    out += ["", f"Clean snippets: {clean_fp} finding(s), all false positives."]
+    if rewrites:
+        issue_rows = [r for r in rows if r["issues"]]
+        n = len(issue_rows)
+        kinds = {k: sum(r["rewrite"] == k for r in issue_rows) for k in ("faster", "same", "slower", "fail", "error", "none")}
+        faster = [r["speedup"] for r in issue_rows if r["rewrite"] == "faster"]
+        geo = math.exp(sum(math.log(s) for s in faster) / len(faster)) if faster else None
+        out += ["", f"Rewrites on the {n} snippets with issues: " + ", ".join(f"{v} {k}" for k, v in kinds.items()),
+                f"  PASS: {ratio(kinds['faster'] + kinds['same'] + kinds['slower'], n)}   "
+                f"PASS and faster (beyond the {verify.NOISE_BAND}x noise band): {ratio(kinds['faster'], n)}   "
+                f"geometric mean speed-up of those: " + (f"{geo:.2f}x" if geo else "-")]
+    secs = [r["seconds"] for r in rows]
+    out += ["", f"Seconds per review: mean {sum(secs) / len(secs):.1f}, max {max(secs):.1f}"]
+    return "\n".join(out)
+
+
+def main(argv=None, ask_fn=ollama_ask, check_fn=verify.check):
+    """Parse the command line, run the evals and print the report; return the exit code."""
+    parser = argparse.ArgumentParser(description="Score HotPath's reviewer on the labelled eval snippets.")
+    parser.add_argument("--model", default=providers.OLLAMA_MODEL, help="Ollama model (default: OLLAMA_MODEL from .env)")
+    parser.add_argument("--no-rewrites", action="store_true", help="score findings only, skip checking the rewrites")
+    parser.add_argument("--only", nargs="*", default=None, help="snippet names to run (default: all)")
+    args = parser.parse_args(argv)
+    providers.OLLAMA_MODEL = args.model  # ollama_ask reads this global on every call
+    try:
+        cases = load_cases()
+    except LabelError as e:
+        print("Error:", e)
+        return 1
+    if args.only:
+        cases = [c for c in cases if c["name"] in args.only]
+        if not cases:
+            print("Error: --only matched no snippet. Names are the files in evals/snippets without .cpp.")
+            return 1
+    rows = []
+    for case in cases:
+        rows.append(evaluate_case(case, ask_fn, check_fn, not args.no_rewrites))
+        print(f"  done {case['name']} ({rows[-1]['seconds']:.1f} s)", file=sys.stderr, flush=True)
+    print(format_report(rows, args.model, not args.no_rewrites))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # model text may hold characters cp1252 can't print
+    sys.exit(main())

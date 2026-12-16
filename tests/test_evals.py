@@ -9,7 +9,10 @@ import pytest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from evals.run import LabelError, load_cases  # noqa: E402
+from evals.run import (LabelError, evaluate_case, format_report, load_cases, main, rewrite_outcome,  # noqa: E402
+                       score_findings)
+import providers  # noqa: E402
+from providers import ProviderError  # noqa: E402
 from verify import compile_code  # noqa: E402
 
 SNIPPET = "#include <map>\nstd::map<int, int> book;\nint x = 1;\n"
@@ -64,3 +67,120 @@ def test_snippet_without_labels_is_refused(tmp_path):
     """Every snippet must be labelled, or it silently drops out of the scores."""
     with pytest.raises(LabelError, match="without labels"):
         load_cases(*write_set(tmp_path, {"a": {"expect": {}, "allow": {}}}, {"a": SNIPPET, "b": SNIPPET}))
+
+
+CASE = {"name": "x", "code": "", "expect": {"node_container": [3], "heap_alloc_in_loop": [7]},
+        "allow": {"missing_reserve": [10]}}
+
+
+def finding(pattern_id, line):
+    """Return a finding with only the fields the scorer reads."""
+    return {"pattern_id": pattern_id, "line": line}
+
+
+def test_right_id_on_or_next_to_the_labelled_line_is_a_true_positive():
+    """The cited line may be off by one (the grounding check allows the same)."""
+    marks = score_findings(CASE, [finding("node_container", 4), finding("heap_alloc_in_loop", 7)])
+    assert [m[1] for m in marks] == ["tp", "tp"]
+
+
+def test_right_id_on_the_wrong_line_is_a_false_positive_and_a_miss():
+    """Naming the pattern but pointing at the wrong code (the weak map_orderbook findings) earns nothing."""
+    marks = score_findings(CASE, [finding("heap_alloc_in_loop", 3)])
+    assert ("heap_alloc_in_loop", "fp", 3) in marks
+    assert ("heap_alloc_in_loop", "fn", None) in marks and ("node_container", "fn", None) in marks
+
+
+def test_duplicate_findings_count_once_and_allowed_ones_not_at_all():
+    """Two findings on one expected issue are one TP; an allowed extra is neither right nor wrong."""
+    marks = score_findings(CASE, [finding("node_container", 3), finding("node_container", 2),
+                                  finding("missing_reserve", 10)])
+    outcomes = [m[1] for m in marks]
+    assert outcomes.count("tp") == 1 and "allowed" in outcomes and "fp" not in outcomes
+
+
+def test_any_finding_on_a_clean_snippet_is_a_false_positive():
+    """Clean snippets exist to catch a reviewer that always finds something."""
+    clean = {"name": "c", "code": "", "expect": {}, "allow": {}}
+    assert score_findings(clean, [finding("missing_reserve", 2)]) == [("missing_reserve", "fp", 2)]
+
+
+@pytest.mark.parametrize("verdict, speedup, within_noise, expected", [
+    ("FAIL", None, None, "fail"), (None, None, None, "error"), ("PASS", None, None, "same"),
+    ("PASS", 1.2, True, "same"), ("PASS", 3.0, False, "faster"), ("PASS", 0.5, False, "slower")])
+def test_rewrite_outcome(verdict, speedup, within_noise, expected):
+    """Only a PASS beyond the noise band counts as faster; 'too fast to time' is not a speed-up."""
+    assert rewrite_outcome({"verdict": verdict, "speedup": speedup, "within_noise": within_noise}) == expected
+
+
+def review_answer(findings, rewrite="uint64_t run(const std::vector<uint64_t>& input) { return 0; }"):
+    """Return an ask function whose model answers with a valid review holding these findings."""
+    def ask(prompt, **kwargs):
+        """Reply with the scripted review."""
+        full = [{"evidence": e, "pattern_id": pid, "line": line, "problem": "p", "fix": "f", "expected_impact": "high"}
+                for pid, line, e in findings]
+        answer = {"status": "ok", "findings": full, "rewritten_code": rewrite, "message": "m"}
+        return {"answer": json.dumps(answer), "finish": "stop", "model": "fake", "tokens_in": 1, "tokens_out": 1}
+    return ask
+
+
+def fake_check(verdict="PASS", speedup=4.0):
+    """Return a check function that records its calls and gives a fixed result."""
+    calls = []
+
+    def check(original, rewrite):
+        """Record the call and return the fixed result."""
+        calls.append((original, rewrite))
+        return {"verdict": verdict, "speedup": speedup, "within_noise": False, "message": f"{verdict} msg"}
+    check.calls = calls
+    return check
+
+
+REAL = next(c for c in load_cases() if c["name"] == "e01_map_orderbook")
+
+
+def test_evaluate_case_scores_grounded_findings_and_checks_the_rewrite():
+    """One snippet end to end with a fake model: TP for node_container, a miss for heap_alloc, rewrite checked."""
+    check = fake_check()
+    row = evaluate_case(REAL, review_answer([("node_container", 9, "std::map<double, int*")]), check, rewrites=True)
+    assert ("node_container", "tp", 9) in row["marks"] and ("heap_alloc_in_loop", "fn", None) in row["marks"]
+    assert row["rewrite"] == "faster" and row["speedup"] == 4.0 and len(check.calls) == 1
+
+
+def test_ungrounded_findings_are_dropped_before_scoring():
+    """A finding whose quote isn't on its line never reaches the scorer, but the count is reported."""
+    row = evaluate_case(REAL, review_answer([("node_container", 20, "std::map<double, int*")]), fake_check(), False)
+    assert row["dropped"] == 1 and ("node_container", "fn", None) in row["marks"]
+
+
+def test_model_down_scores_every_expected_issue_as_missed():
+    """A ProviderError is recorded on the row and the run goes on."""
+    def down(prompt, **kwargs):
+        """Fail like a stopped Ollama."""
+        raise ProviderError("Ollama isn't running.")
+    row = evaluate_case(REAL, down, fake_check(), rewrites=True)
+    assert row["error"] == "Ollama isn't running." and [m[1] for m in row["marks"]] == ["fn", "fn"]
+    assert row["rewrite"] == "none"
+
+
+def test_main_prints_the_tables(capsys, monkeypatch):
+    """The CLI runs every snippet with a fake model and prints per-pattern precision/recall and the rewrite score."""
+    monkeypatch.setattr(providers, "OLLAMA_MODEL", providers.OLLAMA_MODEL)  # main() sets it; restore it afterwards
+    assert main(["--model", "fake-model"], ask_fn=review_answer([]), check_fn=fake_check("FAIL", None)) == 0
+    out = capsys.readouterr().out
+    assert "model fake-model: 15 snippets (12 with issues, 3 clean)" in out
+    assert "ALL" in out and "precision" in out and "0 faster" in out and "12 fail" in out
+
+
+def test_main_unknown_snippet_name_is_a_clear_error(capsys, monkeypatch):
+    """--only with a typo says what the names are instead of printing an empty table."""
+    monkeypatch.setattr(providers, "OLLAMA_MODEL", providers.OLLAMA_MODEL)
+    assert main(["--only", "nope"], ask_fn=review_answer([]), check_fn=fake_check()) == 1
+    assert "matched no snippet" in capsys.readouterr().out
+
+
+def test_report_uses_the_geometric_mean_of_real_speed_ups():
+    """Speed-ups are ratios, so they are averaged geometrically: 2x and 8x give 4x, not 5x."""
+    rows = [{"name": n, "issues": True, "error": "", "dropped": 0, "marks": [], "rewrite": "faster", "speedup": s,
+             "seconds": 1.0} for n, s in (("a", 2.0), ("b", 8.0))]
+    assert "geometric mean speed-up of those: 4.00x" in format_report(rows, "m", rewrites=True)
