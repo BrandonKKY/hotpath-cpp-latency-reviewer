@@ -15,7 +15,7 @@ class ProviderError(Exception):
     """Raised for any provider failure; the message is a sentence the user can act on."""
 
 
-def ollama_ask(prompt, system="", temperature=0.2, max_tokens=1500, json_mode=False):
+def ollama_ask(prompt, system="", temperature=0.2, max_tokens=1500, json_mode=False, schema=None):
     """Send one prompt to the local Ollama model and return answer, finish reason, model and token counts."""
     payload = {
         "model": OLLAMA_MODEL,
@@ -28,10 +28,13 @@ def ollama_ask(prompt, system="", temperature=0.2, max_tokens=1500, json_mode=Fa
             "temperature": temperature,
             "num_predict": max_tokens,  # cap on output tokens
             "num_ctx": 8192,  # Ollama's default window is small and silently cuts long prompts
+            "seed": 42,  # same prompt -> same answer, so demos and evals are repeatable
         },
     }
-    if json_mode:
-        payload["format"] = "json"  # Ollama then only returns valid JSON
+    if schema is not None:
+        payload["format"] = schema  # structured output: Ollama can only produce JSON matching this schema
+    elif json_mode:
+        payload["format"] = "json"  # any valid JSON
 
     try:
         r = requests.post(f"{OLLAMA_HOST}/api/chat", json=payload, timeout=300)
@@ -70,15 +73,18 @@ def ollama_ask(prompt, system="", temperature=0.2, max_tokens=1500, json_mode=Fa
     }
 
 
-def fake_ask(prompt, system="", temperature=0.2, max_tokens=1500, json_mode=False):
+def fake_ask(prompt, system="", temperature=0.2, max_tokens=1500, json_mode=False, schema=None):
     """Pretend provider for tests: same inputs and output dict as ollama_ask, but no network call."""
-    if json_mode:
+    if json_mode or schema is not None:
         answer = json.dumps({
+            "status": "ok",
+            "message": "",
             "findings": [{
                 "pattern_id": "short_circuit",  # must match an id in catalog.json
                 "line": 3,
                 "problem": "The expensive check runs before the cheap one.",
                 "fix": "Put the cheap, usually-false condition first in the &&.",
+                "expected_impact": "medium",
             }],
             "rewritten_code": "uint64_t run(const std::vector<uint64_t>& input) { return 0; }",
         })
