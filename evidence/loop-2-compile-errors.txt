@@ -1,0 +1,23 @@
+> python evals/run.py --set heldout --only h01_string_key h04_stoull_parse
+set: heldout
+model qwen2.5-coder:7b: 2 snippets (2 with issues, 0 clean). A finding is right if its id is labelled and its line is within 1 of the labelled line.
+
+Per snippet:
+  h01_string_key                 8.9 s  TP string_building@9 | rewrite fail (compile_error)
+  h04_stoull_parse              10.3 s  TP string_building@9, TP text_parsing@11 | rewrite fail (compile_error)
+
+Per pattern:
+  pattern                     TP  FP  FN  precision  recall
+  string_building              2   0   0     100.0%  100.0%
+  text_parsing                 1   0   0     100.0%  100.0%
+  ALL                          3   0   0     100.0%  100.0%
+
+Clean snippets: 0 finding(s), all false positives.
+
+Rewrites on the 2 snippets with issues: 0 faster, 0 same, 0 slower, 2 fail, 0 error, 0 none
+  PASS:   0.0%   PASS and faster (beyond the 1.35x noise band):   0.0%   geometric mean speed-up of those: -
+  Why rewrites failed: 2 compile_error
+    h01_string_key: FAIL: snippet.cpp:11:34: error: 'strlen' is not a member of 'std'; did you mean 'mbrlen'?
+    h04_stoull_parse: FAIL: snippet.cpp:11:24: error: 'strchr' was not declared in this scope
+
+Seconds per review: mean 9.6, max 10.3
