@@ -1,0 +1,16 @@
+== map_orderbook.cpp
+**Status:** ok, 4 finding(s). Rewritten to use a flat array for the order book, avoiding heap allocations and deallocations on the hot path.
+qwen2.5-coder:7b, 24.0 s, 1 attempt(s), 2336 in / 711 out tokens
+   [9, 'high', 'node_container', 'std::map<double, int*, std::greater<double>> book;']
+   [10, 'high', 'heap_alloc_in_loop', 'for (uint64_t v : input) {']
+   [14, 'medium', 'missing_reserve', 'auto it = book.find(price);']
+   [26, 'high', 'heap_alloc_in_loop', 'for (auto& [price, size] : book) delete size;']
+dropped: (none)
+rewrite: 23 lines
+== stringstream_parser.cpp
+**Status:** ok, 2 finding(s). Pre-allocate a buffer and use sprintf to build the string outside the loop, and use sscanf to parse the string outside the loop.
+qwen2.5-coder:7b, 12.6 s, 1 attempt(s), 2251 in / 490 out tokens
+   [11, 'high', 'string_building', 'std::to_string(v % 100000) + "," + std::to_string(v % 1000)']
+   [12, 'high', 'text_parsing', 'std::stringstream ss(msg)']
+dropped: (none)
+rewrite: 21 lines

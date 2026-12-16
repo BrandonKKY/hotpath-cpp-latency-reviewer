@@ -1,0 +1,47 @@
+"""Offline tests for the Gradio handler in app.py (no model calls, no browser)."""
+
+import os
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+from app import load_example, run_review  # noqa: E402
+from providers import ProviderError, fake_ask  # noqa: E402
+
+CODE = "uint64_t run(const std::vector<uint64_t>& input) {\n  return input.size();\n}\n"
+
+
+def failing_ask(prompt, **kwargs):
+    """Pretend provider that is down, like Ollama not running."""
+    raise ProviderError("Ollama isn't running. Start it and try again.")
+
+
+def test_valid_review_fills_table_and_rewrite():
+    """A good review gives one table row per finding, the rewrite and the model name."""
+    summary, rows, dropped, rewrite, info = run_review(CODE, ask_fn=fake_ask)
+    assert rows == [[2, "medium", "short_circuit", "return input.size();",
+                     "The expensive check runs before the cheap one.",
+                     "Put the cheap, usually-false condition first in the &&."]]
+    assert "return 0;" in rewrite
+    assert "fake" in info
+    assert dropped == ""
+
+
+def test_provider_error_becomes_message_not_traceback():
+    """A provider failure shows its friendly message and empty results."""
+    summary, rows, dropped, rewrite, info = run_review(CODE, ask_fn=failing_ask)
+    assert "isn't running" in summary
+    assert rows == [] and rewrite == "" and info == ""
+
+
+def test_empty_input_asks_for_code():
+    """Clicking Review on an empty box asks for code instead of calling the model."""
+    summary, rows, _, _, _ = run_review("   ", ask_fn=failing_ask)
+    assert "Paste a C++ function" in summary
+    assert rows == []
+
+
+def test_load_example_reads_demo_file():
+    """The demo buttons load the snippet text from examples/."""
+    assert "std::map" in load_example("map_orderbook.cpp")
