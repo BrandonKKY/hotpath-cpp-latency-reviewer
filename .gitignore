@@ -1,0 +1,11 @@
+.env
+.venv/
+venv/
+__pycache__/
+*.pyc
+build/
+*.exe
+.pytest_cache/
+chroma_db/
+context/reference/
+context/

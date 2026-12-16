@@ -1,0 +1,131 @@
+{
+  "source": "arXiv:2309.04259 (Bilokon & Gunduz, 2023)",
+  "patterns": [
+    {
+      "id": "cache_warming",
+      "name": "Cache warming",
+      "problem": "Data the hot path needs has gone cold in cache after idle time, so the first events after a quiet period pay for cache misses.",
+      "fix": "Touch (read) the tables and objects the hot path uses during idle time or on a timer, so they stay resident in cache when the next order arrives.",
+      "code_smell": "Hot path reads lookup tables / order objects that are only touched when an event arrives; latency spikes on the first message after a quiet period.",
+      "caveat": "Warming code must not run on the hot path itself, and it can evict other useful data if the warmed set is bigger than the cache.",
+      "benchmark": "patterns/p01_*.cpp"
+    },
+    {
+      "id": "compile_time_dispatch",
+      "name": "Compile-time dispatch (templates/CRTP instead of virtual)",
+      "problem": "Virtual calls go through a vtable pointer, can't be inlined, and mixed object types in one loop defeat branch prediction and vectorisation.",
+      "fix": "Make the concrete type known at compile time with templates or CRTP, and process objects in batches of one type so calls are inlined.",
+      "code_smell": "virtual function called per message or per element in a hot loop; std::vector<std::unique_ptr<Base>> iterated on the fast path.",
+      "caveat": "Code size grows with each instantiation; only worth it where the set of types is known at build time.",
+      "benchmark": "patterns/p02_*.cpp"
+    },
+    {
+      "id": "constexpr",
+      "name": "constexpr / compile-time computation",
+      "problem": "Values that depend only on constants (tables, scale factors, masks) are recomputed at runtime on every call.",
+      "fix": "Compute them with constexpr functions or tables so the compiler bakes the results into the binary.",
+      "code_smell": "Loops or maths over constant inputs inside the hot path, e.g. building powers of ten, factorials, CRC tables per call.",
+      "caveat": "Large constexpr tables increase binary size and compile time; the input must truly be known at compile time.",
+      "benchmark": "patterns/p03_*.cpp"
+    },
+    {
+      "id": "inlining",
+      "name": "Inlining small hot functions",
+      "problem": "Calling a tiny function in a tight loop costs a call/return and hides the body from the optimiser.",
+      "fix": "Keep small hot helpers visible in headers and mark them inline; use always_inline sparingly for proven hot spots.",
+      "code_smell": "Small helpers (getters, mid-price, tick conversion) defined in a .cpp file and called per element, or marked noinline.",
+      "caveat": "Over-inlining bloats code and can hurt the instruction cache; measure first.",
+      "benchmark": "patterns/p04_*.cpp"
+    },
+    {
+      "id": "loop_unrolling",
+      "name": "Loop unrolling with independent accumulators",
+      "problem": "A reduction like `s += x[i]` on doubles is a serial dependency chain: each add waits for the previous one (the compiler can't reorder FP adds without -ffast-math).",
+      "fix": "Unroll by 4 or 8 with separate partial sums, then combine them at the end.",
+      "code_smell": "Floating-point sums, dot products or running notional totals over arrays with one accumulator.",
+      "caveat": "Results can differ in the last bits because the order of additions changes; check within a tolerance.",
+      "benchmark": "patterns/p05_*.cpp"
+    },
+    {
+      "id": "short_circuit",
+      "name": "Short-circuit ordering",
+      "problem": "In `a && b`, if the expensive check comes first it runs on every message even when the cheap check would have rejected it.",
+      "fix": "Order conditions so the cheapest and most likely to fail is first.",
+      "code_smell": "An expensive function call (risk check, map lookup) on the left of && or || with a cheap filter on the right.",
+      "caveat": "Only valid if the checks have no side effects that must always happen.",
+      "benchmark": "patterns/p06_*.cpp"
+    },
+    {
+      "id": "slowpath_removal",
+      "name": "Slow-path removal (cold error handling)",
+      "problem": "Rare error-handling code (logging, string formatting, exceptions) sits inline in the hot loop, bloating it and polluting the instruction cache.",
+      "fix": "Move rare-case code into a separate noinline/[[gnu::cold]] function and mark the branch unlikely ([[unlikely]] or __builtin_expect).",
+      "code_smell": "snprintf/std::string/iostream/throw inside a hot loop guarded by a rarely true if.",
+      "caveat": "Gains are small when the loop is memory-bound; matters most for tight loops and code size.",
+      "benchmark": "patterns/p07_*.cpp"
+    },
+    {
+      "id": "branch_reduction",
+      "name": "Branch reduction (error bitmask)",
+      "problem": "Several unpredictable if-checks on random data cause branch mispredictions (~15-20 cycles each).",
+      "fix": "Compute all conditions as 0/1 values, OR them into one error mask, and test it once (or add it arithmetically).",
+      "code_smell": "Chains of validation ifs with early continue/return on order fields, where the outcomes are hard to predict.",
+      "caveat": "Branchless code always evaluates every condition; if one check is expensive and usually fails first, keep it as a branch.",
+      "benchmark": "patterns/p08_*.cpp"
+    },
+    {
+      "id": "prefetching",
+      "name": "Software prefetching",
+      "problem": "Random lookups into a large table miss cache; each miss stalls for ~100 ns while memory loads.",
+      "fix": "When the next addresses are known ahead of time, issue __builtin_prefetch a few iterations early so loads overlap with work.",
+      "code_smell": "Indexed or hashed lookups into tables much larger than cache, inside a loop that knows the upcoming indices.",
+      "caveat": "Wrong distance or prefetching data already in cache can make things slower; always benchmark (an early version of this benchmark was 0.79x).",
+      "benchmark": "patterns/p09_*.cpp"
+    },
+    {
+      "id": "signed_vs_unsigned",
+      "name": "Signed vs unsigned loop indices",
+      "problem": "A 32-bit unsigned index must wrap at 2^32, which can stop the compiler widening it to a simple 64-bit pointer increment.",
+      "fix": "Use size_t or a signed int index for loop counters used in address arithmetic; avoid mixing signed and unsigned in comparisons.",
+      "code_smell": "for (unsigned i ...) used as a[i * stride], or signed/unsigned comparison warnings in hot loops.",
+      "caveat": "On modern x86 with GCC the difference is often within noise (as our benchmark shows); treat it as low priority.",
+      "benchmark": "patterns/p10_*.cpp"
+    },
+    {
+      "id": "float_double_mixing",
+      "name": "Avoid mixing float and double",
+      "problem": "A double literal like 1.1 in float maths promotes every element to double and back, adding conversions and halving SIMD width.",
+      "fix": "Use float literals (1.1f) and float functions consistently, or use double everywhere.",
+      "code_smell": "float variables combined with unsuffixed decimal literals or double variables in a hot loop.",
+      "caveat": "Precision changes slightly; confirm the result is still acceptable.",
+      "benchmark": "patterns/p11_*.cpp"
+    },
+    {
+      "id": "simd",
+      "name": "SIMD vectorisation",
+      "problem": "Processing one element per instruction leaves most of the CPU's vector width unused.",
+      "fix": "Write simple, contiguous loops the compiler can auto-vectorise, or use SSE/AVX intrinsics for proven hot spots.",
+      "code_smell": "Element-wise array maths (add, scale, compare) over contiguous data written in a way the compiler can't vectorise (aliasing, branches, function calls).",
+      "caveat": "Intrinsics are platform-specific and harder to maintain; GCC -O2/-O3 often vectorises the plain loop already.",
+      "benchmark": "patterns/p12_*.cpp"
+    },
+    {
+      "id": "lock_free_atomic",
+      "name": "Lock-free atomics instead of a mutex",
+      "problem": "Taking a std::mutex for a tiny update costs lock/unlock and can block a thread if the holder is descheduled.",
+      "fix": "Use std::atomic with fetch_add / compare_exchange and the weakest memory order that is correct.",
+      "code_smell": "std::mutex / lock_guard protecting a single counter or flag on the hot path.",
+      "caveat": "Atomics still contend on the same cache line; for multi-field state, a lock or a single-writer design may be clearer.",
+      "benchmark": "patterns/p13_*.cpp"
+    },
+    {
+      "id": "spsc_ring_buffer",
+      "name": "Disruptor-style SPSC ring buffer",
+      "problem": "A mutex-protected std::queue between threads locks on every message and allocates as it grows.",
+      "fix": "Use a pre-allocated power-of-two ring buffer with one producer and one consumer, only two atomic indices, and head/tail on separate cache lines.",
+      "code_smell": "std::queue/std::deque + std::mutex (+ condition_variable) to pass market data or orders between threads.",
+      "caveat": "Fixed capacity: decide what to do when full (spin, drop, back-pressure). Only safe for exactly one producer and one consumer.",
+      "benchmark": "patterns/p14_*.cpp"
+    }
+  ]
+}
