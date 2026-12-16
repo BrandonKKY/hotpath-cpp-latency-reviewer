@@ -1,0 +1,29 @@
+> python evals/run.py --model qwen2.5-coder:7b --set heldout   (2026-12-17 04:08, round 7 re-measured after the best_of fix 6f6ed35)
+set: heldout
+model qwen2.5-coder:7b: 6 snippets (5 with issues, 1 clean). A finding is right if its id is labelled and its line is within 1 of the labelled line.
+
+Per snippet:
+  h01_string_key                 8.7 s  TP string_building@9, ALLOWED heap_alloc_in_loop@9 | rewrite fail (compile_error)
+  h02_list_fifo                  6.8 s  TP node_container@7 | rewrite same 0.94x
+  h03_ring_modulo                6.6 s  TP expensive_division@10 | rewrite same 1.00x
+  h04_stoull_parse              10.4 s  TP string_building@9, TP text_parsing@11, ALLOWED heap_alloc_in_loop@9 | rewrite faster 182.92x
+  h05_clean_running_max          5.3 s  no findings | rewrite same 1.05x
+  h06_emplace_pairs              5.6 s  TP missing_reserve@8 | rewrite faster 12.70x
+
+Per pattern:
+  pattern                     TP  FP  FN  precision  recall
+  expensive_division           1   0   0     100.0%  100.0%
+  missing_reserve              1   0   0     100.0%  100.0%
+  node_container               1   0   0     100.0%  100.0%
+  string_building              2   0   0     100.0%  100.0%
+  text_parsing                 1   0   0     100.0%  100.0%
+  ALL                          6   0   0     100.0%  100.0%
+
+Clean snippets: 0 finding(s), all false positives.
+
+Rewrites on the 5 snippets with issues: 2 faster, 2 same, 0 slower, 1 fail, 0 error, 0 none
+  PASS:  80.0%   PASS and faster (beyond the 1.35x noise band):  40.0%   geometric mean speed-up of those: 48.20x
+  Why rewrites failed: 1 compile_error
+    h01_string_key: FAIL: snippet.cpp:11:36: error: 'strlen' is not a member of 'std'; did you mean 'mbrlen'?
+
+Seconds per review: mean 7.2, max 10.4
