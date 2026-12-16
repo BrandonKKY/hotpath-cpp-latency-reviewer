@@ -48,9 +48,9 @@ def kill_tree(proc):
         pass  # a child still holds the pipes: stop waiting rather than hang the page
 
 
-def run_gxx(args, cwd, timeout):
-    """Run g++ with args in cwd and return (exit code, stdout, stderr); raises TimeoutExpired after killing it."""
-    proc = subprocess.Popen([GXX, *args], cwd=cwd, stdin=subprocess.DEVNULL,  # #include "CON" can't read our console
+def run_cmd(cmd, cwd, timeout):
+    """Run a program in cwd and return (exit code, stdout, stderr); raises TimeoutExpired after killing its tree."""
+    proc = subprocess.Popen(cmd, cwd=cwd, stdin=subprocess.DEVNULL,  # #include "CON" can't read our console
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                             encoding="utf-8", errors="replace",  # g++ echoes source lines; the cp1252 default crashes on some UTF-8
                             start_new_session=(os.name != "nt"))
@@ -60,6 +60,11 @@ def run_gxx(args, cwd, timeout):
         kill_tree(proc)
         raise
     return proc.returncode, out, err
+
+
+def run_gxx(args, cwd, timeout):
+    """Run g++ with args in cwd and return (exit code, stdout, stderr); raises TimeoutExpired after killing it."""
+    return run_cmd([GXX, *args], cwd, timeout)
 
 
 def dependency_paths(dep_text):
