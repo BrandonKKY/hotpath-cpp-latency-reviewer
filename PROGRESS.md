@@ -1,17 +1,23 @@
 # Progress
-Status: Tier 1 steps 1-4 done (step 4 uncommitted). Reviewer runs end to end on the CLI with a 30-pattern catalog; no UI yet.
+Status: Tier 1 steps 1-4 done and committed (bbf6b87). Reviewer runs end to end on the CLI with a 30-pattern catalog; no UI yet.
 
 ## Milestones (from context/HotPath_Build_Plan.md, Tier 1)
 - [x] 1 (a6e6966, pushed 16 Dec) Repo + .gitignore + .env.example + first commit + first push (done-check: `git ls-files` lists .env.example, not .env; `git ls-remote --heads origin` shows main)
 - [x] 2 (fa69b6f; written by Claude at Brandon's request) providers.py: ollama_ask (OLLAMA_HOST/OLLAMA_MODEL from .env) + fake_ask + ProviderError; gemini_ask/with_backup moved to step 9 (done-check: `python providers.py` answers; bad OLLAMA_HOST -> "isn't running" message, bad OLLAMA_MODEL -> "ollama pull" message, no traceback; fake_ask JSON parses)
 - [x] 3 (837f7bb; written by Claude at Brandon's request) prompts.py SYSTEM_PROMPT (ICCO) + schema.py validation + reviewer.py 1 retry + examples/ (done-check: pytest 8 passed; map_orderbook 3 findings, stringstream_parser 1 finding, non-C++ -> not_cpp)
-- [x] 4 (16 Dec, uncommitted; written by Claude at Brandon's request) catalog.json 14 -> 30 patterns with category + source, knowledge/15-30, ids enforced by schema enum + validation, evidence field + grounding check, docs/ROADMAP.md; review fixes: clear exit on broken catalog, grounding (min 6 chars, strips "NN |", multi-line), num_ctx 16384 + too-long-code guard (done-check: `python -m pytest -q tests` 18 passed; map_orderbook -> node_container + heap_alloc_in_loop; stringstream_parser -> text_parsing + string_building; non-C++ -> not_cpp)
+- [x] 4 (bbf6b87; written by Claude at Brandon's request) catalog.json 14 -> 30 patterns with category + source, knowledge/15-30, ids enforced by schema enum + validation, evidence field + grounding check, docs/ROADMAP.md; review fixes: clear exit on broken catalog, grounding (min 6 chars, strips "NN |", multi-line), num_ctx 16384 + too-long-code guard (done-check: `python -m pytest -q tests` 18 passed; map_orderbook -> node_container + heap_alloc_in_loop; stringstream_parser -> text_parsing + string_building; non-C++ -> not_cpp)
 - [ ] 5 app.py Gradio: paste code -> findings + rewrite, 2 demo snippets
 - [ ] 6 verify.py step 1: compile rewrite, show g++ errors
 - [ ] README (7 sections) right after step 6: non-droppable
 
 ## Current task
-Tier 1 step 5: app.py (Gradio).
+GOAL: Tier 1 step 5. A Gradio page where you paste C++, click Review, and see the review.
+SYMPTOM: the reviewer only runs on the CLI (`python reviewer.py <file>`).
+WHERE: new `app.py` (UI only) over `reviewer.review_code()`; new `tests/test_app.py`; `gradio` in requirements.txt.
+CONSTRAINTS: one-sentence comment per function; every call wrapped, no traceback ever shown (ProviderError -> message); no logic in the UI that belongs in reviewer.py; Claude writes in small explained pieces, Brandon approves.
+DONE-CHECK: `python -m pytest -q tests` green (incl. app handler tests via fake_ask: valid review -> table rows; ProviderError -> friendly message; empty input -> message); `python app.py` serves on 127.0.0.1:7860.
+EVIDENCE: evidence/step5-map_orderbook.png + step5-stringstream_parser.png (real Ollama run), evidence/step5-handler.txt (handler output on both demos).
+OUT OF SCOPE: provider dropdown (step 9), Optimize button / agent (step 8), compile (step 6), chat (step 10).
 
 ## Decisions
 - Provider change (16 Dec, Brandon): Ollama is primary (OLLAMA_MODEL from .env, default qwen2.5-coder:7b, pulled locally). Gemini (GEMINI_API_KEY) is an optional fallback. Claude API is not used. This replaces the Claude-primary decision in CLAUDE.md rule 5 and CAPSTONE_BRIEF.md §6/§9, which are now stale.
