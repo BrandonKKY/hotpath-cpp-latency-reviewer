@@ -2,8 +2,8 @@
 Status: Baseline committed (patterns, catalog, knowledge). App code not started. Nothing pushed yet.
 
 ## Milestones (from context/HotPath_Build_Plan.md, Tier 1)
-- [ ] 1 Repo + .gitignore + .env.example + first commit + first push (done-check: `git ls-files` lists .env.example, not .env; `git ls-remote --heads origin` shows main)
-- [ ] 2 providers.py: ollama_ask (primary, OLLAMA_HOST/OLLAMA_MODEL from .env) + gemini_ask (optional fallback) + fake_ask + error handling (done-check: Ollama stopped -> friendly message, no traceback; bad Gemini key -> friendly message)
+- [x] 1 (a6e6966, pushed 16 Dec) Repo + .gitignore + .env.example + first commit + first push (done-check: `git ls-files` lists .env.example, not .env; `git ls-remote --heads origin` shows main)
+- [x] 2 (all 4 checks pass, 16 Dec; written by Claude at Brandon's request) providers.py: ollama_ask (OLLAMA_HOST/OLLAMA_MODEL from .env) + fake_ask + ProviderError; gemini_ask/with_backup moved to step 9 (done-check: `python providers.py` answers; bad OLLAMA_HOST -> "isn't running" message, bad OLLAMA_MODEL -> "ollama pull" message, no traceback; fake_ask JSON parses)
 - [ ] 3 prompts.py SYSTEM_PROMPT (ICCO) + schema.py validation + 1 retry
 - [ ] 4 catalog.json injected; unknown ids rejected
 - [ ] 5 app.py Gradio: paste code -> findings + rewrite, 2 demo snippets
