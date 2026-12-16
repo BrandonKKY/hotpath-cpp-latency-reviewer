@@ -34,6 +34,7 @@ PASS: same output on all 5 inputs. (2.9 s)
 | Crash on empty input | exit 0xC0000005, last line START|n=0 | START before / CASE after each input names the crashing input |
 | Run-to-run noise, same exe | TIME spread 23% (map), 22% (stringstream) across 5 runs | not one run |
 | Identical code, fake speed-up | best-of-1: worst 1.29x; best-of-3: 1.23x; best-of-5 alternating: 1.10x | 5 alternating runs, best median; within noise = 1/1.15 .. 1.15 |
+| Same, 30 trials on a us-scale snippet (after a flaky test) | median 1.03x, 95th pct 1.14x, worst 1.31x | NOISE_BAND = 1.35 (was 1.15); no test asserts noise on identical code |
 | Timed input size n=65536 | map demo ~3 ms, stringstream demo ~18-21 ms per call | TIME_N = 65536, REPS = 15 |
 
 ## 3. Each protection removed in turn -> its test fails
@@ -44,6 +45,8 @@ no output comparison          -> CAUGHT  test_different_output_fails_and_names_t
 no run timeout                -> CAUGHT  test_infinite_loop_times_out_and_cleans_up
 no friendly link message      -> CAUGHT  test_missing_run_gives_clear_message
 
-## 4. Test suite
+## 4. Test suite (run 3 times in a row after the noise fix)
 > python -m pytest -q tests
-1 failed, 73 passed in 53.77s
+74 passed in 59.98s
+74 passed in 58.19s
+74 passed in 65.73s

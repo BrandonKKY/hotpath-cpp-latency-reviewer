@@ -36,12 +36,12 @@ def read_example(name):
         return f.read()
 
 
-def test_same_code_twice_passes_within_noise():
-    """Identical versions give the same output on every input and a speed-up the noise band covers."""
+def test_same_code_twice_passes():
+    """Identical versions give the same output on every input and a speed-up near 1 (timing is noisy, so loosely)."""
     r = check(SUM, SUM)
     assert r["verdict"] == "PASS", r["message"]
     assert r["first_diff"] is None
-    assert r["within_noise"] is True
+    assert 0.5 < r["speedup"] < 2
     assert len(r["original"]["cases"]) == len(r["rewrite"]["cases"]) == 5
 
 

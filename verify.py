@@ -160,8 +160,8 @@ TEMPLATE = os.path.join(ROOT, "bench", "template.cpp")  # trusted harness with m
 BENCH_INCLUDE = os.path.join(ROOT, "patterns")  # bench.hpp: random_input, median_ns, do_not_optimize
 TIME_N = 65536  # timed input size: ~3 ms (map demo) to ~18 ms (stringstream demo) per call on Brandon's PC
 REPS = 15  # median of 15 calls per run
-BENCH_ROUNDS = 5  # runs per version, alternating; the best median is kept (identical code: worst 1.10x apart)
-NOISE_BAND = 1.15  # speed-ups between 1/1.15 and 1.15 are reported as "within noise"
+BENCH_ROUNDS = 5  # runs per version, alternating; the best median is kept (best-of-1 was up to 1.29x apart)
+NOISE_BAND = 1.35  # identical code measured up to 1.31x apart (30 trials), so less than 1.35x is "within noise"
 RUN_TIMEOUT_S = 60  # total for running both versions
 RUN_SIGNATURE = "uint64_t run(const std::vector<uint64_t>& input)"
 # Outside calls a snippet may not make (matched on nm -C -u names): shell, files, environment, loading code,
