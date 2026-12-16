@@ -1,0 +1,11 @@
+> python mcp_client.py examples/map_orderbook_fast.cpp   (2026-12-17 04:20, loop round 10: a real MCP client over stdio talking to python mcp_server.py)
+[12/17/26 04:20:44] INFO     Processing request of type           server.py:733
+                             ListToolsRequest                                  
+                    INFO     Processing request of type           server.py:733
+                             CallToolRequest                                   
+[12/17/26 04:20:47] INFO     Processing request of type           server.py:733
+                             CallToolRequest                                   
+tool: compile_and_bench - Build both versions of `uint64_t run(const std::vector<uint64_t>& input)` with g++ -O2, run them on the same 1
+tool: lookup_pattern - Return one latency pattern's catalog entry and knowledge note (e.g. node_container), or the valid ids if it is
+compile_and_bench(map_orderbook, fast rewrite): PASS | PASS: same output on all 10 inputs and the timed inputs.
+lookup_pattern(node_container), first line: name: Node-based container where a flat one would do
