@@ -4,12 +4,14 @@ import json
 import os
 import sys
 
+import shutil
+
 import pytest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from app import load_example, md_escape, run_review  # noqa: E402
+from app import compile_report, load_example, md_escape, run_review  # noqa: E402
 from providers import ProviderError, fake_ask  # noqa: E402
 
 CODE = "uint64_t run(const std::vector<uint64_t>& input) {\n  return input.size();\n}\n"
@@ -112,5 +114,44 @@ def test_demo_buttons_run_in_browser_only():
     events = build_ui().config["dependencies"]
     browser_only = [e for e in events if e.get("js") and not e.get("backend_fn")]
     server = [e for e in events if e.get("backend_fn")]
-    assert len(browser_only) == 2  # the two demo buttons
-    assert len(server) == 1  # only Review talks to the server
+    assert len(browser_only) == 3  # the three demo buttons
+    assert len(server) == 2  # Review, then the compile chained after it
+
+
+def fake_compile(source):
+    """Pretend compiler: code containing 'BROKEN' fails with a g++-style error."""
+    if "BROKEN" in source:
+        return {"ok": False, "errors": "snippet.cpp:1:1: error: 'BROKEN' does not name a type", "seconds": 0.2}
+    return {"ok": True, "errors": "", "seconds": 0.1}
+
+
+def test_compile_report_shows_both_results():
+    """Both versions get a status; only the failing one adds g++ output, labelled with which it was."""
+    status, output = compile_report("int ok;", "BROKEN", compile_fn=fake_compile)
+    assert "Original: compiles" in status and "Rewrite: **does NOT compile**" in status
+    assert output.startswith("// Rewrite") and "BROKEN" in output and "Original" not in output
+
+
+def test_compile_report_skips_missing_rewrite():
+    """A not_cpp review has no rewrite: it says so instead of compiling an empty box."""
+    status, output = compile_report("BROKEN", "", compile_fn=fake_compile)
+    assert "Rewrite: nothing to compile" in status
+    assert output.startswith("// Original")
+
+
+@pytest.mark.skipif(shutil.which("g++") is None, reason="g++ not on PATH")
+def test_broken_demo_shows_real_gxx_error():
+    """The broken.cpp demo shows g++'s own error with its line number, as the page will."""
+    status, output = compile_report(load_example("broken.cpp"), "")
+    assert "Original: **does NOT compile**" in status
+    assert "snippet.cpp:7:40: error: expected ';' before 'return'" in output
+
+
+def test_review_click_chains_compile_with_then():
+    """The compile runs after Review on code + rewrite, and also after a failed review (.then, not .success)."""
+    pytest.importorskip("gradio")
+    from app import build_ui
+    deps = [e for e in build_ui().config["dependencies"] if e.get("backend_fn")]
+    review, compile_step = deps
+    assert len(compile_step["inputs"]) == 2 and len(compile_step["outputs"]) == 2
+    assert compile_step["trigger_after"] == review["id"] and compile_step["trigger_only_on_success"] is False

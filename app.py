@@ -1,4 +1,4 @@
-"""Gradio UI: paste C++, click Review, see findings and a rewrite. All the logic lives in reviewer.py."""
+"""Gradio UI: paste C++, click Review, see findings, a rewrite and whether both compile. Logic lives in reviewer.py and verify.py."""
 
 import html
 import json
@@ -8,6 +8,7 @@ import time
 
 from providers import ProviderError, ollama_ask
 from reviewer import review_code
+from verify import CXX_FLAGS, compile_code
 
 EXAMPLES_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "examples")
 TABLE_HEADERS = ["Line", "Impact", "Pattern", "Evidence", "Problem", "Fix"]
@@ -52,6 +53,20 @@ def run_review(code, ask_fn=ollama_ask):
     return summary, rows, dropped, review["rewritten_code"], info
 
 
+def compile_report(code, rewrite, compile_fn=compile_code):
+    """Compile the original and the rewrite and return (status line, g++ output) for the page."""
+    parts, outputs = [], []
+    for label, source in (("Original", code), ("Rewrite", rewrite)):
+        if not source or not source.strip():
+            parts.append(f"{label}: nothing to compile")
+            continue
+        result = compile_fn(source)
+        parts.append(f"{label}: {'compiles' if result['ok'] else '**does NOT compile**'} ({result['seconds']:.1f} s)")
+        if result["errors"]:
+            outputs.append(f"// {label}\n{result['errors']}")
+    return f"**g++ {' '.join(CXX_FLAGS)}:** " + " · ".join(parts), "\n\n".join(outputs)
+
+
 def build_ui():
     """Lay out the page: code box and buttons on the left, the review on the right."""
     import gradio as gr  # imported here so the tests above don't need to load Gradio
@@ -65,19 +80,25 @@ def build_ui():
                 with gr.Row():
                     demo_map = gr.Button("Demo: map order book")
                     demo_parse = gr.Button("Demo: stringstream parser")
+                    demo_broken = gr.Button("Demo: broken code")
                 review_btn = gr.Button("Review", variant="primary")
             with gr.Column():
                 summary = gr.Markdown()
                 table = gr.Dataframe(headers=TABLE_HEADERS, label="Findings", wrap=True)
                 dropped = gr.Markdown(label="Dropped findings")
                 rewrite = gr.Code(language="cpp", label="Rewritten code")
+                compile_status = gr.Markdown()
+                compile_output = gr.Code(label="g++ output", lines=8)  # plain text: no Markdown or HTML parsing
                 info = gr.Markdown()
 
         # Demo text is set in the browser (js, no server round trip), so a Review click right after
         # can't send the old empty box: a server-side load left a gap of a few ms where it could.
         demo_map.click(None, outputs=code, js=f"() => {json.dumps(load_example('map_orderbook.cpp'))}")
         demo_parse.click(None, outputs=code, js=f"() => {json.dumps(load_example('stringstream_parser.cpp'))}")
-        review_btn.click(run_review, inputs=code, outputs=[summary, table, dropped, rewrite, info])
+        demo_broken.click(None, outputs=code, js=f"() => {json.dumps(load_example('broken.cpp'))}")
+        # .then (not .success): the original is compiled even when the model call failed
+        review_btn.click(run_review, inputs=code, outputs=[summary, table, dropped, rewrite, info]).then(
+            compile_report, inputs=[code, rewrite], outputs=[compile_status, compile_output])
     return demo
 
 
