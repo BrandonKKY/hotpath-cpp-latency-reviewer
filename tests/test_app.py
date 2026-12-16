@@ -11,7 +11,7 @@ import pytest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from app import compile_report, load_example, md_escape, run_review  # noqa: E402
+from app import load_example, md_escape, run_review, verify_report  # noqa: E402
 from providers import ProviderError, fake_ask  # noqa: E402
 
 CODE = "uint64_t run(const std::vector<uint64_t>& input) {\n  return input.size();\n}\n"
@@ -115,43 +115,71 @@ def test_demo_buttons_run_in_browser_only():
     browser_only = [e for e in events if e.get("js") and not e.get("backend_fn")]
     server = [e for e in events if e.get("backend_fn")]
     assert len(browser_only) == 3  # the three demo buttons
-    assert len(server) == 2  # Review, then the compile chained after it
+    assert len(server) == 2  # Review, then the verify step chained after it
 
 
-def fake_compile(source):
-    """Pretend compiler: code containing 'BROKEN' fails with a g++-style error."""
-    if "BROKEN" in source:
-        return {"ok": False, "errors": "snippet.cpp:1:1: error: 'BROKEN' does not name a type", "seconds": 0.2}
-    return {"ok": True, "errors": "", "seconds": 0.1}
+def fake_check(original, rewrite, verdict="PASS", rewrite_status="ran", speedup=4.2, message="PASS: same output on all 5 inputs."):
+    """Return a check()-shaped result without g++, for testing the page text."""
+    def version(status):
+        """One version's part of the result."""
+        ran = status == "ran"
+        return {"status": status, "errors": "" if ran else "snippet.cpp:1:1: error: <bad> & worse",
+                "cases": [("n=0", "0"), ("n=65536", "123")] if ran else [], "times": [2.0e6] if ran else []}
+    return {"original": version("ran"), "rewrite": version(rewrite_status), "verdict": verdict,
+            "first_diff": None, "speedup": speedup, "within_noise": speedup is not None and 1 / 1.35 <= speedup <= 1.35,
+            "message": message, "seconds": 1.0}
 
 
-def test_compile_report_shows_both_results():
-    """Both versions get a status; only the failing one adds g++ output, labelled with which it was."""
-    status, output = compile_report("int ok;", "BROKEN", compile_fn=fake_compile)
-    assert "Original: compiles" in status and "Rewrite: **does NOT compile**" in status
-    assert output.startswith("// Rewrite") and "BROKEN" in output and "Original" not in output
+FINDINGS = [[9, "high", "node_container", "", "", ""], [14, "medium", "missing_reserve", "", "", ""]]
 
 
-def test_compile_report_skips_missing_rewrite():
-    """A not_cpp review has no rewrite: it says so instead of compiling an empty box."""
-    status, output = compile_report("BROKEN", "", compile_fn=fake_compile)
-    assert "Rewrite: nothing to compile" in status
-    assert output.startswith("// Original")
+def test_verify_report_pass_shows_expected_and_measured():
+    """A PASS shows the AI's highest expected impact next to the measured speed-up."""
+    verdict, rows, output = verify_report("a", "b", FINDINGS, check_fn=fake_check)
+    assert "**AI expected:** high impact (2 findings)" in verdict
+    assert "4.2x faster" in verdict and "PASS" in verdict
+    assert rows[0][:2] == ["Original", "ran"] and rows[1][4] == "4.20x"
+    assert output == ""
+
+
+def test_verify_report_fail_is_shown_and_escaped():
+    """A FAIL shows check()'s message through md_escape, and the failing version's errors in the output box."""
+    verdict, rows, output = verify_report(
+        "a", "b", FINDINGS, check_fn=lambda o, r: fake_check(o, r, verdict="FAIL", rewrite_status="crashed", speedup=None,
+                                                              message="FAIL: rewrite crashed on input n=1: abort() <x>"))
+    assert "**FAIL**" in verdict and "&lt;x&gt;" in verdict
+    assert rows[1][1] == "crashed"
+    assert rows[0][3] == "" and rows[1][3] == ""  # no times on a FAIL, so a wrong answer can't look fast
+    assert output.startswith("// Rewrite") and "<bad> & worse" in output
+
+
+def test_verify_report_within_noise_claims_no_speedup():
+    """A speed-up inside the noise band is reported as no measurable difference, not as 'faster'."""
+    verdict, _, _ = verify_report("a", "b", FINDINGS, check_fn=lambda o, r: fake_check(o, r, speedup=1.1))
+    assert "no measurable difference" in verdict and "faster" not in verdict
+
+
+def test_verify_report_without_findings_or_rewrite():
+    """No findings and no verdict (e.g. not_cpp): no 'AI expected' claim, the message is still shown."""
+    verdict, rows, _ = verify_report("a", "", [], check_fn=lambda o, r: fake_check(
+        o, r, verdict=None, rewrite_status="no_code", speedup=None, message="Nothing to compare: no rewrite ran."))
+    assert "AI expected" not in verdict and "Nothing to compare" in verdict
+    assert rows[1][1] == "nothing to run"
 
 
 @pytest.mark.skipif(shutil.which("g++") is None, reason="g++ not on PATH")
 def test_broken_demo_shows_real_gxx_error():
     """The broken.cpp demo shows g++'s own error with its line number, as the page will."""
-    status, output = compile_report(load_example("broken.cpp"), "")
-    assert "Original: **does NOT compile**" in status
+    verdict, rows, output = verify_report(load_example("broken.cpp"), "", [])
+    assert rows[0][1] == "does NOT compile"
     assert "snippet.cpp:7:40: error: expected ';' before 'return'" in output
 
 
-def test_review_click_chains_compile_with_then():
-    """The compile runs after Review on code + rewrite, and also after a failed review (.then, not .success)."""
+def test_review_click_chains_verify_with_then():
+    """Verify runs after Review on code, rewrite and findings, and also after a failed review (.then, not .success)."""
     pytest.importorskip("gradio")
     from app import build_ui
     deps = [e for e in build_ui().config["dependencies"] if e.get("backend_fn")]
-    review, compile_step = deps
-    assert len(compile_step["inputs"]) == 2 and len(compile_step["outputs"]) == 2
-    assert compile_step["trigger_after"] == review["id"] and compile_step["trigger_only_on_success"] is False
+    review, verify_step = deps
+    assert len(verify_step["inputs"]) == 3 and len(verify_step["outputs"]) == 3
+    assert verify_step["trigger_after"] == review["id"] and verify_step["trigger_only_on_success"] is False

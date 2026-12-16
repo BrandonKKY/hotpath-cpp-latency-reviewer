@@ -1,4 +1,4 @@
-"""Gradio UI: paste C++, click Review, see findings, a rewrite and whether both compile. Logic lives in reviewer.py and verify.py."""
+"""Gradio UI: paste C++, click Review, see findings, a rewrite, and whether the rewrite is right and faster. Logic lives in reviewer.py and verify.py."""
 
 import html
 import json
@@ -8,10 +8,15 @@ import time
 
 from providers import ProviderError, ollama_ask
 from reviewer import review_code
-from verify import CXX_FLAGS, compile_code
+from verify import CXX_FLAGS, TIME_N, check
 
 EXAMPLES_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "examples")
 TABLE_HEADERS = ["Line", "Impact", "Pattern", "Evidence", "Problem", "Fix"]
+BENCH_HEADERS = ["Version", "Result", f"Output on n={TIME_N}", "Best median (ms)", "Speed-up"]
+IMPACT_ORDER = ["low", "medium", "high"]
+STATUS_WORDS = {"ran": "ran", "no_code": "nothing to run", "compile_error": "does NOT compile",
+                "refused": "refused (forbidden call)", "link_error": "link error", "crashed": "crashed",
+                "timeout": "timed out", "built": "built, not run"}
 
 
 def md_escape(text):
@@ -53,18 +58,46 @@ def run_review(code, ask_fn=ollama_ask):
     return summary, rows, dropped, review["rewritten_code"], info
 
 
-def compile_report(code, rewrite, compile_fn=compile_code):
-    """Compile the original and the rewrite and return (status line, g++ output) for the page."""
-    parts, outputs = [], []
-    for label, source in (("Original", code), ("Rewrite", rewrite)):
-        if not source or not source.strip():
-            parts.append(f"{label}: nothing to compile")
-            continue
-        result = compile_fn(source)
-        parts.append(f"{label}: {'compiles' if result['ok'] else '**does NOT compile**'} ({result['seconds']:.1f} s)")
-        if result["errors"]:
-            outputs.append(f"// {label}\n{result['errors']}")
-    return f"**g++ {' '.join(CXX_FLAGS)}:** " + " · ".join(parts), "\n\n".join(outputs)
+def ai_expected(findings):
+    """Return 'high impact (3 findings)' from the findings table's Impact column, or '' if there are none."""
+    impacts = [row[1] for row in findings or [] if len(row) > 1 and row[1] in IMPACT_ORDER]
+    if not impacts:
+        return ""
+    return f"{max(impacts, key=IMPACT_ORDER.index)} impact ({len(impacts)} finding{'s' if len(impacts) != 1 else ''})"
+
+
+def measured(result):
+    """Describe the measured speed-up in words, honest about the noise band."""
+    s = result["speedup"]
+    if not s:
+        return ""
+    if result["within_noise"]:
+        return f"no measurable difference ({s:.2f}x, within noise)"
+    return f"{s:.1f}x faster" if s > 1 else f"{1 / s:.1f}x slower"
+
+
+def verify_report(code, rewrite, findings=None, check_fn=check):
+    """Build, run, compare and time both versions; return (verdict line, results rows, g++/run output) for the page."""
+    r = check_fn(code, rewrite)
+    rows, outputs = [], []
+    for key, label in (("original", "Original"), ("rewrite", "Rewrite")):
+        v = r[key]
+        last_output = v["cases"][-1][1] if v.get("cases") else ""
+        timed = r["verdict"] == "PASS" and v.get("times")  # a wrong answer's time means nothing: don't show one
+        best = f"{min(v['times']) / 1e6:.3f}" if timed else ""
+        rows.append([label, STATUS_WORDS.get(v["status"], v["status"]), last_output, best, ""])
+        if v["errors"] and v["status"] != "no_code":
+            outputs.append(f"// {label}\n{v['errors']}")
+    if r["speedup"]:
+        rows[1][4] = f"{r['speedup']:.2f}x"
+    parts = [f"**AI expected:** {ai_expected(findings)}"] if ai_expected(findings) else []
+    if measured(r):
+        parts.append(f"**measured:** {measured(r)}")
+    message = md_escape(r["message"])  # check() messages can hold C++ like <x> or *p
+    if r["verdict"]:
+        message = message.replace(r["verdict"], f"**{r['verdict']}**", 1)
+    parts.append(message)
+    return " · ".join(parts) + f" ({r['seconds']:.1f} s, g++ {' '.join(CXX_FLAGS)})", rows, "\n\n".join(outputs)
 
 
 def build_ui():
@@ -84,11 +117,12 @@ def build_ui():
                 review_btn = gr.Button("Review", variant="primary")
             with gr.Column():
                 summary = gr.Markdown()
-                table = gr.Dataframe(headers=TABLE_HEADERS, label="Findings", wrap=True)
+                table = gr.Dataframe(headers=TABLE_HEADERS, label="Findings", wrap=True, type="array")
                 dropped = gr.Markdown(label="Dropped findings")
                 rewrite = gr.Code(language="cpp", label="Rewritten code")
-                compile_status = gr.Markdown()
-                compile_output = gr.Code(label="g++ output", lines=8)  # plain text: no Markdown or HTML parsing
+                verdict = gr.Markdown()
+                bench_table = gr.Dataframe(headers=BENCH_HEADERS, label="Run on the same inputs", wrap=True)
+                run_output = gr.Code(label="g++ / run output", lines=8)  # plain text: no Markdown or HTML parsing
                 info = gr.Markdown()
 
         # Demo text is set in the browser (js, no server round trip), so a Review click right after
@@ -96,9 +130,9 @@ def build_ui():
         demo_map.click(None, outputs=code, js=f"() => {json.dumps(load_example('map_orderbook.cpp'))}")
         demo_parse.click(None, outputs=code, js=f"() => {json.dumps(load_example('stringstream_parser.cpp'))}")
         demo_broken.click(None, outputs=code, js=f"() => {json.dumps(load_example('broken.cpp'))}")
-        # .then (not .success): the original is compiled even when the model call failed
+        # .then (not .success): the original is still built and run when the model call failed
         review_btn.click(run_review, inputs=code, outputs=[summary, table, dropped, rewrite, info]).then(
-            compile_report, inputs=[code, rewrite], outputs=[compile_status, compile_output])
+            verify_report, inputs=[code, rewrite, table], outputs=[verdict, bench_table, run_output])
     return demo
 
 
