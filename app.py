@@ -9,6 +9,7 @@ import time
 from agent import MAX_FIXES, optimize
 from providers import ProviderError, ollama_ask
 from reviewer import review_code
+from runlog import optimize_events, write_trace
 from verify import CXX_FLAGS, TIME_N, check
 
 EXAMPLES_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "examples")
@@ -124,6 +125,7 @@ def run_optimize(code, ask_fn=ollama_ask, check_fn=check):
         r = optimize(code, ask_fn=ask_fn, check_fn=check_fn)
     except Exception as e:  # last resort so the page never shows a traceback
         return f"**Unexpected error:** {type(e).__name__}: {e}", [], "", "", "", "", "", [], ""
+    trace_path = write_trace(optimize_events(code, r))  # every run is saved, failed ones too
     if r["rounds"]:  # show the last rewrite that was checked: the accepted one, or the last that failed
         last = r["rounds"][-1]["check"]
     else:  # no rewrite was checked (model down or no rewrite): still build and run the original, like Review
@@ -138,6 +140,8 @@ def run_optimize(code, ask_fn=ollama_ask, check_fn=check):
             f"{r['tokens_in']} in / {r['tokens_out']} out tokens")
     if r["review"]["includes_added"]:
         info += f"; put back {len(r['review']['includes_added'])} #include line(s) the review's rewrite dropped"
+    if trace_path:
+        info += f"; trace: `{os.path.relpath(trace_path)}`"
     return summary, rows, dropped, rewrite, info, format_rounds(r), verdict, bench, run_out
 
 

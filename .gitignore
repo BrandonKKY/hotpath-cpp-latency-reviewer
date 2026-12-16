@@ -10,3 +10,4 @@ chroma_db/
 context/reference/
 context/
 .claude/settings.local.json
+runs/
