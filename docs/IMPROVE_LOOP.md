@@ -1,0 +1,37 @@
+# Improve loop (run with `/loop follow docs/IMPROVE_LOOP.md`)
+
+One round = one improvement, judged by numbers, on branch `work/improve-loop`.
+
+## Each round
+1. Read `## Loop log` at the bottom of this file and `PROGRESS.md`. Take the first queue item not marked done/skipped.
+2. Prototype first if an experiment can settle a choice (as the keyword gate was: replay real findings, predict, then build). Recommend from what you saw.
+3. Build the smallest change; add a test that fails without it (mutation-check it once).
+4. `python -m pytest -q tests` must be green.
+5. Measure: `python evals/run.py --model qwen2.5-coder:7b` (plus `--set heldout` once item 1 exists), output to `evidence/loop-<n>-<item>.txt`.
+6. Keep rule: the item's target metric goes up AND overall precision and recall each drop by at most one finding, on BOTH sets. Otherwise revert the change and log why.
+7. One commit per change (feature, then evidence), one-line imperative messages.
+8. Append one line to the Loop log: round, item, kept/reverted, before -> after numbers, commit.
+
+## Queue (in order)
+1. Held-out set: 5 new snippets in `evals/heldout/`, labelled BEFORE running any model on them; `evals/run.py --set heldout`. (Guards every later round against overfitting the 15 tuning snippets.)
+2. Edge-case differential inputs (REFINEMENT step 2): sorted, reverse-sorted, all-equal, all-max, duplicates; test that a rewrite wrong only on sorted input FAILs naming it.
+3. Detectors: deterministic candidate lines per gated pattern (push_back in a loop without reserve, new/vector in a loop, % by a variable, throw in a loop, ...). Target: recall.
+4. Narrow questions: for each detector candidate, ask the model a yes/no "does line N have <pattern>? quote it". Target: recall without losing precision.
+5. Best-of-N rewrites: N=5 at temperature ~0.7, check all, keep the fastest PASS. Target: PASS-and-faster. Record seconds per review.
+6. One worked example per pattern in the prompt (from knowledge/). Target: recall.
+7. 14B comparison (download approved 17 Dec): same evals, seconds per review; recommend, the choice is Brandon's.
+8. Run trace: `runs/<id>/trace.jsonl` per review/optimize (Day 8 reference). Target: test only.
+9. Oracle-note experiment: put the correct knowledge note in the prompt; RAG is worth building only if this beats no notes by more than one finding.
+10. MCP server exposing compile_and_bench + lookup_pattern (Day 7), checked with MCP Inspector.
+
+## Stop (end the loop, write why in the log)
+- Queue empty; or 2 reverted rounds in a row; or Ollama/g++ unavailable; or the same error after 3 attempts.
+- A choice no experiment can settle (dependencies, product direction, model choice): log it under "Needs Brandon", skip the item, continue.
+
+## Never
+- Touch, merge into or push `main`; push anything; edit CLAUDE.md, settings or context/.
+- Keep a change the evals didn't support.
+
+## Needs Brandon
+
+## Loop log
