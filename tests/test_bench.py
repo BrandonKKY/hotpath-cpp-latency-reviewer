@@ -220,10 +220,18 @@ def test_memoising_by_size_is_caught():
     assert "timed inputs" in r["message"]
 
 
-def test_slow_original_does_not_fail_a_correct_rewrite():
+def test_slow_original_does_not_fail_a_correct_rewrite(monkeypatch):
     """Matching outputs are a PASS even when there's no time for every timing round (review #6)."""
-    r = check(SLOW_SUM, FAST_SUM_X10000, run_timeout=6)
+    real_run_once = verify.run_once
+
+    def run_reporting_slow(folder, timeout):
+        """Run for real but report 1000 s, so no timing round fits on any machine (the old 6 s budget broke on a slow PC)."""
+        return real_run_once(folder, timeout)[:5] + (1000.0,)
+
+    monkeypatch.setattr(verify, "run_once", run_reporting_slow)
+    r = check(SLOW_SUM, FAST_SUM_X10000, run_timeout=120)
     assert r["verdict"] == "PASS", r["message"]
+    assert len(r["original"]["times"]) == 1 and len(r["rewrite"]["times"]) == 1  # only the correctness runs
     assert r["speedup"] is None or r["speedup"] > 2
 
 
