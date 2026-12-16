@@ -28,6 +28,12 @@ One round = one improvement, judged by numbers, on branch `work/improve-loop`.
 - Queue empty; or 2 reverted rounds in a row; or Ollama/g++ unavailable; or the same error after 3 attempts.
 - A choice no experiment can settle (dependencies, product direction, model choice): log it under "Needs Brandon", skip the item, continue.
 
+## Budget (Brandon wants at least 10% of the weekly credits left; Claude can't read the balance)
+- Hard cap: 12 rounds in total, then stop, even if the queue isn't empty.
+- Keep rounds cheap: prototype with `--only <snippets>` and `--no-rewrites`; one full eval run per kept change. Read files in parts; no subagents.
+- If Brandon has written a stop line under "Needs Brandon", or a usage warning appears, stop at the end of the round.
+- First command of every round: `git switch work/improve-loop` (the shell has been seen back on main).
+
 ## Never
 - Touch, merge into or push `main`; push anything; edit CLAUDE.md, settings or context/.
 - Keep a change the evals didn't support.
