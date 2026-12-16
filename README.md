@@ -36,7 +36,7 @@ test harness are the right tools for deciding whether that fix is correct. HotPa
 
 Files: `prompts.py` (the `SYSTEM_PROMPT`), `providers.py` (model calls), `reviewer.py` (review +
 grounding check), `schema.py`, `verify.py` (compile, run, compare, time), `app.py` (the page),
-`detectors.py` (fixed checks for 11 patterns, shown as "(rule)"), `evals/` (labelled snippets + `run.py`), `catalog.json` + `knowledge/` (the 30 patterns), `examples/` (demo snippets).
+`detectors.py` (fixed checks for 11 patterns, shown as "(rule)"), `evals/run.py` (scores the reviewer on labelled snippets), `catalog.json` + `knowledge/` (the 30 patterns), `examples/` (demo snippets).
 
 ## Setup Instructions
 
