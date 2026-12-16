@@ -29,7 +29,7 @@ test harness are the right tools for deciding whether that fix is correct. HotPa
 | Model | [Ollama](https://ollama.com) running `qwen2.5-coder:7b` locally, called over HTTP with `requests` | Free, offline, code stays on the machine |
 | Structured output | Ollama JSON Schema output + `schema.py` validation + 1 retry | The catalog ids are an enum, so the model can't invent a pattern |
 | Compiler | MinGW-w64 g++ 16.2 (WinLibs), `-O2 -std=c++20 -pthread` | Builds the original and the rewrite |
-| Harness | `bench/template.cpp` + `verify.py` | Same 5 seeded inputs for both versions, output compared, best-of-5 timing |
+| Harness | `bench/template.cpp` + `verify.py` | Same 10 inputs for both versions (4 random sizes + sorted, reverse-sorted, all-equal, all-max, duplicates), output compared, best-of-5 timing |
 | UI | Gradio 6 | Web page on `127.0.0.1:7860` |
 | Config | `python-dotenv` (`.env`) | Model and host settings, no secrets in code |
 | Tests | pytest + Hypothesis (`tests/`, 90+ tests, no model calls) | `fake_ask` stands in for the model |
@@ -100,10 +100,10 @@ them on the same inputs, and times them. `examples/map_orderbook_fast.cpp` is a 
 
 ```text
 > python verify.py --bench examples/map_orderbook.cpp examples/map_orderbook_fast.cpp
-original examples/map_orderbook.cpp: ran, best median 3.186 ms
-rewrite  examples/map_orderbook_fast.cpp: ran, best median 0.041 ms
-speed-up: 77.51x
-PASS: same output on all 5 inputs and the timed inputs. (3.8 s)
+original examples/map_orderbook.cpp: ran, best median 2.385 ms
+rewrite  examples/map_orderbook_fast.cpp: ran, best median 0.040 ms
+speed-up: 59.32x
+PASS: same output on all 10 inputs and the timed inputs. (2.6 s)
 ```
 
 **3. Code that doesn't compile.** In the page click **Demo: broken code**, then **Review**, or on the
