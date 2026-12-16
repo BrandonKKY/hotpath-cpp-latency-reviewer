@@ -1,5 +1,6 @@
 """Check C++ with g++. Step 6: does it compile? (Linking, equivalence and timing come in step 7.)"""
 
+import functools
 import os
 import re
 import shutil
@@ -168,11 +169,12 @@ RUN_TIMEOUT_S = 60  # total for running both versions; each first (correctness) 
 RUN_SIGNATURE = "uint64_t run(const std::vector<uint64_t>& input)"
 # Allow-list of outside calls (nm -C -u names, after "vtable for " etc. and "__imp_" are removed). Anything else
 # is refused: built from what the demos and a typical hot-path snippet import (evidence/step7-bench-cli.txt).
+# No exit(): with it, a global initializer could print the expected lines and leave with code 0 before main().
 ALLOWED_PREFIXES = ("std::", "__gnu_cxx::", "__cxxabiv1::", "operator new", "operator delete", "__cxa_", "_Unwind_",
                     "__gxx_personality")
 ALLOWED_C = set("""memcpy memmove memset memcmp memchr strlen strcmp strncmp strchr strrchr strstr strcpy strncpy strcat
     strtol strtoll strtoul strtoull strtod strtof atoi atol atoll atof abs labs llabs qsort bsearch malloc calloc realloc
-    free abort exit rand srand isdigit isalpha isalnum isspace isupper islower toupper tolower printf puts putchar
+    free abort rand srand isdigit isalpha isalnum isspace isupper islower toupper tolower printf puts putchar
     sprintf snprintf vsnprintf vsprintf sscanf fprintf fputs fputc fwrite fflush __acrt_iob_func _errno __stack_chk_fail
     __stack_chk_guard ___chkstk_ms sqrt sqrtf pow powf exp expf exp2 log logf log2 log10 sin cos tan asin acos atan
     atan2 sinh cosh tanh floor floorf ceil ceilf round roundf lround llround trunc fmod fmodf fabs hypot cbrt frexp
@@ -209,9 +211,27 @@ def forbidden_imports(folder, timeout):
     return sorted(n for n in names if not is_allowed(n))
 
 
+@functools.cache
+def runtime_dir():
+    """Return the folder holding g++'s runtime DLLs (libstdc++-6.dll), found from g++ itself, not from PATH."""
+    # A shim (scoop, chocolatey) on PATH isn't where the DLLs are; MinGW puts them in <prefix>/bin, which is
+    # ../bin from one of g++'s library folders. (-static isn't an option: objcopy hides symbols libstdc++.a needs.)
+    try:
+        rc, out, _ = run_gxx(["-print-search-dirs"], ROOT, 10)
+    except (OSError, subprocess.TimeoutExpired):
+        rc, out = 1, ""
+    for line in out.splitlines() if rc == 0 else []:
+        if line.startswith("libraries: ="):
+            for d in line.removeprefix("libraries: =").split(os.pathsep):
+                for candidate in (d, os.path.join(d, "..", "bin")):
+                    if os.path.isfile(os.path.join(candidate, "libstdc++-6.dll")):
+                        return os.path.normpath(candidate)
+    return os.path.dirname(shutil.which(GXX) or "")  # Linux: libstdc++ comes from the system loader instead
+
+
 def bench_env():
     """Return the minimal environment bench.exe runs with: no API keys or other secrets from .env."""
-    env = {"PATH": os.path.dirname(shutil.which(GXX) or "")}  # libstdc++ DLLs live next to g++ on MinGW
+    env = {"PATH": runtime_dir()}
     if os.name == "nt":
         env["SystemRoot"] = os.environ.get("SystemRoot", r"C:\Windows")
     return env
@@ -254,10 +274,18 @@ def parse_run(rc, out):
     return "ran", "", cases, float(m.group(1)), m.group(2)
 
 
-def build_version(code, folder, template_obj, run_symbol, deadline):
-    """Compile, check calls, hide helper symbols and link one version into folder/bench.exe; return {"status", "errors"}."""
+def build_version(code, folder, template_obj, run_symbol, timeout):
+    """Build one version with its own time budget; return {"status", "errors"} ("timeout" if g++ ran out of time)."""
     if not isinstance(code, str) or not code.strip():
         return {"status": "no_code", "errors": ""}
+    try:
+        return link_version(code, folder, template_obj, run_symbol, time.perf_counter() + timeout)
+    except subprocess.TimeoutExpired:
+        return {"status": "timeout", "errors": f"Building took longer than {timeout} s and was stopped."}
+
+
+def link_version(code, folder, template_obj, run_symbol, deadline):
+    """Compile, check calls, hide helper symbols and link one version into folder/bench.exe; return {"status", "errors"}."""
     ok, errors = build_object(code, folder, deadline)
     if not ok:
         return {"status": "compile_error", "errors": errors}
@@ -298,7 +326,7 @@ def run_once(folder, timeout):
 
 
 def check(original, rewrite, timeout=COMPILE_TIMEOUT_S, run_timeout=RUN_TIMEOUT_S):
-    """Build, run, compare and time both versions; return a dict for the page; never raises."""
+    """Build (timeout s per version), run, compare and time both versions; return a dict for the page; never raises."""
     start = time.perf_counter()
     result = {"original": {"status": "no_code", "errors": ""}, "rewrite": {"status": "no_code", "errors": ""},
               "verdict": None, "first_diff": None, "original_ns": None, "rewrite_ns": None, "speedup": None,
@@ -308,7 +336,7 @@ def check(original, rewrite, timeout=COMPILE_TIMEOUT_S, run_timeout=RUN_TIMEOUT_
         return result
     try:
         with tempfile.TemporaryDirectory(prefix="hotpath_", ignore_cleanup_errors=True) as root:
-            result["message"] = bench_in(root, original, rewrite, result, start + timeout, run_timeout)
+            result["message"] = bench_in(root, original, rewrite, result, timeout, run_timeout)
     except subprocess.TimeoutExpired:
         result["message"] = f"g++ timed out after {timeout} s and was stopped."
     except Exception as e:  # last resort: callers rely on "never raises"
@@ -317,24 +345,26 @@ def check(original, rewrite, timeout=COMPILE_TIMEOUT_S, run_timeout=RUN_TIMEOUT_
     return result
 
 
-def bench_in(root, original, rewrite, result, deadline, run_timeout):
+def bench_in(root, original, rewrite, result, timeout, run_timeout):
     """Do the work of check() inside the temp folder root, filling result; return the summary message."""
     template_obj = os.path.join(root, "template.o")
     rc, _, err = run_gxx([*CXX_FLAGS, "-I", BENCH_INCLUDE, f"-DTIME_N={TIME_N}", f"-DREPS={REPS}", "-c", TEMPLATE,
-                          "-o", template_obj], root, max(0.1, deadline - time.perf_counter()))
+                          "-o", template_obj], root, timeout)
     if rc != 0:
         return "The harness bench/template.cpp didn't compile:\n" + trim_lines(err)
-    _, out, _ = run_cmd([shutil.which("nm", path=os.path.dirname(shutil.which(GXX))) or "nm", "-u", template_obj],
-                        root, max(0.1, deadline - time.perf_counter()))
+    rc, out, err = run_cmd([shutil.which("nm", path=os.path.dirname(shutil.which(GXX))) or "nm", "-u", template_obj],
+                           root, timeout)
     run_symbol = next((n.split()[-1] for n in out.splitlines() if "3run" in n), "")  # run() as the harness calls it
+    if rc != 0 or not run_symbol:  # without it objcopy would hide run() too and every link would fail
+        return "The harness is broken: nm couldn't find run() in bench/template.cpp's object. " + trim_lines(err)
     folders = {}
     for key, code in (("original", original), ("rewrite", rewrite)):
         folders[key] = os.path.join(root, key)
         os.mkdir(folders[key])
-        result[key] = build_version(code, folders[key], template_obj, run_symbol, deadline)
+        result[key] = build_version(code, folders[key], template_obj, run_symbol, timeout)  # own budget each
     orig, new = result["original"], result["rewrite"]
     if orig["status"] != "built":
-        return "Nothing to compare: the original didn't build."
+        return f"Nothing to compare: the original didn't build ({orig['status']})."
     first = {}  # first (correctness) run of each version, each with its own half of the run budget
     for key in ("original", "rewrite"):
         if result[key]["status"] == "built":
@@ -363,17 +393,20 @@ def bench_in(root, original, rewrite, result, deadline, run_timeout):
     result["verdict"] = "PASS"
     message = f"PASS: same output on all {len(CASE_NAMES)} inputs and the timed inputs."
     budget_end = time.perf_counter() + run_timeout / 2
-    rounds = 1
-    while rounds < BENCH_ROUNDS and time.perf_counter() + o_sec + n_sec < budget_end:  # skip rounds that can't fit
-        for key in ("original", "rewrite"):
+    rounds, incomplete = 1, ""
+    while rounds < BENCH_ROUNDS and not incomplete and time.perf_counter() + o_sec + n_sec < budget_end:
+        for key in ("original", "rewrite"):  # alternate; rounds that can't fit in the budget are skipped
             status, detail, cases, ns, checksum, _ = run_once(folders[key], max(0.1, budget_end - time.perf_counter()))
-            if status != "ran":
-                return message + f" Timing incomplete: the {key} {status} in a timing run."
+            if status != "ran":  # keep the times already measured
+                incomplete = f" Timing incomplete: the {key} {status} in a timing run, so fewer rounds were used."
+                break
             if dict(cases) != first[key][0] or checksum != first[key][1]:
                 result.update(verdict="FAIL", first_diff="timing run")
                 return f"FAIL: the {key}'s output changed between runs (uninitialised memory or a timer?)."
             result[key]["times"].append(ns)
-        rounds += 1
+        else:
+            rounds += 1
+    message += incomplete
     result["original_ns"], result["rewrite_ns"] = min(orig["times"]), min(new["times"])
     if min(result["original_ns"], result["rewrite_ns"]) < MIN_TIMED_NS:
         return message + " Too fast to time (under 10 us per call), so no speed-up is claimed."

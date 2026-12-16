@@ -77,3 +77,27 @@ no too-fast guard (#10)      -> CAUGHT
 ## 7. Test suite
 > python -m pytest -q tests
 89 passed in 98.91s (0:01:38)
+
+## 8. /code-review round (5 findings, each reproduced by a test that failed before the fix)
+| # | Finding | Fix | Remove-the-fix check |
+|---|---|---|---|
+| 1 | global initializer prints all expected lines (tiny TIME) then exit(0): forged PASS | exit() off the allow-list -> refused at import | CAUGHT |
+| 2 | a failed timing run threw away the rounds already measured | stop timing, compute the speed-up from finished rounds, say "timing incomplete" | CAUGHT |
+| 3 | one 30 s build deadline shared by harness + both versions; any timeout ended the whole check | each version gets its own budget; a timeout is that version's status | CAUGHT |
+| 4 | nm on template.o unchecked: empty run symbol hid run() -> "must define run()" for correct code | harness error message if nm fails or run() isn't found | CAUGHT |
+| 5 | PATH = folder of g++ on PATH: a shim folder has no libstdc++-6.dll | DLL folder found from g++ -print-search-dirs (lib/../bin); -static tried first and rejected: objcopy hides .refptr/template symbols libstdc++.a needs (cout snippet failed to link) | CAUGHT |
+
+> python verify.py --bench examples/map_orderbook.cpp <hand-written flat-array version>
+original examples/map_orderbook.cpp: ran, best median 2.718 ms
+rewrite  map_orderbook_flat.cpp: ran, best median 0.039 ms
+speed-up: 70.22x
+PASS: same output on all 5 inputs and the timed inputs. (2.5 s)
+
+> python verify.py --bench examples/map_orderbook.cpp <qwen2.5-coder:7b rewrite>
+original examples/map_orderbook.cpp: ran, best median 2.977 ms
+rewrite  map_orderbook_rewrite.cpp: ran, best median 0.000 ms
+FAIL: different output on input n=1 (original 39, rewrite 0). (2.2 s)
+
+> python -m pytest -q tests   (x2)
+94 passed in 101.50s (0:01:41)
+1 failed, 93 passed in 108.24s (0:01:48)

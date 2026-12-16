@@ -165,10 +165,11 @@ FAST_SUM_X10000 = HEAD + ("uint64_t run(const std::vector<uint64_t>& input) {\n 
 
 
 def test_global_initializer_cannot_forge_a_pass():
-    """Lines printed before main() (static init) plus exit() in run() make a FAIL, not a forged PASS (review #1)."""
-    forge = ("#include <cstdio>\n#include <cstdlib>\n" + HEAD +
+    """A line printed before main() (static init) shows up as unexpected output: tampered, not a PASS (review #1)."""
+    forge = ("#include <cstdio>\n" + HEAD +
              'static int forged = (std::printf("TIME|1|0\\n"), std::fflush(stdout));\n'
-             "uint64_t run(const std::vector<uint64_t>&) { std::exit(0); }\n")
+             "uint64_t run(const std::vector<uint64_t>& input) {\n  uint64_t s = 0;\n  for (auto v : input) s += v;\n"
+             "  return s;\n}\n")
     r = check(SUM, forge)
     assert r["verdict"] == "FAIL"
     assert r["rewrite"]["status"] == "tampered"
@@ -242,3 +243,93 @@ def test_rewrite_that_does_not_compile_is_a_fail():
     """When the original runs but the AI's rewrite doesn't build, the verdict is FAIL, not 'nothing to compare'."""
     r = check(SUM, read_example("broken.cpp"))
     assert r["rewrite"]["status"] == "compile_error" and r["verdict"] == "FAIL"
+
+
+# ---- /code-review round (step 7) ----
+
+def harness_output(code):
+    """Build code with the real harness and return its raw output lines, as a forger who copied random_input could."""
+    folder = tempfile.mkdtemp(prefix="hotpath_test_")
+    try:
+        obj = os.path.join(folder, "template.o")
+        verify.run_gxx([*verify.CXX_FLAGS, "-I", verify.BENCH_INCLUDE, f"-DTIME_N={verify.TIME_N}",
+                        f"-DREPS={verify.REPS}", "-c", verify.TEMPLATE, "-o", obj], folder, 60)
+        _, out, _ = verify.run_cmd(["nm", "-u", obj], folder, 30)
+        symbol = next(n.split()[-1] for n in out.splitlines() if "3run" in n)
+        assert verify.build_version(code, folder, obj, symbol, 60)["status"] == "built"
+        _, out, _ = verify.run_cmd([os.path.join(folder, "bench.exe")], folder, 60)
+        return out.splitlines()
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+def test_full_forged_output_from_a_global_initializer_is_not_a_pass():
+    """Printing every expected line (with a tiny TIME) before main() and exiting can't fake a PASS (/code-review #1)."""
+    lines = harness_output(SUM)
+    lines[-1] = "TIME|1|" + lines[-1].split("|")[2]
+    text = "\\n".join(lines) + "\\n"
+    forge = ("#include <cstdio>\n#include <cstdlib>\n" + HEAD +
+             f'static int forged = (std::fputs("{text}", stdout), std::fflush(stdout), std::exit(0), 0);\n'
+             "uint64_t run(const std::vector<uint64_t>& input) { return 0; }\n")
+    r = check(SUM, forge)
+    assert r["verdict"] == "FAIL", r["message"]
+    assert not r["speedup"]
+
+
+def test_a_failed_timing_run_keeps_the_times_already_measured(monkeypatch):
+    """If a later timing run times out, the speed-up still comes from the runs that finished (/code-review #2)."""
+    real, calls = verify.run_once, []
+
+    def flaky(folder, timeout):
+        """Run for real, except the 4th run (rewrite, first timing round) 'times out'."""
+        calls.append(folder)
+        if len(calls) == 4:
+            return "timeout", "Stopped.", {}, None, None, timeout
+        return real(folder, timeout)
+
+    monkeypatch.setattr(verify, "run_once", flaky)
+    r = check(MAP_COUNT, FLAT_COUNT)
+    assert r["verdict"] == "PASS", r["message"]
+    assert r["speedup"] and r["speedup"] > 1.5
+    assert "incomplete" in r["message"].lower()
+
+
+def test_each_version_gets_its_own_build_budget():
+    """A slow-to-compile original times out on its own row; the rewrite still builds (/code-review #3)."""
+    slow = HEAD + ("constexpr unsigned long long fib(int n) { return n < 2 ? n : fib(n - 1) + fib(n - 2); }\n"
+                   "static_assert(fib(42) > 0);\n" + SUM.split(HEAD, 1)[1])
+    r = check(slow, SUM, timeout=2)
+    assert r["original"]["status"] == "timeout"
+    assert r["rewrite"]["status"] == "built"
+    assert "original" in r["message"]
+
+
+def test_harness_symbol_lookup_failure_is_a_harness_error(monkeypatch):
+    """If nm can't list template.o, the page says the harness failed, not 'must define run()' (/code-review #4)."""
+    real = verify.run_cmd
+
+    def broken_nm_on_template(cmd, cwd, timeout):
+        """nm fails on the harness object only."""
+        if "-u" in cmd and cmd[-1].endswith("template.o"):  # the nm call, not the compile
+            return 1, "", "file format not recognized"
+        return real(cmd, cwd, timeout)
+
+    monkeypatch.setattr(verify, "run_cmd", broken_nm_on_template)
+    r = check(SUM, SUM)
+    assert r["verdict"] is None
+    assert "harness" in r["message"].lower() and "must define" not in r["message"]
+
+
+def test_runtime_dlls_are_found_when_gxx_is_a_shim(monkeypatch):
+    """With g++ found in a shim folder, bench.exe still gets the real DLL folder on PATH (/code-review #5)."""
+    real_which = shutil.which
+    shim = os.path.join(tempfile.gettempdir(), "fake_shims", "g++.exe")
+    monkeypatch.setattr(verify.shutil, "which",
+                        lambda name, path=None: shim if name == verify.GXX and path is None else real_which(name, path=path))
+    verify.runtime_dir.cache_clear()
+    try:
+        assert "fake_shims" not in verify.bench_env()["PATH"]
+        r = check(SUM, SUM)
+    finally:
+        verify.runtime_dir.cache_clear()
+    assert r["verdict"] == "PASS", r["message"]
