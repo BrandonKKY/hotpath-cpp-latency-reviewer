@@ -247,7 +247,7 @@ def test_review_drops_a_gated_finding_and_says_why():
     answer = json.dumps({"status": "ok", "findings": [bad], "message": "m",
                          "rewritten_code": "uint64_t run(const std::vector<uint64_t>& input) { return 0; }"})
     out = review_code(GATE_CODE, ask_fn=scripted_ask(answer))
-    assert out["review"]["findings"] == []
+    assert [f for f in out["review"]["findings"] if f.get("source") != "detector"] == []  # the model's is gone
     assert out["dropped"][0]["dropped_because"].startswith("keyword gate: none of push_back")
 
 

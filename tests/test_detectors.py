@@ -1,0 +1,83 @@
+"""Offline tests for the deterministic detectors: each rule fires on its pattern and stays quiet on look-alikes."""
+
+import os
+import sys
+
+import pytest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+from detectors import as_findings, detect, loop_lines  # noqa: E402
+from schema import CATALOG_IDS, is_grounded  # noqa: E402
+
+HEAD = "uint64_t run(const std::vector<uint64_t>& input) {\n"
+
+
+def ids(code):
+    """Return the set of (pattern_id, line) the detectors report for code."""
+    return {(f["pattern_id"], f["line"]) for f in detect(code)}
+
+
+def test_loop_lines_cover_braced_bodies_single_line_bodies_and_next_line_bodies():
+    """Lines 2-3 (braced body), 5 (body on the header) and 7 (body on the next line) run per iteration."""
+    lines = ["int f() {", "  for (int i = 0; i < 3; ++i) {", "    g();", "  }", "  for (int x : v) h(x);",
+             "  while (more())", "    step();", "  return 0;", "}"]
+    assert loop_lines(lines) == {3, 5, 7}
+
+
+@pytest.mark.parametrize("body, pattern, line", [
+    ("  std::vector<uint64_t> out;\n  for (auto v : input) out.push_back(v);\n", "missing_reserve", 3),
+    ("  for (auto v : input) {\n    std::vector<int> tmp;\n  }\n", "heap_alloc_in_loop", 3),
+    ("  for (auto v : input) {\n    int* p = new int(1);\n  }\n", "heap_alloc_in_loop", 3),
+    ("  size_t n = input.size() + 1;\n  for (auto v : input) total += v % n;\n", "expensive_division", 3),
+    ("  std::map<int, int> book;\n", "node_container", 2),
+    ("  std::unordered_map<int, int> counts;\n", "hash_map_misuse", 2),
+    ("  std::function<int(int)> f;\n", "std_function_overhead", 2),
+    ("  for (auto v : input) total += std::stoull(std::to_string(v));\n", "text_parsing", 2),
+    ("  for (auto v : input) total += std::to_string(v).size();\n", "string_building", 2),
+])
+def test_rule_fires_on_its_pattern(body, pattern, line):
+    """Each rule finds the code_smell its catalog entry describes, on the right line."""
+    assert (pattern, line) in ids(HEAD + "  uint64_t total = 0;\n" * 0 + body + "  return 0;\n}\n")
+
+
+def test_by_value_parameters_are_found():
+    """shared_ptr and vector parameters taken by value (the e04/e10 shapes)."""
+    code = ("static uint64_t f(std::shared_ptr<int> p) { return *p; }\n"
+            "static uint64_t g(std::vector<uint64_t> v, size_t i) { return v[i]; }\n")
+    assert {("shared_ptr_copy", 1), ("copy_by_value", 2)} <= ids(code)
+
+
+@pytest.mark.parametrize("body, pattern", [
+    ("  std::vector<uint64_t> out;\n  out.reserve(input.size());\n  for (auto v : input) out.push_back(v);\n",
+     "missing_reserve"),                                                     # reserved before the loop
+    ("  std::vector<uint64_t> out(input.size());\n  for (size_t i = 0; i < out.size(); ++i) out[i] = 1;\n",
+     "missing_reserve"),                                                     # sized up front, no push_back
+    ("  for (auto v : input) total += v % 2;\n", "expensive_division"),      # literal divisor: a shift/mask
+    ("  constexpr uint64_t K = 64;\n  for (auto v : input) total += v % K;\n", "expensive_division"),  # constant
+    ("  // for (auto v : input) std::vector<int> tmp;\n", "heap_alloc_in_loop"),  # loop in a comment
+    ("  std::vector<int> once;\n  for (auto v : input) total += v;\n", "heap_alloc_in_loop"),  # outside the loop
+    ("  std::string label = std::to_string(input.size());\n", "string_building"),  # once, not per element
+    ("  std::unordered_map<int, int> counts;\n  counts.reserve(4096);\n", "hash_map_misuse"),  # reserved
+    ("  if (input.empty()) throw std::invalid_argument(\"empty\");\n", "exceptions_on_hot_path"),  # once, at entry
+])
+def test_rule_stays_quiet_on_a_look_alike(body, pattern):
+    """Adversarial: code that looks like the pattern but isn't the problem gives no finding for it."""
+    code = HEAD + "  uint64_t total = 0;\n" + body + "  return total;\n}\n"
+    assert pattern not in {pid for pid, _ in ids(code)}
+
+
+def test_throw_in_a_helper_called_per_element_is_found():
+    """e08's shape: the throw sits in a helper, not lexically in run()'s loop."""
+    code = ("static uint64_t checked(uint64_t v) {\n  if (v == 0) throw std::invalid_argument(\"zero\");\n"
+            "  return v;\n}\n" + HEAD + "  uint64_t t = 0;\n  for (auto v : input) t += checked(v);\n  return t;\n}\n")
+    assert ("exceptions_on_hot_path", 2) in ids(code)
+
+
+def test_findings_are_valid_and_grounded():
+    """Detector findings use catalog ids, quote their own line, and pass the same grounding check as the model's."""
+    code = HEAD + "  std::map<int, int> book;\n  for (auto v : input) book[v % 7] += 1;\n  return book.size();\n}\n"
+    found = as_findings(detect(code))
+    assert found and all(f["pattern_id"] in CATALOG_IDS and f["source"] == "detector" for f in found)
+    assert all(is_grounded(f, code) for f in found)

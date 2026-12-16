@@ -1,5 +1,6 @@
 """Service layer: build the prompt, ask the model, validate the JSON, retry once if it is wrong."""
 
+from detectors import as_findings, detect
 from prompts import RETRY_PROMPT, SYSTEM_PROMPT, build_review_prompt
 from providers import NUM_CTX, ProviderError, ollama_ask
 from schema import REVIEW_SCHEMA, gate_failure, is_grounded, validate_review, with_original_includes
@@ -21,6 +22,12 @@ def drop_reason(finding, code):
         return "its quoted evidence isn't on that line"
     failure = gate_failure(finding, code)
     return f"keyword gate: {failure}" if failure else ""
+
+
+def detector_findings(code, model_findings):
+    """Return the detectors' findings that the model didn't already report (same pattern within one line)."""
+    return [f for f in as_findings(detect(code))
+            if not any(m["pattern_id"] == f["pattern_id"] and abs(m["line"] - f["line"]) <= 1 for m in model_findings)]
 
 
 def review_code(code, ask_fn=ollama_ask):
@@ -49,6 +56,8 @@ def review_code(code, ask_fn=ollama_ask):
                 reason = drop_reason(f, code)
                 (dropped if reason else kept).append({**f, "dropped_because": reason} if reason else f)
             review["findings"] = kept
+            if review["status"] == "ok":
+                review["findings"] += detector_findings(code, kept)
             added = []
             if review["status"] == "ok" and review["rewritten_code"].strip():
                 # The 7B model often drops #include <vector>; that's a packaging slip, not the fix being wrong.

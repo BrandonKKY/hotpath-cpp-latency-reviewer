@@ -1,0 +1,123 @@
+"""Deterministic detectors: plain-text checks that find catalog patterns the model misses (no model call)."""
+
+import re
+
+from schema import CATALOG, code_only
+
+LOOP_HEAD = re.compile(r"\b(for|while)\s*\(")
+DECL = r"std::(?:vector|string|map|set|list|multimap|multiset|unordered_map|unordered_set|function)\b"
+
+
+def close_paren(code, start):
+    """Return the index just after the ')' that closes the '(' at code[start], or len(code) if it isn't closed."""
+    depth = 0
+    for i in range(start, len(code)):
+        depth += {"(": 1, ")": -1}.get(code[i], 0)
+        if depth == 0:
+            return i + 1
+    return len(code)
+
+
+def loop_lines(lines):
+    """Return a set of 1-based line numbers whose code runs once per loop iteration (body of a for/while)."""
+    inside, depth, loop_depths, single = set(), 0, [], False
+    for n, raw in enumerate(lines, start=1):
+        code = code_only(raw)
+        head = LOOP_HEAD.search(code)
+        if (loop_depths or single) and code.strip() != "}":
+            inside.add(n)
+        single = False
+        if head:
+            body = code[close_paren(code, head.end() - 1):].strip()
+            if body.startswith("{"):
+                loop_depths.append(depth + 1)
+                if body.strip("{} ").strip():
+                    inside.add(n)  # for (...) { stmt; } on one line
+            elif body:
+                inside.add(n)  # for (...) stmt;  the body is on the header line
+            else:
+                single = True  # for (...)\n stmt;  the body is the next line
+        depth += code.count("{") - code.count("}")
+        while loop_depths and depth < loop_depths[-1]:
+            loop_depths.pop()
+    return inside
+
+
+def run_lines(lines):
+    """Return the 1-based line numbers of run()'s body (the hot function the harness calls)."""
+    body, depth, started = set(), 0, False
+    for n, raw in enumerate(lines, start=1):
+        code = code_only(raw)
+        if not started and re.search(r"\brun\s*\(", code):
+            started = True
+        if started:
+            body.add(n)
+            depth += code.count("{") - code.count("}")
+            if depth <= 0 and "}" in code:
+                break
+    return body
+
+
+def vector_names(text):
+    """Return names of std::vector variables declared without a size, e.g. `std::vector<int> out;`."""
+    return set(re.findall(r"std::vector<[^;()]*>\s+(\w+)\s*(?:;|\{\s*\})", text))
+
+
+def detect(code):
+    """Return candidate findings [{"pattern_id", "line", "evidence"}] from fixed rules, one per pattern and line."""
+    lines = code.splitlines()
+    codes = [code_only(line) for line in lines]
+    text = "\n".join(codes)
+    in_loop = loop_lines(lines)
+    found = []
+
+    def add(pid, n):
+        """Record a candidate finding for pattern pid on 1-based line n (quoting that line)."""
+        if not any(f["pattern_id"] == pid and f["line"] == n for f in found):
+            found.append({"pattern_id": pid, "line": n, "evidence": lines[n - 1].strip()})
+
+    reserved = set(re.findall(r"(\w+)\s*\.\s*reserve\s*\(", text))
+    constants = set(re.findall(r"\bconstexpr\s+[\w:]+\s+(\w+)\s*=", text)) | \
+        set(re.findall(r"\bconst\s+[\w:]+\s+(\w+)\s*=\s*\d+\s*;", text))  # divisors the compiler knows
+    in_run = run_lines(lines)
+    vectors = vector_names(text)
+    for n, c in enumerate(codes, start=1):
+        loop = n in in_loop
+        # node_container: std::map / std::set / std::list (not the unordered ones)
+        if re.search(r"std::(?:map|set|list|multimap|multiset)\s*<", c):
+            add("node_container", n)
+        if re.search(r"std::function\s*<", c):
+            add("std_function_overhead", n)
+        m = re.search(r"std::unordered_(?:map|set)\s*<[^;]*>\s+(\w+)", c)
+        if m and m.group(1) not in reserved:
+            add("hash_map_misuse", n)  # grows and rehashes: no reserve() anywhere
+        if re.search(r"\bthrow\b", c) and (loop or n not in in_run):
+            add("exceptions_on_hot_path", n)  # in a loop, or in a helper (called per element); not a one-off check
+        if re.search(r"std::shared_ptr\s*<[^>]*>\s+\w+\s*[,)]", c):
+            add("shared_ptr_copy", n)  # shared_ptr parameter taken by value
+        if re.search(r"\(\s*(?:const\s+)?" + r"std::(?:vector|string)\b[^&,)]*\s+\w+\s*[,)]", c) and "run(" not in c:
+            add("copy_by_value", n)  # vector/string parameter by value
+        if not loop:
+            continue
+        m = re.search(r"\b(\w+)\s*\.\s*(?:push_back|emplace_back)\s*\(", c)
+        if m and m.group(1) in vectors and m.group(1) not in reserved:
+            add("missing_reserve", n)
+        if re.search(r"\bnew\s+\w|std::make_(?:shared|unique)\s*<|" + DECL + r"[^;(]*\s+\w+\s*(?:;|\(|\{|=)", c):
+            add("heap_alloc_in_loop", n)
+        divisors = re.findall(r"[%/]\s*([A-Za-z_]\w*)\b", c)
+        if any(d not in constants for d in divisors):
+            add("expensive_division", n)  # x % n or x / n with a variable n (not a literal or a constant)
+        if re.search(r"std::(?:stringstream|istringstream|stoi|stol|stoul|stoull|stod|stof)\b|\b(?:atoi|atof|sscanf)\s*\(", c):
+            add("text_parsing", n)
+        if re.search(r"std::to_string\s*\(", c):
+            add("string_building", n)
+    return found
+
+
+PATTERNS = {p["id"]: p for p in CATALOG}
+
+
+def as_findings(candidates):
+    """Turn detector candidates into review findings (catalog problem/fix text, marked as from a detector)."""
+    return [{**c, "problem": PATTERNS[c["pattern_id"]]["problem"], "fix": PATTERNS[c["pattern_id"]]["fix"],
+             "expected_impact": "medium", "source": "detector"} for c in candidates]

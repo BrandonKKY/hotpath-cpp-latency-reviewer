@@ -143,14 +143,16 @@ def test_evaluate_case_scores_grounded_findings_and_checks_the_rewrite():
     """One snippet end to end with a fake model: TP for node_container, a miss for heap_alloc, rewrite checked."""
     check = fake_check()
     row = evaluate_case(REAL, review_answer([("node_container", 9, "std::map<double, int*")]), check, rewrites=True)
-    assert ("node_container", "tp", 9) in row["marks"] and ("heap_alloc_in_loop", "fn", None) in row["marks"]
+    # the model found node_container; the heap_alloc_in_loop detector found `new int(size)` on line 15
+    assert ("node_container", "tp", 9) in row["marks"] and ("heap_alloc_in_loop", "tp", 15) in row["marks"]
     assert row["rewrite"] == "faster" and row["speedup"] == 4.0 and len(check.calls) == 1
 
 
 def test_ungrounded_findings_are_dropped_before_scoring():
     """A finding whose quote isn't on its line never reaches the scorer, but the count is reported."""
     row = evaluate_case(REAL, review_answer([("node_container", 20, "std::map<double, int*")]), fake_check(), False)
-    assert row["dropped"] == ["evidence"] and ("node_container", "fn", None) in row["marks"]
+    assert row["dropped"] == ["evidence"]  # the model's finding is dropped; the node_container detector still finds it
+    assert ("node_container", "tp", 9) in row["marks"]
 
 
 def test_report_says_which_check_dropped_each_finding():

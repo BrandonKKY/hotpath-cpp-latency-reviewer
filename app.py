@@ -50,8 +50,8 @@ def run_review(code, ask_fn=ollama_ask):
 def format_review(out, seconds):
     """Turn review_code's result into (summary, table rows, dropped findings, rewrite, info) for the UI."""
     review = out["review"]
-    rows = [[f["line"], f["expected_impact"], f["pattern_id"], f["evidence"], f["problem"], f["fix"]]
-            for f in review["findings"]]
+    rows = [[f["line"], f["expected_impact"], f["pattern_id"] + (" (rule)" if f.get("source") == "detector" else ""),
+             f["evidence"], f["problem"], f["fix"]] for f in review["findings"]]  # "(rule)": a fixed check, not the model
     summary = f"**Status:** {review['status']}, {len(rows)} finding(s). {md_escape(review['message'])}"
     dropped = "\n".join(f"- line {f['line']} `{f['pattern_id']}`: evidence \"{md_escape(f['evidence'])}\": "
                         f"{md_escape(f['dropped_because'])}" for f in out["dropped"])
