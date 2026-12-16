@@ -112,6 +112,22 @@ def preprocess(folder, timeout):
     return rc, messages, None
 
 
+def build_object(code, folder, deadline):
+    """Check and compile code into folder/snippet.o; return (ok, errors). Raises TimeoutExpired or OSError."""
+    with open(os.path.join(folder, SNIPPET_NAME), "w", encoding="utf-8", errors="replace") as f:
+        f.write(code)  # errors="replace": a lone surrogate like \ud800 can't be encoded
+    rc, err, bad = preprocess(folder, max(0.1, deadline - time.perf_counter()))
+    if bad:
+        return False, (f"Not compiled: the code uses the file {bad}, which isn't a standard header. "
+                       "Only standard headers are allowed (g++ would print that file's contents).")
+    if rc == 0:  # compile exactly the text that was checked (-c: compile only, no main() here)
+        rc, _, err = run_gxx([*CXX_FLAGS, "-c", PREPROCESSED_NAME, "-o", "snippet.o"], folder,
+                             max(0.1, deadline - time.perf_counter()))
+    if rc != 0:
+        return False, trim_lines(err) or f"g++ failed (exit code {rc}) with no message."
+    return True, ""
+
+
 def compile_code(code, timeout=COMPILE_TIMEOUT_S):
     """Compile code with g++ in a temp folder and return {"ok", "errors", "seconds"}; never raises."""
     if not isinstance(code, str) or not code.strip():
@@ -120,19 +136,9 @@ def compile_code(code, timeout=COMPILE_TIMEOUT_S):
         return {"ok": False, "errors": f"{GXX} wasn't found on PATH. Install g++ (WinLibs on Windows) and "
                                        "restart the app.", "seconds": 0.0}
     start = time.perf_counter()
-    deadline = start + timeout
     try:
         with tempfile.TemporaryDirectory(prefix="hotpath_", ignore_cleanup_errors=True) as folder:
-            with open(os.path.join(folder, SNIPPET_NAME), "w", encoding="utf-8", errors="replace") as f:
-                f.write(code)  # errors="replace": a lone surrogate like \ud800 can't be encoded
-            rc, err, bad = preprocess(folder, timeout)
-            if bad:
-                return {"ok": False, "seconds": time.perf_counter() - start,
-                        "errors": f"Not compiled: the code uses the file {bad}, which isn't a standard header. "
-                                  "Only standard headers are allowed (g++ would print that file's contents)."}
-            if rc == 0:  # compile exactly the text that was checked (-c: compile only, no main() yet)
-                rc, _, err = run_gxx([*CXX_FLAGS, "-c", PREPROCESSED_NAME, "-o", "snippet.o"], folder,
-                                     max(0.1, deadline - time.perf_counter()))
+            ok, errors = build_object(code, folder, start + timeout)
     except subprocess.TimeoutExpired:
         return {"ok": False, "errors": f"g++ timed out after {timeout} s and was stopped.",
                 "seconds": time.perf_counter() - start}
@@ -141,11 +147,7 @@ def compile_code(code, timeout=COMPILE_TIMEOUT_S):
     except Exception as e:  # last resort: callers rely on "never raises"
         return {"ok": False, "errors": f"Unexpected error while compiling: {type(e).__name__}: {e}",
                 "seconds": time.perf_counter() - start}
-    seconds = time.perf_counter() - start
-    if rc != 0:
-        return {"ok": False, "errors": trim_lines(err) or f"g++ failed (exit code {rc}) with no message.",
-                "seconds": seconds}
-    return {"ok": True, "errors": "", "seconds": seconds}
+    return {"ok": ok, "errors": errors, "seconds": time.perf_counter() - start}
 
 
 if __name__ == "__main__":

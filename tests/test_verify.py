@@ -236,7 +236,7 @@ def test_both_gxx_runs_share_one_timeout(monkeypatch):
 
     monkeypatch.setattr(verify, "run_gxx", recording_run)
     compile_code(GOOD, timeout=20)
-    assert len(timeouts) == 2 and timeouts[0] == 20 and timeouts[1] < 20
+    assert len(timeouts) == 2 and 19 < timeouts[0] <= 20 and timeouts[1] < timeouts[0]
 
 
 @needs_gxx
