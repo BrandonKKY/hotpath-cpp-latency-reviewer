@@ -62,6 +62,25 @@ def test_empty_input_asks_for_code():
     assert rows == []
 
 
-def test_load_example_reads_demo_file():
-    """The demo buttons load the snippet text from examples/."""
+def test_unexpected_error_is_caught_too():
+    """A bug-type exception (not ProviderError) still becomes a message, never a traceback."""
+    def broken_ask(prompt, **kwargs):
+        """Pretend provider with a bug in it."""
+        raise KeyError("x")
+
+    summary, rows, _, rewrite, _ = run_review(CODE, ask_fn=broken_ask)
+    assert "Unexpected error" in summary
+    assert rows == [] and rewrite == ""
+
+
+def test_load_example_reads_file_or_explains():
+    """load_example returns a demo's text, or a C++ comment when the file is missing."""
     assert "std::map" in load_example("map_orderbook.cpp")
+    assert load_example("nope.cpp").startswith("// Couldn't load nope.cpp")
+
+
+def test_ui_builds_with_installed_gradio():
+    """Building the page catches Gradio API changes that pytest would otherwise miss."""
+    pytest.importorskip("gradio")
+    from app import build_ui
+    assert build_ui() is not None
