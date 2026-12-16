@@ -161,7 +161,8 @@ TEMPLATE = os.path.join(ROOT, "bench", "template.cpp")  # trusted harness with m
 BENCH_INCLUDE = os.path.join(ROOT, "patterns")  # bench.hpp: random_input, median_ns, do_not_optimize
 TIME_N = 65536  # timed input size: ~3 ms (map demo) to ~18 ms (stringstream demo) per call on Brandon's PC
 REPS = 15  # median of 15 calls per run
-CASE_NAMES = ["n=0", "n=1", "n=7", "n=1000", f"n={TIME_N}"]  # the harness's inputs, in order
+CASE_NAMES = ["n=0", "n=1", "n=7", "n=1000", "sorted", "reverse-sorted", "all-equal", "all-max", "duplicates",
+              f"n={TIME_N}"]  # the harness's inputs, in order (bench/template.cpp)
 BENCH_ROUNDS = 5  # runs per version, alternating; the best median is kept (best-of-1 was up to 1.29x apart)
 NOISE_BAND = 1.35  # identical code measured up to 1.31x apart (30 trials), so less than 1.35x is "within noise"
 MIN_TIMED_NS = 10_000  # below 10 us per call the 100 ns clock tick makes a ratio meaningless

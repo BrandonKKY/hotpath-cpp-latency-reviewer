@@ -44,7 +44,7 @@ def test_same_code_twice_passes():
     assert r["verdict"] == "PASS", r["message"]
     assert r["first_diff"] is None
     assert 0.5 < r["speedup"] < 2
-    assert len(r["original"]["cases"]) == len(r["rewrite"]["cases"]) == 5
+    assert len(r["original"]["cases"]) == len(r["rewrite"]["cases"]) == len(verify.CASE_NAMES) == 10
 
 
 def test_different_output_fails_and_names_the_case():
@@ -211,13 +211,14 @@ def test_harness_gets_no_secrets_in_its_environment(monkeypatch):
 
 
 def test_memoising_by_size_is_caught():
-    """A rewrite that caches its last answer by input size is wrong on the other timed inputs (review #5)."""
+    """A rewrite that caches its last answer by input size FAILs (review #5): since the edge inputs, already on
+    "sorted", the second size-1000 input; the timed inputs would catch it too."""
     memo = HEAD + ("uint64_t run(const std::vector<uint64_t>& input) {\n  static size_t n_ = 0; static uint64_t r_ = 0;\n"
                    "  if (n_ && input.size() == n_) return r_;\n  uint64_t s = 0;\n  for (auto v : input) s += v;\n"
                    "  n_ = input.size(); r_ = s;\n  return s;\n}\n")
     r = check(SUM, memo)
     assert r["verdict"] == "FAIL"
-    assert "timed inputs" in r["message"]
+    assert r["first_diff"] in ("sorted", "timed inputs")
 
 
 def test_memoising_by_address_gets_no_fake_speed_up():
@@ -367,3 +368,19 @@ def test_runtime_dlls_are_found_when_gxx_is_a_shim(monkeypatch):
     finally:
         verify.runtime_dir.cache_clear()
     assert r["verdict"] == "PASS", r["message"]
+
+
+# A "fast path" that is only right for unsorted data: random inputs never catch it, the sorted input does.
+WRONG_IF_SORTED = HEAD + "#include <algorithm>\n" + (
+    "uint64_t run(const std::vector<uint64_t>& input) {\n  uint64_t s = 0;\n  for (auto v : input) s += v;\n"
+    "  return input.size() > 1 && std::is_sorted(input.begin(), input.end()) ? s - input.back() : s;\n}\n")
+WRONG_IF_ALL_MAX = HEAD + (  # skips the largest value: random inputs almost never hold 2^32-1, all-max holds nothing else
+    "uint64_t run(const std::vector<uint64_t>& input) {\n  uint64_t s = 0;\n"
+    "  for (auto v : input) s += (v == 4294967295ull ? 0 : v);\n  return s;\n}\n")
+
+
+@pytest.mark.parametrize("rewrite, name", [(WRONG_IF_SORTED, "sorted"), (WRONG_IF_ALL_MAX, "all-max")])
+def test_rewrite_wrong_only_on_an_edge_input_fails_naming_it(rewrite, name):
+    """Edge inputs (refinement step 2): a bug random data never hits is caught and the input is named."""
+    r = check(SUM, rewrite)
+    assert r["verdict"] == "FAIL" and r["first_diff"] == name and f"input {name}" in r["message"]

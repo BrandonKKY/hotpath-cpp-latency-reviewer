@@ -2,6 +2,7 @@
 // It runs run() on the same seeded inputs, prints one result line per input, then the median time and a
 // checksum of every timed result. verify.py accepts only exactly these lines (anything else = tampered).
 // Built with -DTIME_N=... -DREPS=... from verify.py; bench.hpp comes from patterns/ (-I patterns).
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <vector>
@@ -50,6 +51,15 @@ int main() {
     struct Case { const char* name; size_t n; uint32_t seed; };
     const Case cases[] = {{"n=0", 0, 1}, {"n=1", 1, 1}, {"n=7", 7, 2}, {"n=1000", 1000, 3}};
     for (const Case& c : cases) run_case(results, c.name, random_input(c.n, 0, MAX_VALUE, c.seed));
+
+    // Edge cases random inputs almost never hit: order, repeats and the largest value (seeds 101+, not the timed 5..20).
+    std::vector<uint64_t> sorted = random_input(1000, 0, MAX_VALUE, 101);
+    std::sort(sorted.begin(), sorted.end());
+    run_case(results, "sorted", sorted);
+    run_case(results, "reverse-sorted", std::vector<uint64_t>(sorted.rbegin(), sorted.rend()));
+    run_case(results, "all-equal", std::vector<uint64_t>(1000, 123456789));
+    run_case(results, "all-max", std::vector<uint64_t>(1000, MAX_VALUE));
+    run_case(results, "duplicates", random_input(1000, 0, 7, 102));  // values 0..7 only
 
     // Every timed call (1 warm-up + REPS) gets its own input, all alive at once so no two share an address,
     // and every result goes into a checksum (verify.py compares it). A run() that caches answers by size,
