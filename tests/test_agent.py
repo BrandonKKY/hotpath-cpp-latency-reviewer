@@ -168,7 +168,7 @@ def test_failing_review_rewrite_is_replaced_by_a_faster_sample():
     r = optimize(CODE, ask, check)
     assert r["decision"] == "ACCEPT" and "return 2;" in r["rewrite"]
     assert ask.seeds == [1, 2, 3] and len(check.calls) == 3  # sample 3 isn't checked once a win is found
-    assert "best of 3 rewrites" in r["rounds"][0]["note"]
+    assert r["rounds"][0]["note"].startswith("sampled rewrite 2 of 3")
 
 
 def test_winning_review_rewrite_asks_for_no_samples():
@@ -183,3 +183,27 @@ def test_no_comparison_asks_for_no_samples():
     ask = sampler()
     r = optimize(CODE, ask, checker({**result("g++ not found"), "verdict": None}))
     assert r["decision"] == "STOP" and ask.seeds == []
+
+
+def test_a_sample_that_only_passes_does_not_replace_a_failing_review_rewrite():
+    """Same-speed PASS samples don't end the loop: the review's FAIL is fed back and the fix is a 6x win (map_orderbook's path)."""
+    fix = SIG + " { return 9; }"
+    calls = []
+
+    def ask(prompt, **kwargs):
+        """Review, then 3 same-speed samples, then the fix."""
+        seed = kwargs.get("seed", 42)
+        if seed != 42:
+            answer = {"status": "ok", "message": "m", "findings": [], "rewritten_code": SIG + f" {{ return {seed}; }}"}
+            return {"answer": json.dumps(answer), "finish": "stop", "model": "s", "tokens_in": 1, "tokens_out": 1}
+        calls.append(prompt)
+        if len(calls) == 1:
+            return fake_ask(prompt, **kwargs)
+        return {"answer": json.dumps({"rewritten_code": fix, "reason": "r"}), "finish": "stop", "model": "s",
+                "tokens_in": 1, "tokens_out": 1}
+
+    same = {**result("PASS: same", 1.0), "within_noise": True}
+    r = optimize(CODE, ask, checker("FAIL: different output on input n=1", same, same, same,
+                                    {**result("PASS: faster", 6.0), "within_noise": False}))
+    assert r["decision"] == "ACCEPT" and "return 9;" in r["rewrite"] and len(r["rounds"]) == 2
+    assert "different output on input n=1" in calls[1]

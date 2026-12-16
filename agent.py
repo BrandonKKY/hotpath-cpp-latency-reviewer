@@ -9,7 +9,7 @@ from reviewer import MAX_ANSWER_TOKENS, estimate_tokens, review_code
 from schema import FIX_SCHEMA, REVIEW_SCHEMA, squash, validate_fix, validate_review, with_original_includes
 
 MAX_FIXES = 3  # repair requests after the review's own rewrite, so at most 4 rewrites are checked
-EXTRA_SAMPLES = 3  # more rewrites to try when the review's isn't a measured win (loop round 7 prototype: 4 of 6 gained a PASS)
+EXTRA_SAMPLES = 3  # more rewrites to try when the review's isn't a measured win (correct and faster)
 SAMPLE_TEMPERATURE = 0.7  # enough variety that the samples differ; each has its own seed, so runs repeat
 
 
@@ -29,11 +29,6 @@ def is_win(result):
     return result["verdict"] == "PASS" and (result.get("speedup") or 0) > 1 and not result.get("within_noise", False)
 
 
-def rank(result):
-    """Order checked rewrites: FAIL < PASS (ties broken by speed-up), so max() picks the best."""
-    return (result["verdict"] == "PASS", result.get("speedup") or 0.0)
-
-
 def sample_rewrites(code, count, ask_fn):
     """Ask the review prompt count more times at SAMPLE_TEMPERATURE (seeds 1..count); return the usable rewrites."""
     rewrites = []
@@ -50,21 +45,23 @@ def sample_rewrites(code, count, ask_fn):
 
 
 def best_of(code, rewrite, ask_fn, check_fn):
-    """Check the rewrite; unless it is a win, also check EXTRA_SAMPLES sampled ones; return (rewrite, result, count checked)."""
-    best = (rewrite, check_fn(code, rewrite))
-    if is_win(best[1]) or best[1]["verdict"] is None:  # a win, or nothing the model can change (no g++, broken original)
-        return best[0], best[1], 1
+    """Check the rewrite; unless it is a win, check up to EXTRA_SAMPLES sampled ones and switch only to a win.
+
+    Returns (rewrite, result, count checked). A sample that merely passes doesn't replace the review's rewrite:
+    the review's failure, fed back, is what got map_orderbook to 56x (a same-speed PASS would end the loop there).
+    """
+    result = check_fn(code, rewrite)
+    if is_win(result) or result["verdict"] is None:  # a win, or nothing the model can change (no g++, broken original)
+        return rewrite, result, 1
     checked = 1
     for sample in sample_rewrites(code, EXTRA_SAMPLES, ask_fn):
-        if squash(sample) == squash(best[0]):
+        if squash(sample) == squash(rewrite):
             continue
-        result = check_fn(code, sample)
+        sample_result = check_fn(code, sample)
         checked += 1
-        if result["verdict"] is not None and rank(result) > rank(best[1]):
-            best = (sample, result)
-        if is_win(best[1]):
-            break
-    return best[0], best[1], checked
+        if is_win(sample_result):
+            return sample, sample_result, checked
+    return rewrite, result, checked
 
 
 def optimize(code, ask_fn=ollama_ask, check_fn=verify.check):
@@ -90,9 +87,10 @@ def optimize(code, ask_fn=ollama_ask, check_fn=verify.check):
     note, seen, last_failure = "the review's rewrite", set(), None
     if out["review"]["includes_added"]:  # review_code already put them back; say so in round 1 like the fixes do
         note += f" ({len(out['review']['includes_added'])} #include put back from the original)"
+    review_rewrite = rewrite
     rewrite, first, checked = best_of(code, rewrite, ask_fn, check_fn)
-    if checked > 1:
-        note += f", best of {checked} rewrites the model wrote"
+    if rewrite != review_rewrite:
+        note = f"sampled rewrite {checked - 1} of {EXTRA_SAMPLES} (the review's own wasn't correct and faster)"
     for fix in range(MAX_FIXES + 1):
         result = first if fix == 0 else check_fn(code, rewrite)
         kind, failure = failure_of(result)
@@ -150,3 +148,7 @@ if __name__ == "__main__":
         print(f"speed-up: {speedup:.2f}x" if speedup else "speed-up: not claimed (too fast to time)")
         print("accepted rewrite:\n" + r["rewrite"])
     print(f"{r['seconds']:.1f} s, {r['tokens_in']} in / {r['tokens_out']} out tokens")
+    from runlog import optimize_events, write_trace
+
+    saved = write_trace(optimize_events(source, r))
+    print(f"trace: {saved}" if saved else "trace: couldn't be saved")
