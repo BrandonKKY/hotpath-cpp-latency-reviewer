@@ -1,0 +1,24 @@
+{
+  "_comment": "Held-out set: written and labelled on 17 Dec BEFORE any model saw these snippets. Never tune a gate, prompt or detector on them; use them only to confirm a change that helped on evals/snippets.",
+  "h01_string_key": {
+    "expect": {"string_building": ["std::string key = \"id-\" + std::to_string"]},
+    "allow": {"heap_alloc_in_loop": ["std::string key = \"id-\" + std::to_string"]}
+  },
+  "h02_list_fifo": {
+    "expect": {"node_container": ["std::list<uint64_t> pending;"]},
+    "allow": {"heap_alloc_in_loop": ["pending.push_back(v >> 8);"]}
+  },
+  "h03_ring_modulo": {
+    "expect": {"expensive_division": ["ring[i % capacity]"]},
+    "allow": {}
+  },
+  "h04_stoull_parse": {
+    "expect": {"text_parsing": ["std::stoull(msg.substr", "msg.find(':')"], "string_building": ["std::string msg = std::to_string(v >> 12)"]},
+    "allow": {"heap_alloc_in_loop": ["std::string msg = std::to_string(v >> 12)", "std::stoull(msg.substr"]}
+  },
+  "h05_clean_running_max": {"expect": {}, "allow": {}},
+  "h06_emplace_pairs": {
+    "expect": {"missing_reserve": ["pairs.emplace_back(i, input[i])"]},
+    "allow": {}
+  }
+}

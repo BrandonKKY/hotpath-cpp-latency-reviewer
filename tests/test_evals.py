@@ -9,7 +9,7 @@ import pytest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from evals.run import (LabelError, evaluate_case, failure_kind, format_report, load_cases, main,  # noqa: E402
+from evals.run import (SETS, LabelError, evaluate_case, failure_kind, format_report, load_cases, main,  # noqa: E402
                        rewrite_outcome, score_findings)
 import providers  # noqa: E402
 from providers import ProviderError  # noqa: E402
@@ -224,3 +224,26 @@ def test_malformed_label_entry_is_a_clear_error(tmp_path, entry):
 def test_timing_run_change_is_not_called_a_wrong_answer():
     """verify sets first_diff='timing run' when either version's output changes between runs (nondeterminism)."""
     assert failure_kind({"rewrite": {"status": "ran"}, "first_diff": "timing run"}) == "output changed between runs"
+
+
+HELDOUT = load_cases(*SETS["heldout"])
+
+
+def test_heldout_set_loads_with_a_clean_snippet_and_new_names():
+    """The held-out set is separate from the tuning set (no shared names) and has at least one clean snippet."""
+    assert len(HELDOUT) >= 5 and any(not c["expect"] for c in HELDOUT)
+    assert not {c["name"] for c in HELDOUT} & {c["name"] for c in load_cases()}
+
+
+@pytest.mark.parametrize("case", HELDOUT, ids=lambda c: c["name"])
+def test_every_heldout_snippet_compiles(case):
+    """A held-out snippet that doesn't compile can't confirm anything."""
+    assert compile_code(case["code"])["ok"]
+
+
+def test_main_scores_the_heldout_set_when_asked(capsys, monkeypatch):
+    """--set heldout runs the held-out snippets and says which set the numbers are for."""
+    monkeypatch.setattr(providers, "OLLAMA_MODEL", providers.OLLAMA_MODEL)
+    assert main(["--set", "heldout", "--no-rewrites"], ask_fn=review_answer([]), check_fn=fake_check()) == 0
+    out = capsys.readouterr().out
+    assert "set: heldout" in out and f"{len(HELDOUT)} snippets" in out

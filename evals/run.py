@@ -18,6 +18,10 @@ from schema import CATALOG_IDS  # noqa: E402
 
 SNIPPETS_DIR = os.path.join(ROOT, "evals", "snippets")
 LABELS_PATH = os.path.join(ROOT, "evals", "labels.json")
+SETS = {  # name -> (snippets folder, labels file); heldout is never used for tuning, only to confirm a change
+    "tuning": (SNIPPETS_DIR, LABELS_PATH),
+    "heldout": (os.path.join(ROOT, "evals", "heldout", "snippets"), os.path.join(ROOT, "evals", "heldout", "labels.json")),
+}
 LINE_SLACK = 1  # a finding may cite the labelled line or the one next to it (same as the grounding check)
 
 
@@ -207,10 +211,11 @@ def main(argv=None, ask_fn=ollama_ask, check_fn=verify.check):
     parser.add_argument("--model", default=providers.OLLAMA_MODEL, help="Ollama model (default: OLLAMA_MODEL from .env)")
     parser.add_argument("--no-rewrites", action="store_true", help="score findings only, skip checking the rewrites")
     parser.add_argument("--only", nargs="*", default=None, help="snippet names to run (default: all)")
+    parser.add_argument("--set", choices=sorted(SETS), default="tuning", help="which labelled set to score")
     args = parser.parse_args(argv)
     providers.OLLAMA_MODEL = args.model  # ollama_ask reads this global on every call
     try:
-        cases = load_cases()
+        cases = load_cases(*SETS[args.set])
     except LabelError as e:
         print("Error:", e)
         return 1
@@ -223,6 +228,7 @@ def main(argv=None, ask_fn=ollama_ask, check_fn=verify.check):
     for case in cases:
         rows.append(evaluate_case(case, ask_fn, check_fn, not args.no_rewrites))
         print(f"  done {case['name']} ({rows[-1]['seconds']:.1f} s)", file=sys.stderr, flush=True)
+    print(f"set: {args.set}")
     print(format_report(rows, args.model, not args.no_rewrites))
     return 0
 
