@@ -1,0 +1,4 @@
+original examples/map_orderbook.cpp: ran, best median 3.757 ms
+rewrite  examples/map_orderbook_fast.cpp: ran, best median 0.047 ms
+speed-up: 79.43x
+PASS: same output on all 5 inputs and the timed inputs. (4.6 s)
