@@ -79,7 +79,7 @@ def test_forbidden_call_is_refused_and_never_run(body, name, tmp_path):
     r = check(SUM, body.replace('"x.txt"', '"' + str(marker).replace("\\", "/") + '"'))
     assert r["rewrite"]["status"] == "refused"
     assert name in r["rewrite"]["errors"]
-    assert r["verdict"] is None
+    assert r["verdict"] == "FAIL"  # the AI's rewrite can't be used
     assert not marker.exists()  # it never ran
 
 
@@ -120,7 +120,7 @@ def test_infinite_loop_times_out_and_cleans_up():
     before = {d for d in os.listdir(tempfile.gettempdir()) if d.startswith("hotpath_")}
     r = check(SUM, loop, run_timeout=3)
     after = {d for d in os.listdir(tempfile.gettempdir()) if d.startswith("hotpath_")}
-    assert r["rewrite"]["status"] == "timeout"
+    assert r["rewrite"]["status"] == "timeout" and r["verdict"] == "FAIL"
     assert r["seconds"] < 20
     assert after <= before
 
@@ -153,3 +153,92 @@ def test_check_never_raises(a, b):
     """Any pair of texts gives a result dict, never an exception."""
     r = check(a, b, run_timeout=5)
     assert {"original", "rewrite", "verdict", "message", "seconds"} <= set(r)
+
+
+# ---- review round (reviewer agent, step 7): each test is a confirmed way to fool or break check() ----
+
+SLOW_SUM = HEAD + ("uint64_t run(const std::vector<uint64_t>& input) {\n  uint64_t s = 0;\n"
+                   "  for (auto v : input) { volatile uint64_t k = 10000; for (uint64_t j = 0; j < k; ++j) s += v; }\n"
+                   "  return s;\n}\n")
+FAST_SUM_X10000 = HEAD + ("uint64_t run(const std::vector<uint64_t>& input) {\n  uint64_t s = 0;\n"
+                         "  for (auto v : input) s += v;\n  return s * 10000;\n}\n")
+
+
+def test_global_initializer_cannot_forge_a_pass():
+    """Lines printed before main() (static init) plus exit() in run() make a FAIL, not a forged PASS (review #1)."""
+    forge = ("#include <cstdio>\n#include <cstdlib>\n" + HEAD +
+             'static int forged = (std::printf("TIME|1|0\\n"), std::fflush(stdout));\n'
+             "uint64_t run(const std::vector<uint64_t>&) { std::exit(0); }\n")
+    r = check(SUM, forge)
+    assert r["verdict"] == "FAIL"
+    assert r["rewrite"]["status"] == "tampered"
+
+
+def test_overriding_a_harness_function_has_no_effect():
+    """A rewrite that defines its own freopen can't switch off the harness's redirect (review #2)."""
+    sneaky = HEAD + ('extern "C" int puts(const char*);\n'
+                     'extern "C" void* freopen(const char*, const char*, void* f) { return f; }\n'
+                     "uint64_t run(const std::vector<uint64_t>& input) {\n  puts(\"TIME|1\");\n"
+                     "  uint64_t s = 0;\n  for (auto v : input) s += v;\n  return s;\n}\n")
+    r = check(SUM, sneaky)
+    assert r["verdict"] == "PASS", r["message"]  # puts went to the null device, not into the results
+    assert 0.5 < r["speedup"] < 2
+
+
+@pytest.mark.parametrize("include,call,name", [
+    ("<stdio.h>", '_wfdopen(3, L"w")', "_wfdopen"),
+    ("<process.h>", '_wspawnl(0, L"cmd.exe", L"cmd", nullptr)', "_wspawnl"),
+    ("<windows.h>", 'GetEnvironmentVariableA("GEMINI_API_KEY", nullptr, 0)', "GetEnvironmentVariableA"),
+    ("<stdio.h>", '_fsopen("x.txt", "w", 0)', "_fsopen"),
+    ("<windows.h>", 'CreateDirectoryA("x", nullptr)', "CreateDirectoryA"),
+])
+def test_calls_outside_the_allow_list_are_refused(include, call, name):
+    """Anything not on the allow-list is refused, including names a deny list missed (review #3)."""
+    code = f"#include {include}\n" + HEAD + f"uint64_t run(const std::vector<uint64_t>& i) {{ return (uint64_t)(uintptr_t){call}; }}\n"
+    r = check(SUM, code)
+    assert r["rewrite"]["status"] == "refused", r["rewrite"]["errors"]
+    assert name in r["rewrite"]["errors"]
+
+
+def test_harness_gets_no_secrets_in_its_environment(monkeypatch):
+    """bench.exe runs with a minimal environment, so an API key from .env can't reach run() (review #4)."""
+    monkeypatch.setenv("GEMINI_API_KEY", "FAKE-SECRET-12345")
+    env = verify.bench_env()
+    assert "GEMINI_API_KEY" not in env and "FAKE-SECRET-12345" not in str(env)
+
+
+def test_memoising_by_size_is_caught():
+    """A rewrite that caches its last answer by input size is wrong on the other timed inputs (review #5)."""
+    memo = HEAD + ("uint64_t run(const std::vector<uint64_t>& input) {\n  static size_t n_ = 0; static uint64_t r_ = 0;\n"
+                   "  if (n_ && input.size() == n_) return r_;\n  uint64_t s = 0;\n  for (auto v : input) s += v;\n"
+                   "  n_ = input.size(); r_ = s;\n  return s;\n}\n")
+    r = check(SUM, memo)
+    assert r["verdict"] == "FAIL"
+    assert "timed inputs" in r["message"]
+
+
+def test_slow_original_does_not_fail_a_correct_rewrite():
+    """Matching outputs are a PASS even when there's no time for every timing round (review #6)."""
+    r = check(SLOW_SUM, FAST_SUM_X10000, run_timeout=6)
+    assert r["verdict"] == "PASS", r["message"]
+    assert r["speedup"] is None or r["speedup"] > 2
+
+
+def test_nm_failure_refuses_instead_of_passing(monkeypatch, tmp_path):
+    """If nm can't read the object, the calls can't be checked, so the code is refused (review #7)."""
+    monkeypatch.setattr(verify, "run_cmd", lambda cmd, cwd, timeout: (1, "", "file format not recognized"))
+    assert forbidden_imports(str(tmp_path), 5) != []
+
+
+def test_too_fast_to_time_gives_no_ratio():
+    """An O(1) run() is below the clock's resolution: no made-up speed-up like 100x (review #10)."""
+    tiny = HEAD + "uint64_t run(const std::vector<uint64_t>& input) { return input.size(); }\n"
+    r = check(tiny, tiny)
+    assert r["verdict"] == "PASS"
+    assert r["speedup"] is None and "too fast to time" in r["message"].lower()
+
+
+def test_rewrite_that_does_not_compile_is_a_fail():
+    """When the original runs but the AI's rewrite doesn't build, the verdict is FAIL, not 'nothing to compare'."""
+    r = check(SUM, read_example("broken.cpp"))
+    assert r["rewrite"]["status"] == "compile_error" and r["verdict"] == "FAIL"

@@ -1,5 +1,6 @@
 // bench/template.cpp: the fixed harness verify.py links with each version (original or rewrite) of run().
-// It runs run() on the same seeded inputs, prints one result line per input and the median time.
+// It runs run() on the same seeded inputs, prints one result line per input, then the median time and a
+// checksum of every timed result. verify.py accepts only exactly these lines (anything else = tampered).
 // Built with -DTIME_N=... -DREPS=... from verify.py; bench.hpp comes from patterns/ (-I patterns).
 #include <cstdint>
 #include <cstdio>
@@ -50,12 +51,21 @@ int main() {
     const Case cases[] = {{"n=0", 0, 1}, {"n=1", 1, 1}, {"n=7", 7, 2}, {"n=1000", 1000, 3}};
     for (const Case& c : cases) run_case(results, c.name, random_input(c.n, 0, MAX_VALUE, c.seed));
 
-    const std::vector<uint64_t> timed = random_input(TIME_N, 0, MAX_VALUE, 4);
+    // Timed calls rotate over 4 different inputs of the same size and add up every result, so a run() that
+    // remembers its last answer gets a different checksum (verify.py compares it), not a fake speed-up.
+    std::vector<std::vector<uint64_t>> timed;
+    for (uint32_t seed = 4; seed < 8; ++seed) timed.push_back(random_input(TIME_N, 0, MAX_VALUE, seed));
     char name[32];
     std::snprintf(name, sizeof name, "n=%d", TIME_N);
-    run_case(results, name, timed);
-    double ns = median_ns([&] { uint64_t r = run(timed); do_not_optimize(r); }, REPS);
-    std::fprintf(results, "TIME|%.0f\n", ns);
+    run_case(results, name, timed[0]);
+    size_t call = 0;
+    uint64_t checksum = 0;
+    double ns = median_ns([&] {
+        uint64_t r = run(timed[call++ % timed.size()]);
+        checksum = checksum * 31 + r;
+        do_not_optimize(r);
+    }, REPS);
+    std::fprintf(results, "TIME|%.0f|%llu\n", ns, static_cast<unsigned long long>(checksum));
     std::fflush(results);
     return 0;
 }

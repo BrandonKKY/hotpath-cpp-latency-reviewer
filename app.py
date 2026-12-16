@@ -16,7 +16,7 @@ BENCH_HEADERS = ["Version", "Result", f"Output on n={TIME_N}", "Best median (ms)
 IMPACT_ORDER = ["low", "medium", "high"]
 STATUS_WORDS = {"ran": "ran", "no_code": "nothing to run", "compile_error": "does NOT compile",
                 "refused": "refused (forbidden call)", "link_error": "link error", "crashed": "crashed",
-                "timeout": "timed out", "built": "built, not run"}
+                "timeout": "timed out", "tampered": "output tampered", "built": "built, not run"}
 
 
 def md_escape(text):

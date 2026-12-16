@@ -160,34 +160,61 @@ TEMPLATE = os.path.join(ROOT, "bench", "template.cpp")  # trusted harness with m
 BENCH_INCLUDE = os.path.join(ROOT, "patterns")  # bench.hpp: random_input, median_ns, do_not_optimize
 TIME_N = 65536  # timed input size: ~3 ms (map demo) to ~18 ms (stringstream demo) per call on Brandon's PC
 REPS = 15  # median of 15 calls per run
+CASE_NAMES = ["n=0", "n=1", "n=7", "n=1000", f"n={TIME_N}"]  # the harness's inputs, in order
 BENCH_ROUNDS = 5  # runs per version, alternating; the best median is kept (best-of-1 was up to 1.29x apart)
 NOISE_BAND = 1.35  # identical code measured up to 1.31x apart (30 trials), so less than 1.35x is "within noise"
-RUN_TIMEOUT_S = 60  # total for running both versions
+MIN_TIMED_NS = 10_000  # below 10 us per call the 100 ns clock tick makes a ratio meaningless
+RUN_TIMEOUT_S = 60  # total for running both versions; each first (correctness) run gets half
 RUN_SIGNATURE = "uint64_t run(const std::vector<uint64_t>& input)"
-# Outside calls a snippet may not make (matched on nm -C -u names): shell, files, environment, loading code,
-# network, raw output handles, threads. Checking the compiled object also catches macro tricks.
-FORBIDDEN = re.compile(r"^(?:__imp_)?(?:_?w?system|_?w?popen|_?w?fopen(?:_s)?|_?w?freopen|_?w?open|_?w?sopen\w*|creat|"
-                       r"_?w?remove|_?w?rename|_?unlink|_?w?rmdir|_?w?mkdir|_?w?getenv(?:_s)?|_?w?dupenv_s|_?w?putenv|"
-                       r"_?write|_?dup2?|_?fdopen|_get_osfhandle|_?exec\w*|_?spawn\w*|CreateProcess\w*|"
-                       r"ShellExecute\w*|WinExec|LoadLibrary\w*|GetProcAddress|dlopen|dlsym|VirtualProtect\w*|"
-                       r"VirtualAlloc\w*|socket|connect|WSA\w*|CreateFile\w*|DeleteFile\w*|MoveFile\w*|CopyFile\w*|"
-                       r"WriteFile|GetStdHandle|GetCommandLine\w*|__p___w?argv|__w?argv|CreateThread|_beginthread\w*|"
-                       r"pthread_create)$"
-                       r"|basic_filebuf|__basic_file|std::filesystem::|std::thread::|std::jthread")
+# Allow-list of outside calls (nm -C -u names, after "vtable for " etc. and "__imp_" are removed). Anything else
+# is refused: built from what the demos and a typical hot-path snippet import (evidence/step7-bench-cli.txt).
+ALLOWED_PREFIXES = ("std::", "__gnu_cxx::", "__cxxabiv1::", "operator new", "operator delete", "__cxa_", "_Unwind_",
+                    "__gxx_personality")
+ALLOWED_C = set("""memcpy memmove memset memcmp memchr strlen strcmp strncmp strchr strrchr strstr strcpy strncpy strcat
+    strtol strtoll strtoul strtoull strtod strtof atoi atol atoll atof abs labs llabs qsort bsearch malloc calloc realloc
+    free abort exit rand srand isdigit isalpha isalnum isspace isupper islower toupper tolower printf puts putchar
+    sprintf snprintf vsnprintf vsprintf sscanf fprintf fputs fputc fwrite fflush __acrt_iob_func _errno __stack_chk_fail
+    __stack_chk_guard ___chkstk_ms sqrt sqrtf pow powf exp expf exp2 log logf log2 log10 sin cos tan asin acos atan
+    atan2 sinh cosh tanh floor floorf ceil ceilf round roundf lround llround trunc fmod fmodf fabs hypot cbrt frexp
+    ldexp modf""".split())
+ALLOWED_RE = re.compile(r"^__mingw_v?(?:s|sn|f)?(?:printf|scanf)$|^__mingw_strto[dfl]d?$|"
+                        r"^__(?:u?(?:div|mod)ti3|(?:popcount|clz|ctz|parity|ffs)[dt]i2|bswap[sd]i2|mul[ot]i[34])$")
+DENIED_STD = ("basic_filebuf", "__basic_file", "fstream", "std::filesystem", "std::thread", "std::jthread")
 CRASH_CODES = {0xC0000005: "access violation (bad pointer or index out of range)", 0xC00000FD: "stack overflow",
-               0xC0000094: "integer divide by zero", 0xC0000409: "stack buffer overrun or abort()",
+               0xC0000094: "integer divide by zero", 0xC0000409: "abort() (UCRT fast-fail): usually an uncaught C++ exception (e.g. std::stoi on text that isn't a "
+                           "number), or a stack buffer overrun",
                3: "abort(), usually an uncaught C++ exception (e.g. std::stoi on text that isn't a number)"}
-DIFF_HINT = "different output"
+BUILD_FAILURES = ("compile_error", "refused", "link_error")
+
+
+def is_allowed(name):
+    """Return True if the snippet may call this outside function (see ALLOWED_* above)."""
+    for prefix in ("vtable for ", "VTT for ", "typeinfo name for ", "typeinfo for ", "construction vtable for "):
+        name = name.removeprefix(prefix)
+    name = name.removeprefix("__imp_")  # a DLL import of the same function
+    if name.startswith(ALLOWED_PREFIXES):
+        return not any(d in name for d in DENIED_STD)
+    return name in ALLOWED_C or bool(ALLOWED_RE.match(name))
 
 
 def forbidden_imports(folder, timeout):
-    """Return the forbidden outside functions snippet.o calls, from nm -C -u (empty list if none)."""
+    """Return the outside functions snippet.o calls that aren't on the allow-list (from nm -C -u)."""
     nm = shutil.which("nm", path=os.path.dirname(shutil.which(GXX))) or shutil.which("nm")
     if nm is None:
         return ["(nm not found next to g++, so the calls can't be checked)"]
-    _, out, _ = run_cmd([nm, "-C", "-u", "snippet.o"], folder, timeout)
-    names = [line.split(None, 1)[1] if " " in line.strip() else line.strip() for line in out.splitlines() if line.strip()]
-    return sorted({n for n in (x.strip() for x in names) if FORBIDDEN.search(n)})
+    rc, out, _ = run_cmd([nm, "-C", "-u", "snippet.o"], folder, timeout)
+    if rc != 0:
+        return ["(nm couldn't read the object file, so the calls can't be checked)"]
+    names = {line.strip().removeprefix("U ").strip() for line in out.splitlines() if line.strip()}
+    return sorted(n for n in names if not is_allowed(n))
+
+
+def bench_env():
+    """Return the minimal environment bench.exe runs with: no API keys or other secrets from .env."""
+    env = {"PATH": os.path.dirname(shutil.which(GXX) or "")}  # libstdc++ DLLs live next to g++ on MinGW
+    if os.name == "nt":
+        env["SystemRoot"] = os.environ.get("SystemRoot", r"C:\Windows")
+    return env
 
 
 def crash_reason(rc):
@@ -198,25 +225,39 @@ def crash_reason(rc):
     return CRASH_CODES.get(code, f"exit code {code:#x}" if code > 255 else f"exit code {code}")
 
 
-def parse_output(out):
-    """Turn harness lines into (cases [(name, value)], times [ns], name of the case that started but never finished)."""
-    cases, times, started = [], [], None
-    for line in out.splitlines():
-        parts = line.split("|")
-        if parts[0] == "START" and len(parts) == 2:
-            started = parts[1]
-        elif parts[0] == "CASE" and len(parts) == 3:
-            cases.append((parts[1], parts[2]))
-            started = None
-        elif parts[0] == "TIME" and len(parts) == 2:
-            times.append(float(parts[1]))
-    return cases, times, started
+def expected_lines():
+    """Return regexes for exactly the lines the harness prints, in order (START/CASE per input, then TIME)."""
+    lines = []
+    for name in CASE_NAMES:
+        lines += [re.escape(f"START|{name}"), re.escape(f"CASE|{name}|") + r"(\d+)"]
+    return lines + [r"TIME\|(\d+)\|(\d+)"]
 
 
-def build_version(code, folder, template_obj, deadline):
-    """Compile, check imports and link one version into folder/bench.exe; return {"status", "errors"}."""
+def parse_run(rc, out):
+    """Check one run's output line by line; return (status, detail, cases, ns, checksum)."""
+    lines, cases = out.splitlines(), {}
+    for i, pattern in enumerate(expected_lines()):
+        if i >= len(lines):  # ended early
+            started = CASE_NAMES[i // 2] if i % 2 == 1 else None
+            if rc != 0:
+                return "crashed", f"Crashed{' on input ' + started if started else ''}: {crash_reason(rc)}.", {}, None, None
+            return "tampered", "The program ended early with exit code 0 (did run() call exit()?).", {}, None, None
+        m = re.fullmatch(pattern, lines[i])
+        if not m:
+            return "tampered", f"Unexpected output line {i + 1} (did the code print before main() or write to the " \
+                               "harness's output?), so the results can't be trusted.", {}, None, None
+        if pattern.startswith("CASE") or "CASE" in pattern:
+            cases[CASE_NAMES[i // 2]] = m.group(1)
+    if len(lines) != len(expected_lines()) or rc != 0:
+        return "tampered", "Extra output or a non-zero exit after the last result line.", {}, None, None
+    m = re.fullmatch(expected_lines()[-1], lines[-1])
+    return "ran", "", cases, float(m.group(1)), m.group(2)
+
+
+def build_version(code, folder, template_obj, run_symbol, deadline):
+    """Compile, check calls, hide helper symbols and link one version into folder/bench.exe; return {"status", "errors"}."""
     if not isinstance(code, str) or not code.strip():
-        return {"status": "no_code", "errors": "No code."}
+        return {"status": "no_code", "errors": ""}
     ok, errors = build_object(code, folder, deadline)
     if not ok:
         return {"status": "compile_error", "errors": errors}
@@ -224,6 +265,12 @@ def build_version(code, folder, template_obj, deadline):
     if bad:
         return {"status": "refused", "errors": "Not run: the code calls " + ", ".join(bad[:5]) +
                 ". Only computation is allowed (no shell, files, environment, threads or raw output)."}
+    # Keep only run() global: a snippet that defines freopen, fflush, ... can't replace the harness's copies
+    objcopy = shutil.which("objcopy", path=os.path.dirname(shutil.which(GXX))) or "objcopy"
+    rc, _, err = run_cmd([objcopy, f"--keep-global-symbol={run_symbol}", "snippet.o"], folder,
+                         max(0.1, deadline - time.perf_counter()))
+    if rc != 0:
+        return {"status": "refused", "errors": "Not run: couldn't prepare the object file: " + trim_lines(err)}
     rc, _, err = run_gxx([*CXX_FLAGS, template_obj, "snippet.o", "-o", "bench.exe"], folder,
                          max(0.1, deadline - time.perf_counter()))
     if rc != 0:
@@ -233,26 +280,25 @@ def build_version(code, folder, template_obj, deadline):
     return {"status": "built", "errors": ""}
 
 
-def run_version(folder, version, timeout):
-    """Run folder/bench.exe once and add its cases and time to version; returns False if it crashed or timed out."""
+def run_once(folder, timeout):
+    """Run folder/bench.exe once with a minimal environment; return (status, detail, cases, ns, checksum, seconds)."""
+    start = time.perf_counter()
     try:
-        rc, out, _ = run_cmd([os.path.join(folder, "bench.exe")], folder, timeout)
-    except subprocess.TimeoutExpired:
-        version.update(status="timeout", errors=f"Stopped: run() didn't finish within {timeout:.0f} s.")
-        return False
-    cases, times, started = parse_output(out)
-    if rc != 0 or not times:
-        where = f" on input {started}" if started else ""
-        version.update(status="crashed", errors=f"Crashed{where}: {crash_reason(rc)}.")
-        return False
-    version.setdefault("cases", cases)
-    version.setdefault("times", []).extend(times)
-    version["status"] = "ran"
-    return True
+        proc = subprocess.Popen([os.path.join(folder, "bench.exe")], cwd=folder, env=bench_env(),
+                                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                encoding="utf-8", errors="replace", start_new_session=(os.name != "nt"))
+        try:
+            out, _ = proc.communicate(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            kill_tree(proc)
+            return "timeout", f"Stopped: run() didn't finish within {timeout:.0f} s.", {}, None, None, timeout
+    except OSError as e:
+        return "crashed", f"Couldn't start the program: {e}", {}, None, None, 0.0
+    return (*parse_run(proc.returncode, out), time.perf_counter() - start)
 
 
 def check(original, rewrite, timeout=COMPILE_TIMEOUT_S, run_timeout=RUN_TIMEOUT_S):
-    """Build, run, compare and time both versions; return a dict for the page (see README); never raises."""
+    """Build, run, compare and time both versions; return a dict for the page; never raises."""
     start = time.perf_counter()
     result = {"original": {"status": "no_code", "errors": ""}, "rewrite": {"status": "no_code", "errors": ""},
               "verdict": None, "first_diff": None, "original_ns": None, "rewrite_ns": None, "speedup": None,
@@ -278,35 +324,62 @@ def bench_in(root, original, rewrite, result, deadline, run_timeout):
                           "-o", template_obj], root, max(0.1, deadline - time.perf_counter()))
     if rc != 0:
         return "The harness bench/template.cpp didn't compile:\n" + trim_lines(err)
+    _, out, _ = run_cmd([shutil.which("nm", path=os.path.dirname(shutil.which(GXX))) or "nm", "-u", template_obj],
+                        root, max(0.1, deadline - time.perf_counter()))
+    run_symbol = next((n.split()[-1] for n in out.splitlines() if "3run" in n), "")  # run() as the harness calls it
     folders = {}
     for key, code in (("original", original), ("rewrite", rewrite)):
         folders[key] = os.path.join(root, key)
         os.mkdir(folders[key])
-        result[key] = build_version(code, folders[key], template_obj, deadline)
-    built = [k for k in folders if result[k]["status"] == "built"]
-    run_deadline = time.perf_counter() + run_timeout
-    for key in built:  # first run: correctness (and one timing)
-        run_version(folders[key], result[key], max(0.1, run_deadline - time.perf_counter()))
+        result[key] = build_version(code, folders[key], template_obj, run_symbol, deadline)
     orig, new = result["original"], result["rewrite"]
-    if orig["status"] != "ran" or new["status"] not in ("ran", "crashed", "timeout"):
-        return "Nothing to compare: " + ("the original didn't run." if orig["status"] != "ran" else "no rewrite ran.")
+    if orig["status"] != "built":
+        return "Nothing to compare: the original didn't build."
+    first = {}  # first (correctness) run of each version, each with its own half of the run budget
+    for key in ("original", "rewrite"):
+        if result[key]["status"] == "built":
+            status, detail, cases, ns, checksum, seconds = run_once(folders[key], run_timeout / 2)
+            result[key].update(status=status, errors=detail, cases=list(cases.items()),
+                               times=[ns] if ns is not None else [])
+            first[key] = (cases, checksum, seconds)
+    if orig["status"] != "ran":
+        return f"Nothing to compare: the original {orig['status']} ({orig['errors']})"
+    if new["status"] == "no_code":
+        return "Nothing to compare: no rewrite."
     if new["status"] != "ran":
         result["verdict"] = "FAIL"
-        return f"FAIL: rewrite {new['errors'][0].lower()}{new['errors'][1:]}"
-    for (name, a), (_, b) in zip(orig["cases"], new["cases"]):
-        if a != b:
+        reason = new["errors"] or new["status"]
+        if new["status"] in BUILD_FAILURES:
+            return f"FAIL: the rewrite does not build: {reason}"
+        return f"FAIL: rewrite {reason[0].lower()}{reason[1:]}"  # e.g. "rewrite crashed on input n=1: ..."
+    (o_cases, o_sum, o_sec), (n_cases, n_sum, n_sec) = first["original"], first["rewrite"]
+    for name in CASE_NAMES:
+        if o_cases[name] != n_cases[name]:
             result.update(verdict="FAIL", first_diff=name)
-            return f"FAIL: {DIFF_HINT} on input {name} (original {a}, rewrite {b})."
-    for _ in range(BENCH_ROUNDS - 1):  # same output everywhere: time both, alternating
-        for key in ("original", "rewrite"):
-            if not run_version(folders[key], result[key], max(0.1, run_deadline - time.perf_counter())):
-                result["verdict"] = "FAIL"
-                return f"FAIL: the {key} {result[key]['status']} while timing ({result[key]['errors']})"
-    result["original_ns"], result["rewrite_ns"] = min(orig["times"]), min(new["times"])
-    result["speedup"] = result["original_ns"] / max(result["rewrite_ns"], 1.0)
-    result["within_noise"] = 1 / NOISE_BAND <= result["speedup"] <= NOISE_BAND
+            return f"FAIL: different output on input {name} (original {o_cases[name]}, rewrite {n_cases[name]})."
+    if o_sum != n_sum:
+        result.update(verdict="FAIL", first_diff="timed inputs")
+        return "FAIL: different output on the timed inputs (same size, other seeds), e.g. a cached answer."
     result["verdict"] = "PASS"
-    return f"PASS: same output on all {len(orig['cases'])} inputs."
+    message = f"PASS: same output on all {len(CASE_NAMES)} inputs and the timed inputs."
+    budget_end = time.perf_counter() + run_timeout / 2
+    rounds = 1
+    while rounds < BENCH_ROUNDS and time.perf_counter() + o_sec + n_sec < budget_end:  # skip rounds that can't fit
+        for key in ("original", "rewrite"):
+            status, detail, cases, ns, checksum, _ = run_once(folders[key], max(0.1, budget_end - time.perf_counter()))
+            if status != "ran":
+                return message + f" Timing incomplete: the {key} {status} in a timing run."
+            if dict(cases) != first[key][0] or checksum != first[key][1]:
+                result.update(verdict="FAIL", first_diff="timing run")
+                return f"FAIL: the {key}'s output changed between runs (uninitialised memory or a timer?)."
+            result[key]["times"].append(ns)
+        rounds += 1
+    result["original_ns"], result["rewrite_ns"] = min(orig["times"]), min(new["times"])
+    if min(result["original_ns"], result["rewrite_ns"]) < MIN_TIMED_NS:
+        return message + " Too fast to time (under 10 us per call), so no speed-up is claimed."
+    result["speedup"] = result["original_ns"] / result["rewrite_ns"]
+    result["within_noise"] = 1 / NOISE_BAND <= result["speedup"] <= NOISE_BAND
+    return message + (f" Timed over {rounds} alternating run(s)." if rounds < BENCH_ROUNDS else "")
 
 
 if __name__ == "__main__":

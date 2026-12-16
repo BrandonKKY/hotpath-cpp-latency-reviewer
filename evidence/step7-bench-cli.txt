@@ -1,30 +1,29 @@
 # Step 7 evidence: verify.check / python verify.py --bench (2026-12-16, g++ 16.2.0, Windows 11, 28 logical CPUs)
 
-## 1. CLI, run like a user
+## 1. CLI, run like a user (after the review fixes)
 > python verify.py --bench examples/map_orderbook.cpp <qwen2.5-coder:7b rewrite>
-original examples/map_orderbook.cpp: ran, best median 2.461 ms
+original examples/map_orderbook.cpp: ran, best median 4.066 ms
 rewrite  map_orderbook_rewrite.cpp: ran, best median 0.000 ms
-FAIL: different output on input n=1 (original 39, rewrite 0). (2.3 s)
+FAIL: different output on input n=1 (original 39, rewrite 0). (3.0 s)
 
 > python verify.py --bench examples/stringstream_parser.cpp <qwen2.5-coder:7b rewrite>
-original examples/stringstream_parser.cpp: ran, best median 17.661 ms
+original examples/stringstream_parser.cpp: ran, best median 21.719 ms
 rewrite  stringstream_parser_rewrite.cpp: crashed
-   Crashed on input n=1: abort(), usually an uncaught C++ exception (e.g. std::stoi on text that isn't a number).
-FAIL: rewrite crashed on input n=1: abort(), usually an uncaught C++ exception (e.g. std::stoi on text that isn't a number). (2.9 s)
-
+   Crashed on input n=1: abort() (UCRT fast-fail): usually an uncaught C++ exception (e.g. std::stoi on text that isn't a number), or a stack buffer overrun.
+FAIL: rewrite crashed on input n=1: abort() (UCRT fast-fail): usually an uncaught C++ exception (e.g. std::stoi on text that isn't a number), or a stack buffer overrun. (4.1 s)
   (cause: sscanf("%s,%s") reads all of "1234,567" into price_text; qty_text stays uninitialised; std::stoi throws; nothing catches it)
 
 > python verify.py --bench examples/map_orderbook.cpp <hand-written flat-array version, correct>
-original examples/map_orderbook.cpp: ran, best median 2.411 ms
-rewrite  map_orderbook_flat.cpp: ran, best median 0.037 ms
-speed-up: 64.64x
-PASS: same output on all 5 inputs. (2.6 s)
+original examples/map_orderbook.cpp: ran, best median 2.718 ms
+rewrite  map_orderbook_flat.cpp: ran, best median 0.040 ms
+speed-up: 67.27x
+PASS: same output on all 5 inputs and the timed inputs. (3.0 s)
 
 > python verify.py --bench examples/map_orderbook.cpp examples/map_orderbook.cpp   (same code twice)
-original examples/map_orderbook.cpp: ran, best median 2.438 ms
-rewrite  examples/map_orderbook.cpp: ran, best median 2.479 ms
-speed-up: 0.98x (within noise)
-PASS: same output on all 5 inputs. (2.9 s)
+original examples/map_orderbook.cpp: ran, best median 3.014 ms
+rewrite  examples/map_orderbook.cpp: ran, best median 2.636 ms
+speed-up: 1.14x (within noise)
+PASS: same output on all 5 inputs and the timed inputs. (3.7 s)
 
 ## 2. Experiments that set the design
 | Question | Observed | Chosen |
@@ -45,8 +44,36 @@ no output comparison          -> CAUGHT  test_different_output_fails_and_names_t
 no run timeout                -> CAUGHT  test_infinite_loop_times_out_and_cleans_up
 no friendly link message      -> CAUGHT  test_missing_run_gives_clear_message
 
-## 4. Test suite (run 3 times in a row after the noise fix)
+| Imports of typical hot-path code (unordered_map/set, map, deque, list, sort, shared_ptr, atomic, to_chars/from_chars, stringstream, cout, printf, chrono, exceptions, malloc, qsort) + both demos | only std::/__cxxabiv1:: names, operator new/delete, __cxa_*/_Unwind_*/__gxx_personality, mem*/str*/strto*/atoi/qsort, __mingw_*printf/__mingw_strtod, __acrt_iob_func, _errno, __popcountdi2; no Win32 API | allow-list of exactly these groups (minus std file/thread classes); anything else refused |
+
+## 5. Reviewer agent round (read-only review; each finding turned into a test that failed before the fix)
+| # | Finding | Confirmed by | Fix |
+|---|---|---|---|
+| 1 | Global initializer prints TIME before main()'s redirect + exit(0) in run() -> forged PASS; zip() aligned cases by position | test_global_initializer_cannot_forge_a_pass failed | strict parse: exactly START/CASE per input then one TIME line, else "tampered" = FAIL; compare by name |
+| 2 | Snippet defines freopen -> replaces the harness's (linked statically), redirect off, run() prints TIME | test_overriding_a_harness_function_has_no_effect failed (after making its forged line parseable: the first version passed for the wrong reason) | objcopy --keep-global-symbol=<run as the harness imports it>: every other symbol the snippet defines is local |
+| 3 | Deny list missed _wfdopen, _wspawnl, GetEnvironmentVariableA, _fsopen, CreateDirectoryA, ... | 5 refusal tests failed | allow-list (section 2 row above) |
+| 4 | bench.exe inherited os.environ incl. GEMINI_API_KEY loaded from .env | test_harness_gets_no_secrets_in_its_environment failed | minimal env: PATH = g++ bin, SystemRoot |
+| 5 | run() caching its answer by input size -> same outputs, fake speed-up | test_memoising_by_size_is_caught failed | timed calls rotate over 4 inputs (seeds 4-7); checksum of every timed result compared |
+| 6 | Slow original used up the shared budget -> correct rewrite got FAIL | test_slow_original_does_not_fail_a_correct_rewrite failed (needed a 140 ms/call original to really hit the limit) | each first run gets half the budget; timing rounds that can't fit are skipped; a timing failure keeps PASS ("timing incomplete") |
+| 7 | nm exit code ignored -> unchecked run | test_nm_failure_refuses_instead_of_passing failed | non-zero nm = refused |
+| 8 | child processes outlive bench.exe | by reading | spawning is off the allow-list; Job Object left as residual risk |
+| 9 | later runs not compared | by reading (no deterministic repro) | every timing run's cases + checksum must equal the first run's, else FAIL |
+| 10 | O(1) run(): 100 ns clock -> "100x" | test_too_fast_to_time_gives_no_ratio failed | under 10 us per call: no ratio, "too fast to time" |
+| 11 | Hypothesis test only reaches compile errors | by reading | fixed adversarial tests above instead |
+| - | rewrite that doesn't build gave no verdict | test_rewrite_that_does_not_compile_is_a_fail failed | original runs + rewrite doesn't build/run = FAIL |
+
+Residual risks (accepted, native runs; Docker sandbox is step 13): inline-asm syscalls; __readgsqword-style intrinsics finding kernel32 exports without imports; poking the FILE struct's fd; no Job Object for grandchildren.
+
+## 6. Each review fix removed in turn -> its test fails
+strict parse off (#1)        -> CAUGHT
+no objcopy -G (#2)           -> CAUGHT
+deny instead of allow (#3)   -> CAUGHT
+full env (#4)                -> CAUGHT
+no checksum compare (#5)     -> CAUGHT
+budget split + keep PASS removed together (#6) -> CAUGHT (either one alone is enough, so removing one is MISSED by design)
+nm rc ignored (#7)           -> CAUGHT
+no too-fast guard (#10)      -> CAUGHT
+
+## 7. Test suite
 > python -m pytest -q tests
-74 passed in 59.98s
-74 passed in 58.19s
-74 passed in 65.73s
+89 passed in 98.91s (0:01:38)
