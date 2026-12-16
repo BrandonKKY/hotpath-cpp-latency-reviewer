@@ -56,7 +56,7 @@ def format_review(out, seconds):
     dropped = "\n".join(f"- line {f['line']} `{f['pattern_id']}`: evidence \"{md_escape(f['evidence'])}\": "
                         f"{md_escape(f['dropped_because'])}" for f in out["dropped"])
     if dropped:  # Markdown hides its label, so say in the text why these were dropped
-        dropped = "**Dropped (failed the evidence, keyword or second-look check):**\n" + dropped
+        dropped = "**Dropped (failed the evidence or keyword check):**\n" + dropped
     info = (f"{out['model']}, {seconds:.1f} s, {out['attempts']} attempt(s), "
             f"{out['tokens_in']} in / {out['tokens_out']} out tokens")
     if out["includes_added"]:

@@ -94,27 +94,6 @@ Return the fixed rewrite as JSON.
 """
 
 
-# Second look at one finding no detector backs up (the 7B model's wrong findings were all of this kind).
-VERIFY_SYSTEM_PROMPT = """\
-You check one claim about C++ code. Judge only the cited line. Be strict: answer no unless that line itself \
-shows the problem. Give a short reason first, then yes or no."""
-
-VERIFY_PROMPT = """\
-Code:
-{code}
-
-Claim: line {line} (`{text}`) has the pattern '{name}': {problem}
-Spot it: {smell}
-Is the claim true for line {line}?"""
-
-
-def build_verify_prompt(code, finding, pattern):
-    """Fill VERIFY_PROMPT for one finding with the numbered code and the pattern's catalog text."""
-    return VERIFY_PROMPT.format(code=number_lines(code), line=finding["line"],
-                                text=code.splitlines()[finding["line"] - 1].strip(), name=pattern["name"],
-                                problem=pattern["problem"], smell=pattern["code_smell"])
-
-
 def build_fix_prompt(original, rewrite, failure):
     """Fill FIX_PROMPT with the original, the rejected rewrite and the harness's failure message."""
     return FIX_PROMPT.format(original=original.strip(), rewrite=rewrite.strip(), failure=failure.strip())

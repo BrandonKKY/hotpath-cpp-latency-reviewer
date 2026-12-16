@@ -9,7 +9,7 @@ import pytest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from prompts import VERIFY_SYSTEM_PROMPT, build_review_prompt  # noqa: E402
+from prompts import build_review_prompt  # noqa: E402
 from providers import ProviderError, fake_ask  # noqa: E402
 from reviewer import review_code  # noqa: E402
 from schema import (CATALOG, CATALOG_IDS, GATES, REVIEW_SCHEMA, gate_failure, is_grounded, load_catalog,  # noqa: E402
@@ -25,16 +25,12 @@ def scripted_ask(*answers):
     calls = []
 
     def ask(prompt, **kwargs):
-        """Reply with the next scripted answer; a second-look question gets "yes" and is recorded apart."""
-        if kwargs.get("system") == VERIFY_SYSTEM_PROMPT:
-            ask.second_looks.append(prompt)
-            return {"answer": json.dumps({"reason": "r", "answer": "yes"}), "finish": "stop", "model": "scripted",
-                    "tokens_in": 1, "tokens_out": 1}
+        """Reply with the next scripted answer."""
         calls.append(prompt)
         return {"answer": answers[len(calls) - 1], "finish": "stop", "model": "scripted",
                 "tokens_in": 1, "tokens_out": 1}
 
-    ask.calls, ask.second_looks = calls, []
+    ask.calls = calls
     return ask
 
 
@@ -307,53 +303,3 @@ def test_not_cpp_review_gets_no_put_back():
     answer = json.dumps({"status": "not_cpp", "findings": [], "message": "Paste C++.", "rewritten_code": "x"})
     out = review_code(ORIGINAL, ask_fn=scripted_ask(answer))
     assert out["includes_added"] == [] and out["review"]["rewritten_code"] == "x"
-
-
-SECOND_CODE = ("#include <cstdint>\n#include <map>\n#include <vector>\n"
-               "uint64_t run(const std::vector<uint64_t>& input) {\n"   # 4
-               "  std::map<uint64_t, uint64_t> book;\n"                 # 5  node_container: a detector backs it
-               "  for (auto v : input) book[v % 64] += v;\n"            # 6
-               "  return book.size();\n}\n")
-SECOND_REVIEW = json.dumps({"status": "ok", "message": "m", "rewritten_code": SECOND_CODE, "findings": [
-    {"line": 5, "evidence": "std::map<uint64_t, uint64_t> book;", "pattern_id": "node_container", "problem": "p",
-     "fix": "f", "expected_impact": "high"},
-    {"line": 7, "evidence": "return book.size();", "pattern_id": "redundant_work_in_loop", "problem": "p",
-     "fix": "f", "expected_impact": "low"}]})
-
-
-def second_look_ask(reply):
-    """Answer the review with SECOND_REVIEW and every second look with reply (a dict, or an exception to raise)."""
-    def ask(prompt, **kwargs):
-        """Scripted model: the review, then second looks."""
-        if kwargs.get("system") != VERIFY_SYSTEM_PROMPT:
-            return {"answer": SECOND_REVIEW, "finish": "stop", "model": "s", "tokens_in": 1, "tokens_out": 1}
-        ask.second_looks.append(prompt)
-        if isinstance(reply, Exception):
-            raise reply
-        return {"answer": reply if isinstance(reply, str) else json.dumps(reply), "finish": "stop", "model": "s",
-                "tokens_in": 1, "tokens_out": 1}
-    ask.second_looks = []
-    return ask
-
-
-def test_model_only_finding_is_dropped_when_the_second_look_says_no():
-    """redundant_work_in_loop on line 7 has no detector behind it; the model says no when asked alone: dropped."""
-    ask = second_look_ask({"reason": "the return runs once", "answer": "no"})
-    out = review_code(SECOND_CODE, ask_fn=ask)
-    assert "redundant_work_in_loop" not in [f["pattern_id"] for f in out["review"]["findings"]]
-    assert out["dropped"][0]["dropped_because"] == "second look: the model said no (the return runs once)"
-
-
-def test_finding_a_detector_backs_gets_no_second_look():
-    """Only the model-only finding (line 7) is asked about; node_container on line 5 is backed by a rule."""
-    ask = second_look_ask({"reason": "r", "answer": "yes"})
-    out = review_code(SECOND_CODE, ask_fn=ask)
-    assert len(ask.second_looks) == 1 and "line 7" in ask.second_looks[0]
-    assert {"node_container", "redundant_work_in_loop"} <= {f["pattern_id"] for f in out["review"]["findings"]}
-
-
-@pytest.mark.parametrize("reply", [ProviderError("down"), "not json", {"answer": "maybe"}])
-def test_failed_or_unclear_second_look_keeps_the_finding(reply):
-    """A second look that can't answer must not hide a finding."""
-    out = review_code(SECOND_CODE, ask_fn=second_look_ask(reply))
-    assert "redundant_work_in_loop" in [f["pattern_id"] for f in out["review"]["findings"]]

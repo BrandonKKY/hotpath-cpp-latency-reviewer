@@ -1,11 +1,9 @@
 """Service layer: build the prompt, ask the model, validate the JSON, retry once if it is wrong."""
 
-import json
-
 from detectors import as_findings, detect
-from prompts import RETRY_PROMPT, SYSTEM_PROMPT, VERIFY_SYSTEM_PROMPT, build_review_prompt, build_verify_prompt
+from prompts import RETRY_PROMPT, SYSTEM_PROMPT, build_review_prompt
 from providers import NUM_CTX, ProviderError, ollama_ask
-from schema import CATALOG, REVIEW_SCHEMA, VERIFY_SCHEMA, gate_failure, is_grounded, validate_review, with_original_includes
+from schema import REVIEW_SCHEMA, gate_failure, is_grounded, validate_review, with_original_includes
 
 MAX_TRIES = 2  # first answer + one retry
 MAX_ANSWER_TOKENS = 3000
@@ -30,27 +28,6 @@ def detector_findings(code, model_findings):
     """Return the detectors' findings that the model didn't already report (same pattern within one line)."""
     return [f for f in as_findings(detect(code))
             if not any(m["pattern_id"] == f["pattern_id"] and abs(m["line"] - f["line"]) <= 1 for m in model_findings)]
-
-
-PATTERNS = {p["id"]: p for p in CATALOG}
-VERIFY_MAX_TOKENS = 200  # a one-sentence reason and yes/no
-
-
-def backed_by(finding, others):
-    """Return True if another finding names the same pattern within one line of this one."""
-    return any(o["pattern_id"] == finding["pattern_id"] and abs(o["line"] - finding["line"]) <= 1 for o in others)
-
-
-def second_look(code, finding, ask_fn):
-    """Ask the model about this one finding alone; return a drop reason if it says no, else "" (also if the call fails)."""
-    try:
-        result = ask_fn(build_verify_prompt(code, finding, PATTERNS[finding["pattern_id"]]), system=VERIFY_SYSTEM_PROMPT,
-                        temperature=0.0, max_tokens=VERIFY_MAX_TOKENS, schema=VERIFY_SCHEMA)
-        answer = json.loads(result["answer"])
-        verdict, why = answer["answer"], str(answer.get("reason", ""))
-    except (ProviderError, ValueError, KeyError, TypeError):
-        return ""  # can't check it, so keep it: a failed second look must not hide a finding
-    return f"second look: the model said no ({why.strip()[:160]})" if verdict == "no" else ""
 
 
 def review_code(code, ask_fn=ollama_ask):
@@ -80,13 +57,7 @@ def review_code(code, ask_fn=ollama_ask):
                 (dropped if reason else kept).append({**f, "dropped_because": reason} if reason else f)
             review["findings"] = kept
             if review["status"] == "ok":
-                rules = detector_findings(code, [])
-                for f in [f for f in kept if not backed_by(f, rules)]:  # the model alone says so: ask once more
-                    reason = second_look(code, f, ask_fn)
-                    if reason:
-                        kept.remove(f)
-                        dropped.append({**f, "dropped_because": reason})
-                review["findings"] = kept + [r for r in rules if not backed_by(r, kept)]
+                review["findings"] += detector_findings(code, kept)
             added = []
             if review["status"] == "ok" and review["rewritten_code"].strip():
                 # The 7B model often drops #include <vector>; that's a packaging slip, not the fix being wrong.
