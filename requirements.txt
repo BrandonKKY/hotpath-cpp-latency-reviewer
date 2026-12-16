@@ -3,3 +3,4 @@ python-dotenv>=1.0
 pytest>=8.0
 gradio>=6.0
 hypothesis>=6.0
+mcp>=1.2,<2
