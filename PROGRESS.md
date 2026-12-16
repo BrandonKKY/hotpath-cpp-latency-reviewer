@@ -48,6 +48,7 @@ OUT OF SCOPE: Gemini fallback (step 9), chat (10), RAG/evals/Docker/MCP (Tier 3)
 
 ## Decisions (step 8)
 - Step 8 experiment (17 Dec): repair prompt A (failure only, temp 0), B (+ input range, trace-by-hand), C (B + temp 0.7). All ESCALATE on both demos with qwen2.5-coder:7b; A kept (simplest, repeatable). Open choice for Brandon: a stronger fix model (Gemini, step 9) vs accept ESCALATE as the demo story ("the AI isn't trusted").
+- /code-review (17 Dec, Brandon: fix before merge): an address-keyed cache faked a speed-up because timed calls rotated over 4 inputs. Now 16 distinct live inputs, one per call (1 warm-up + 15). Re-measured: identical code worst 1.11x in 10 trials; flat-array fix still PASS ~62x.
 - Step 8: MAX_FIXES = 3 repair calls after the review's rewrite (Day 8 reference counts the same way). A PASS that is measurably slower (< 1/1.35x) is fed back as a failure.
 
 ## Next session starts with

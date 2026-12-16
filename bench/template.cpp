@@ -51,17 +51,18 @@ int main() {
     const Case cases[] = {{"n=0", 0, 1}, {"n=1", 1, 1}, {"n=7", 7, 2}, {"n=1000", 1000, 3}};
     for (const Case& c : cases) run_case(results, c.name, random_input(c.n, 0, MAX_VALUE, c.seed));
 
-    // Timed calls rotate over 4 different inputs of the same size and add up every result, so a run() that
-    // remembers its last answer gets a different checksum (verify.py compares it), not a fake speed-up.
-    std::vector<std::vector<uint64_t>> timed;
-    for (uint32_t seed = 4; seed < 8; ++seed) timed.push_back(random_input(TIME_N, 0, MAX_VALUE, seed));
+    // Every timed call (1 warm-up + REPS) gets its own input, all alive at once so no two share an address,
+    // and every result goes into a checksum (verify.py compares it). A run() that caches answers by size,
+    // address or content never sees a repeat, so it can't fake a speed-up.
     char name[32];
     std::snprintf(name, sizeof name, "n=%d", TIME_N);
-    run_case(results, name, timed[0]);
+    run_case(results, name, random_input(TIME_N, 0, MAX_VALUE, 4));
+    std::vector<std::vector<uint64_t>> timed;
+    for (uint32_t seed = 5; seed < 5 + 1 + REPS; ++seed) timed.push_back(random_input(TIME_N, 0, MAX_VALUE, seed));
     size_t call = 0;
     uint64_t checksum = 0;
     double ns = median_ns([&] {
-        uint64_t r = run(timed[call++ % timed.size()]);
+        uint64_t r = run(timed[call++ % timed.size()]);  // % only guards the index; each input is used once
         checksum = checksum * 31 + r;
         do_not_optimize(r);
     }, REPS);

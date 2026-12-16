@@ -220,6 +220,22 @@ def test_memoising_by_size_is_caught():
     assert "timed inputs" in r["message"]
 
 
+def test_memoising_by_address_gets_no_fake_speed_up():
+    """A rewrite that caches answers by the input's address finds no repeat to serve: every timed call gets its own input (/code-review 17 Dec)."""
+    memo = HEAD + ("uint64_t run(const std::vector<uint64_t>& input) {\n"
+                   "  static const uint64_t* keys[32] = {}; static uint64_t vals[32] = {}; static int used = 0;\n"
+                   "  for (int i = 0; i < used; ++i) if (keys[i] == input.data() && input.size() > 1000) return vals[i];\n"
+                   "  uint64_t s = 0;\n  for (auto v : input) { volatile uint64_t k = 200; for (uint64_t j = 0; j < k; ++j) s += v; }\n"
+                   "  if (used < 32 && input.size() > 1000) { keys[used] = input.data(); vals[used++] = s; }\n  return s;\n}\n")
+    slow = HEAD + ("uint64_t run(const std::vector<uint64_t>& input) {\n  uint64_t s = 0;\n"
+                   "  for (auto v : input) { volatile uint64_t k = 200; for (uint64_t j = 0; j < k; ++j) s += v; }\n"
+                   "  return s;\n}\n")
+    r = check(slow, memo)
+    # caught either way: a stale hit on a reused address changes the checksum (FAIL), or no hit at all (honest time)
+    honest_pass = r["verdict"] == "PASS" and r["speedup"] is not None and r["speedup"] < verify.NOISE_BAND
+    assert r["verdict"] == "FAIL" or honest_pass, r["message"]
+
+
 def test_slow_original_does_not_fail_a_correct_rewrite(monkeypatch):
     """Matching outputs are a PASS even when there's no time for every timing round (review #6)."""
     real_run_once = verify.run_once
