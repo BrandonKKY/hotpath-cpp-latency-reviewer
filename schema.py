@@ -121,6 +121,13 @@ def validate_review(text, code_line_count):
     return data, errors
 
 
+VERIFY_SCHEMA = {  # the second-look answer: reason first, so the model thinks before it answers
+    "type": "object",
+    "properties": {"reason": {"type": "string"}, "answer": {"type": "string", "enum": ["yes", "no"]}},
+    "required": ["reason", "answer"],
+}
+
+
 FIX_SCHEMA = {  # the optimize loop's repair answer: only a new rewrite and why
     "type": "object",
     "properties": {"rewritten_code": {"type": "string"}, "reason": {"type": "string"}},

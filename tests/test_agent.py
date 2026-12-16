@@ -6,6 +6,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from agent import MAX_FIXES, optimize  # noqa: E402
+from prompts import VERIFY_SYSTEM_PROMPT  # noqa: E402
 from providers import ProviderError, fake_ask  # noqa: E402
 
 CODE = "uint64_t run(const std::vector<uint64_t>& input) {\n  return input.size();\n}\n"
@@ -17,7 +18,10 @@ def asker(*fixes):
     calls = []
 
     def ask(prompt, **kwargs):
-        """Answer the review with fake_ask, then each repair with the next scripted rewrite."""
+        """Answer the review with fake_ask, then each repair with the next scripted rewrite (second looks: yes)."""
+        if kwargs.get("system") == VERIFY_SYSTEM_PROMPT:
+            return {"answer": json.dumps({"reason": "r", "answer": "yes"}), "finish": "stop", "model": "s",
+                    "tokens_in": 1, "tokens_out": 1}
         calls.append(prompt)
         if len(calls) == 1:
             return fake_ask(prompt, **kwargs)

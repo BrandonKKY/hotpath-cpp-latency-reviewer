@@ -129,8 +129,8 @@ def evaluate_case(case, ask_fn, check_fn, rewrites):
         return row
     row["seconds"] = time.perf_counter() - start  # review time only, so models can be compared
     review = out["review"]
-    # Which check dropped each finding: "keyword gate" or "evidence" (quote not on the cited line)
-    row.update(dropped=["keyword gate" if f["dropped_because"].startswith("keyword gate") else "evidence"
+    # Which check dropped each finding: "keyword gate", "second look" or "evidence" (quote not on the cited line)
+    row.update(dropped=[next((k for k in ("keyword gate", "second look") if f["dropped_because"].startswith(k)), "evidence")
                         for f in out["dropped"]], marks=score_findings(case, review["findings"]))
     if rewrites and review["status"] == "ok" and review["rewritten_code"].strip():
         result = check_fn(case["code"], review["rewritten_code"])
