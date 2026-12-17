@@ -1,0 +1,19 @@
+{
+ "reply": {
+  "answer": "{\n  \"status\": \"ok\",\n  \"findings\": [\n    {\n      \"line\": 9,\n      \"evidence\": \"std::map<double, int*, std::greater<double>> book;\",\n      \"pattern_id\": \"node_container\",\n      \"problem\": \"Using a map for order book storage is node-based, which is slower than a flat array for high-frequency lookups.\",\n      \"fix\": \"Replace with a flat array of structs, indexed by price tick.\",\n      \"expected_impact\": \"high\"\n    },\n    {\n      \"line\": 10,\n      \"evidence\": \"for (uint64_t v : input) {\",\n      \"pattern_id\": \"heap_alloc_in_loop\",\n      \"problem\": \"Heap allocation inside a loop for each order.\",\n      \"fix\": \"Use a flat array of pointers to pre-allocated sizes.\",\n      \"expected_impact\": \"high\"\n    },\n    {\n      \"line\": 16,\n      \"evidence\": \"book[price] = new int(size);\",\n      \"pattern_id\": \"heap_alloc_in_loop\",\n      \"problem\": \"Heap allocation inside a loop for each order.\",\n      \"fix\": \"Use a flat array of pre-allocated sizes.\",\n      \"expected_impact\": \"high\"\n    },\n    {\n      \"line\": 26,\n      \"evidence\": \"for (auto& [price, size] : book) delete size;\",\n      \"pattern_id\": \"heap_alloc_in_loop\",\n      \"problem\": \"Heap allocation inside a loop for each order.\",\n      \"fix\": \"Use a flat array of pre-allocated sizes.\",\n      \"expected_impact\": \"high\"\n    }\n  ],\n  \"rewritten_code\": \"#include <cstdint>\\n#include <vector>\\n\\nstruct OrderBookEntry {\\n    double price;\\n    int size;\\n};\\n\\nuint64_t run(const std::vector<uint64_t>& input) {\\n    const int num_levels = 10;\\n    OrderBookEntry book[num_levels];\\n    for (int i = 0; i < num_levels; ++i) {\\n        book[i].price = 100.0 + i * 0.01;\\n        book[i].size = 0;\\n    }\\n\\n    for (uint64_t v : input) {\\n        double price = 100.0 + static_cast<double>(v % 512) * 0.01;\\n        int size = static_cast<int>((v >> 9) % 100) + 1;\\n\\n        int index = static_cast<int>(price / 0.01);\\n        if (index >= 0 && index < num_levels) {\\n            book[index].size += size;\\n        }\\n    }\\n\\n    uint64_t total = 0;\\n    for (int i = 0; i < num_levels; ++i) {\\n        total += static_cast<uint64_t>(book[i].size);\\n    }\\n\\n    return total;\\n}\",\n  \"message\": \"Rewritten to use a flat array for order book storage and pre-allocated sizes to avoid heap allocations on the hot path.\"\n}",
+  "finish": "stop",
+  "model": "qwen2.5-coder:7b",
+  "tokens_in": 2336,
+  "tokens_out": 688
+ },
+ "request": {
+  "digest": "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364",
+  "json_mode": false,
+  "max_tokens": 3000,
+  "model": "qwen2.5-coder:7b",
+  "prompt_head": "APPROVED PATTERNS (use only these ids):\n[memory]\n- cache_warming: Cache warming. Spot it: Hot path reads lookup tables / order objects that are only touched when an event arrives; latency spikes on th",
+  "seed": 3,
+  "system_sha256": "1a00e729ccb76168a620ab356035467f2a05a093a3aae7b4f0126b131fb0ae99",
+  "temperature": 0.7
+ }
+}

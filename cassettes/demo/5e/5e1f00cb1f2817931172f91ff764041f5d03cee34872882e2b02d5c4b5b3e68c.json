@@ -1,0 +1,19 @@
+{
+ "reply": {
+  "answer": "{\n  \"status\": \"ok\",\n  \"findings\": [\n    {\n      \"line\": 9,\n      \"evidence\": \"std::map<double, int*, std::greater<double>> book;\",\n      \"pattern_id\": \"hash_map_misuse\",\n      \"problem\": \"Using an unordered_map instead of a map. The map is being used as a priority queue (sorted by price), but unordered_map does not maintain order and can be significantly slower.\",\n      \"fix\": \"Change the container to std::map<double, int*>.\",\n      \"expected_impact\": \"high\"\n    },\n    {\n      \"line\": 10,\n      \"evidence\": \"for (uint64_t v : input) {\",\n      \"pattern_id\": \"heap_alloc_in_loop\",\n      \"problem\": \"Heap allocation inside a loop. Each order is allocating memory on the heap, which is slow and can cause memory fragmentation.\",\n      \"fix\": \"Pre-allocate memory for the order book or use a more efficient data structure that avoids frequent allocations.\",\n      \"expected_impact\": \"high\"\n    },\n    {\n      \"line\": 26,\n      \"evidence\": \"for (auto& [price, size] : book) delete size;\",\n      \"pattern_id\": \"heap_alloc_in_loop\",\n      \"problem\": \"Heap deallocation inside a loop. Frequent deallocations can be slow and cause memory fragmentation.\",\n      \"fix\": \"Pre-allocate memory for the order book or use a more efficient data structure that avoids frequent deallocations.\",\n      \"expected_impact\": \"high\"\n    }\n  ],\n  \"rewritten_code\": \"#include <cstdint>\\n#include <map>\\n#include <vector>\\n\\nuint64_t run(const std::vector<uint64_t>& input) {\\n    std::map<double, int, std::greater<double>> book;  // price -> size\\n    for (uint64_t v : input) {\\n        double price = 100.0 + static_cast<double>(v % 512) * 0.01;\\n        int size = static_cast<int>((v >> 9) % 100) + 1;\\n        book[price] += size;\\n    }\\n    uint64_t total = 0;\\n    int levels = 0;\\n    for (auto& [price, size] : book) {\\n        if (levels++ == 10) break;\\n        total += static_cast<uint64_t>(size);\\n    }\\n    return total;\\n}\",\n  \"message\": \"The function has been optimized by using a map instead of an unordered_map and removing heap allocations and deallocations inside the loop.\"\n}",
+  "finish": "stop",
+  "model": "qwen2.5-coder:7b",
+  "tokens_in": 2336,
+  "tokens_out": 575
+ },
+ "request": {
+  "digest": "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364",
+  "json_mode": false,
+  "max_tokens": 3000,
+  "model": "qwen2.5-coder:7b",
+  "prompt_head": "APPROVED PATTERNS (use only these ids):\n[memory]\n- cache_warming: Cache warming. Spot it: Hot path reads lookup tables / order objects that are only touched when an event arrives; latency spikes on th",
+  "seed": 2,
+  "system_sha256": "1a00e729ccb76168a620ab356035467f2a05a093a3aae7b4f0126b131fb0ae99",
+  "temperature": 0.7
+ }
+}

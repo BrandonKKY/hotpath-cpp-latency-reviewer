@@ -1,0 +1,35 @@
+Gap 5 demo tape: recorded once with the real model, replayed twice offline. 2026-12-17 21:15, commit 38fee09.
+
+$ HOTPATH_RECORD=cassettes/demo python agent.py examples/map_orderbook.cpp
+record: model answers saved to C:\Users\Acer\Digipen\2025\2025 software project\hotpath-cpp-latency-reviewer\cassettes/demo
+round 1 (the review's rewrite (2 #include put back from the original)):
+   FAIL: different output on input n=1 (original 39, rewrite 0).
+round 2 (fix 1: The original code uses a map to store prices and sizes, which allows for arbitrary prices. The rewrite assumes prices are integers between 0 and 9, which is incorrect. I changed the rewrite to use a vector to store sizes directly, assuming prices are integers between 0 and 9.):
+   FAIL: different output on input n=1 (original 39, rewrite 0).
+ESCALATE: The model sent back a rewrite it had already tried. A person should look at it.
+111.6 s, 10102 in / 2946 out tokens
+trace: C:\Users\Acer\Digipen\2025\2025 software project\hotpath-cpp-latency-reviewer\runs\20261217-211345-92e933\trace.jsonl
+
+$ HOTPATH_REPLAY=cassettes/demo OLLAMA_HOST=http://127.0.0.1:9 python agent.py examples/map_orderbook.cpp   # replay 1, Ollama unreachable
+replay: model answers from C:\Users\Acer\Digipen\2025\2025 software project\hotpath-cpp-latency-reviewer\cassettes/demo
+round 1 (the review's rewrite (2 #include put back from the original)):
+   FAIL: different output on input n=1 (original 39, rewrite 0).
+round 2 (fix 1: The original code uses a map to store prices and sizes, which allows for arbitrary prices. The rewrite assumes prices are integers between 0 and 9, which is incorrect. I changed the rewrite to use a vector to store sizes directly, assuming prices are integers between 0 and 9.):
+   FAIL: different output on input n=1 (original 39, rewrite 0).
+ESCALATE: The model sent back a rewrite it had already tried. A person should look at it.
+34.5 s, 10102 in / 2946 out tokens
+trace: C:\Users\Acer\Digipen\2025\2025 software project\hotpath-cpp-latency-reviewer\runs\20261217-211431-2abd69\trace.jsonl
+
+$ HOTPATH_REPLAY=cassettes/demo OLLAMA_HOST=http://127.0.0.1:9 python agent.py examples/map_orderbook.cpp   # replay 2, Ollama unreachable
+replay: model answers from C:\Users\Acer\Digipen\2025\2025 software project\hotpath-cpp-latency-reviewer\cassettes/demo
+round 1 (the review's rewrite (2 #include put back from the original)):
+   FAIL: different output on input n=1 (original 39, rewrite 0).
+round 2 (fix 1: The original code uses a map to store prices and sizes, which allows for arbitrary prices. The rewrite assumes prices are integers between 0 and 9, which is incorrect. I changed the rewrite to use a vector to store sizes directly, assuming prices are integers between 0 and 9.):
+   FAIL: different output on input n=1 (original 39, rewrite 0).
+ESCALATE: The model sent back a rewrite it had already tried. A person should look at it.
+35.3 s, 10102 in / 2946 out tokens
+trace: C:\Users\Acer\Digipen\2025\2025 software project\hotpath-cpp-latency-reviewer\runs\20261217-211509-406f68\trace.jsonl
+
+Check: outputs compared after normalising seeds, times and speed-ups (sed), trace/time lines dropped:
+  diff replay1 replay2 -> identical
+  diff record replay1 -> identical
