@@ -171,6 +171,10 @@ uint64_t run(const std::vector<uint64_t>& input);
    per message: a rare slow message (a map node allocation, a vector regrow) is averaged away. A
    per-message p99/p99.9 needs the harness to time each message, which waits for a config that says
    what one message is (gap 6); until then no p99 is claimed.
+   The timed input is uniform random by default. `$env:HOTPATH_TIME_INPUT="market"` times on synthetic
+   market-shaped input instead (prices near a drifting mid, bursts at one level, rare jumps; made up, not
+   a recorded feed). The input changes the answer: the order book fix is 61x on uniform input and 19x on
+   market-shaped input (`evidence/gap3-input-shape.txt`), so quote a speed-up with its input.
 5. **Findings are weaker on code nobody tuned on.** On the 15 tuning snippets precision is 81.2% and
    recall 86.7%; on 27 held-out snippets (21 labelled blind) they were 66.7% [44-84] and 57.1% [37-76],
    95% Wilson intervals (`evidence/gap1-baseline-heldout.txt`), and are 70.0% [48-85] and 66.7% [45-83]
