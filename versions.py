@@ -22,10 +22,10 @@ def sha12(text):
 def first_line(cmd):
     """Run a short command in the repo and return its first output line, or "unknown" if it fails."""
     try:
-        out = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=10)
+        out = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=10, errors="replace")  # odd bytes: no crash
         lines = out.stdout.strip().splitlines()
         return lines[0].strip() if out.returncode == 0 and lines else "unknown"
-    except (OSError, subprocess.SubprocessError):
+    except (OSError, subprocess.SubprocessError, ValueError):
         return "unknown"
 
 

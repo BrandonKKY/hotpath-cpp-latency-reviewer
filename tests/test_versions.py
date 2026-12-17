@@ -30,3 +30,10 @@ def test_a_command_that_fails_reads_unknown():
 def test_prompt_hashes_change_with_the_prompt():
     """sha12 is 12 hex and differs for different text."""
     assert len(versions.sha12("a")) == 12 and versions.sha12("a") != versions.sha12("b")
+
+
+def test_output_that_isnt_valid_text_reads_as_text_not_a_crash():
+    """A g++ that prints bytes the code page can't decode (0x81 in cp1252) still gives a line, not UnicodeDecodeError."""
+    import sys
+    line = versions.first_line([sys.executable, "-c", "import sys; sys.stdout.buffer.write(b'g++ \\x81 16.2\\n')"])
+    assert line.startswith("g++") and "16.2" in line

@@ -136,7 +136,10 @@ def run_optimize(code, ask_fn=ASK_FN, check_fn=check):
         r = optimize(code, ask_fn=ask_fn, check_fn=check_fn)
     except Exception as e:  # last resort so the page never shows a traceback
         return f"**Unexpected error:** {type(e).__name__}: {e}", [], "", "", "", "", "", [], ""
-    trace_path = write_trace(optimize_events(code, r, REPLAY_DIR))  # every run is saved, failed ones too
+    try:
+        trace_path = write_trace(optimize_events(code, r, REPLAY_DIR))  # every run is saved, failed ones too
+    except Exception:  # the trace runs g++, git and Ollama for its versions pin; never let it lose the result
+        trace_path = ""
     if r["rounds"]:  # show the last rewrite that was checked: the accepted one, or the last that failed
         last = r["rounds"][-1]["check"]
     else:  # no rewrite was checked (model down or no rewrite): still build and run the original, like Review

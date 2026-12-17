@@ -207,3 +207,15 @@ def test_optimize_with_the_model_down_shows_an_error_not_a_traceback():
     assert out[0].startswith("**Error:**") and "isn" in out[0] and "Optimize: STOP" in out[5]
     assert len(out) == 9
     assert out[7][0][1] == "ran", "the original is still built and run when the model is down, like Review"
+
+
+def test_a_failing_versions_pin_still_shows_the_optimize_result(monkeypatch):
+    """If collecting the trace's versions raises, the page still gets the finished Optimize result, just no trace."""
+    import versions
+
+    def broken(*args, **kwargs):
+        """Fail the way a g++ with undecodable output once did."""
+        raise UnicodeDecodeError("cp1252", b"\\x81", 0, 1, "undefined")
+    monkeypatch.setattr(versions, "collect", broken)
+    out = run_optimize(CODE, ask_fn=fake_ask, check_fn=fake_check)
+    assert "Unexpected error" not in out[0]
