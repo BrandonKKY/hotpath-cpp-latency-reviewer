@@ -8,27 +8,43 @@ LOOP_HEAD = re.compile(r"\b(for|while)\s*\(")
 DECL = r"std::(?:vector|string|map|set|list|multimap|multiset|unordered_map|unordered_set|function)\b"
 
 
-def close_paren(code, start):
-    """Return the index just after the ')' that closes the '(' at code[start], or len(code) if it isn't closed."""
-    depth = 0
+def paren_end(code, start, depth=0):
+    """Scan code from start with depth '(' already open; return (index after the closing ')', 0) or (None, depth left)."""
     for i in range(start, len(code)):
         depth += {"(": 1, ")": -1}.get(code[i], 0)
         if depth == 0:
-            return i + 1
-    return len(code)
+            return i + 1, 0
+    return None, depth
 
 
 def loop_lines(lines):
-    """Return a set of 1-based line numbers whose code runs once per loop iteration (body of a for/while)."""
-    inside, depth, loop_depths, single = set(), 0, [], False
+    """Return a set of 1-based line numbers whose code runs once per loop iteration (body of a for/while).
+
+    Handles braces on the header line or the next one (Allman style), headers over several lines, and a single
+    statement on the header line or the next one.
+    """
+    inside, depth, loop_depths = set(), 0, []
+    open_parens, waiting = 0, False  # a header's '(' still open on an earlier line; a header done, body not seen yet
     for n, raw in enumerate(lines, start=1):
         code = code_only(raw)
-        head = LOOP_HEAD.search(code)
-        if (loop_depths or single) and code.strip() != "}":
+        text = code.strip()
+        if (loop_depths or waiting) and text not in ("", "{", "}"):
             inside.add(n)
-        single = False
-        if head:
-            body = code[close_paren(code, head.end() - 1):].strip()
+        if waiting and text:
+            waiting = False
+            if text.startswith("{"):
+                loop_depths.append(depth + 1)  # Allman: the body's brace is on its own line
+        rest = None  # the code after a loop header's closing ')' on this line, if one closes here
+        if open_parens:
+            end, open_parens = paren_end(code, 0, open_parens)
+            rest = code[end:] if end is not None else None
+        else:
+            head = LOOP_HEAD.search(code)
+            if head:
+                end, open_parens = paren_end(code, head.end() - 1)
+                rest = code[end:] if end is not None else None
+        if rest is not None:
+            body = rest.strip()
             if body.startswith("{"):
                 loop_depths.append(depth + 1)
                 if body.strip("{} ").strip():
@@ -36,7 +52,7 @@ def loop_lines(lines):
             elif body:
                 inside.add(n)  # for (...) stmt;  the body is on the header line
             else:
-                single = True  # for (...)\n stmt;  the body is the next line
+                waiting = True  # the body (a brace or one statement) is on a later line
         depth += code.count("{") - code.count("}")
         while loop_depths and depth < loop_depths[-1]:
             loop_depths.pop()

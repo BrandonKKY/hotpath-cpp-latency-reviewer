@@ -81,3 +81,17 @@ def test_findings_are_valid_and_grounded():
     found = as_findings(detect(code))
     assert found and all(f["pattern_id"] in CATALOG_IDS and f["source"] == "detector" for f in found)
     assert all(is_grounded(f, code) for f in found)
+
+
+def test_loop_lines_cover_allman_braces_and_multi_line_headers():
+    """Brace on its own line (lines 4-5 inside) and a header over two lines (line 8 inside); line 10 is after both."""
+    lines = ["int f() {", "  for (int i = 0; i < n; ++i)", "  {", "    g(i);", "    h(i);", "  }",
+             "  for (size_t i = 0;", "       i < n; ++i) {", "    k(i);", "  }", "  return 0;", "}"]
+    assert loop_lines(lines) == {4, 5, 9}
+
+
+def test_allman_loop_body_is_checked():
+    """The reviewer's probe: push_back and % by a variable inside an Allman-style loop are both found."""
+    code = (HEAD + "  std::vector<uint64_t> out;\n  for (size_t i = 0; i < input.size(); ++i)\n  {\n"
+            "    out.push_back(input[i] % input.size());\n  }\n  return out.size();\n}\n")
+    assert {("missing_reserve", 5), ("expensive_division", 5)} <= ids(code)
