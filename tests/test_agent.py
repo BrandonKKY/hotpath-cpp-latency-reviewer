@@ -6,6 +6,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from agent import MAX_FIXES, optimize  # noqa: E402
+from prompts import build_review_prompt  # noqa: E402
 from providers import ProviderError, fake_ask  # noqa: E402
 
 CODE = "uint64_t run(const std::vector<uint64_t>& input) {\n  return input.size();\n}\n"
@@ -155,7 +156,7 @@ def sampler(*rewrites):
             return fake_ask(prompt, **kwargs)
         ask.seeds.append(seed)
         answer = {"status": "ok", "message": "m", "findings": [], "rewritten_code": rewrites[seed - 1]}
-        return {"answer": json.dumps(answer), "finish": "stop", "model": "s", "tokens_in": 1, "tokens_out": 1}
+        return {"answer": json.dumps(answer), "finish": "stop", "model": "s", "tokens_in": 1000, "tokens_out": 100}
     ask.seeds = []
     return ask
 
@@ -207,3 +208,12 @@ def test_a_sample_that_only_passes_does_not_replace_a_failing_review_rewrite():
                                     {**result("PASS: faster", 6.0), "within_noise": False}))
     assert r["decision"] == "ACCEPT" and "return 9;" in r["rewrite"] and len(r["rounds"]) == 2
     assert "different output on input n=1" in calls[1]
+
+
+def test_sampled_rewrites_count_toward_the_tokens_used():
+    """3 samples of 1000 in / 100 out each are added to the review's own token counts."""
+    ask = sampler(SIG + " { return 1; }", SIG + " { return 2; }", SIG + " { return 3; }")
+    same = {**result("PASS: same", 1.0), "within_noise": True}
+    review_only = fake_ask(build_review_prompt(CODE), schema={})
+    r = optimize(CODE, ask, checker(same))
+    assert r["tokens_in"] == review_only["tokens_in"] + 3000 and r["tokens_out"] == review_only["tokens_out"] + 300

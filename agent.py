@@ -30,38 +30,41 @@ def is_win(result):
 
 
 def sample_rewrites(code, count, ask_fn):
-    """Ask the review prompt count more times at SAMPLE_TEMPERATURE (seeds 1..count); return the usable rewrites."""
-    rewrites = []
+    """Ask the review prompt count more times at SAMPLE_TEMPERATURE (seeds 1..count); return (usable rewrites, tokens in, tokens out)."""
+    rewrites, tokens_in, tokens_out = [], 0, 0
     for seed in range(1, count + 1):
         try:
             answer = ask_fn(build_review_prompt(code), system=SYSTEM_PROMPT, temperature=SAMPLE_TEMPERATURE,
                             max_tokens=MAX_ANSWER_TOKENS, schema=REVIEW_SCHEMA, seed=seed)
         except ProviderError:
             continue  # a failed sample just means one fewer to try
+        tokens_in += answer["tokens_in"]
+        tokens_out += answer["tokens_out"]
         review, errors = validate_review(answer["answer"], len(code.splitlines()))
         if not errors and review["status"] == "ok" and review["rewritten_code"].strip():
             rewrites.append(with_original_includes(code, review["rewritten_code"])[0])
-    return rewrites
+    return rewrites, tokens_in, tokens_out
 
 
 def best_of(code, rewrite, ask_fn, check_fn):
     """Check the rewrite; unless it is a win, check up to EXTRA_SAMPLES sampled ones and switch only to a win.
 
-    Returns (rewrite, result, count checked). A sample that merely passes doesn't replace the review's rewrite:
-    the review's failure, fed back, is what got map_orderbook to 56x (a same-speed PASS would end the loop there).
+    Returns {"rewrite", "result", "checked", "tokens_in", "tokens_out"} (tokens: the samples' only). A sample that
+    merely passes doesn't replace the review's rewrite: the review's failure, fed back, is what got map_orderbook
+    to 56x (a same-speed PASS would end the loop there).
     """
-    result = check_fn(code, rewrite)
-    if is_win(result) or result["verdict"] is None:  # a win, or nothing the model can change (no g++, broken original)
-        return rewrite, result, 1
-    checked = 1
-    for sample in sample_rewrites(code, EXTRA_SAMPLES, ask_fn):
+    best = {"rewrite": rewrite, "result": check_fn(code, rewrite), "checked": 1, "tokens_in": 0, "tokens_out": 0}
+    if is_win(best["result"]) or best["result"]["verdict"] is None:  # a win, or nothing the model can change
+        return best
+    samples, best["tokens_in"], best["tokens_out"] = sample_rewrites(code, EXTRA_SAMPLES, ask_fn)
+    for sample in samples:
         if squash(sample) == squash(rewrite):
             continue
         sample_result = check_fn(code, sample)
-        checked += 1
+        best["checked"] += 1
         if is_win(sample_result):
-            return sample, sample_result, checked
-    return rewrite, result, checked
+            return {**best, "rewrite": sample, "result": sample_result}
+    return best
 
 
 def optimize(code, ask_fn=ollama_ask, check_fn=verify.check):
@@ -87,10 +90,12 @@ def optimize(code, ask_fn=ollama_ask, check_fn=verify.check):
     note, seen, last_failure = "the review's rewrite", set(), None
     if out["review"]["includes_added"]:  # review_code already put them back; say so in round 1 like the fixes do
         note += f" ({len(out['review']['includes_added'])} #include put back from the original)"
-    review_rewrite = rewrite
-    rewrite, first, checked = best_of(code, rewrite, ask_fn, check_fn)
-    if rewrite != review_rewrite:
-        note = f"sampled rewrite {checked - 1} of {EXTRA_SAMPLES} (the review's own wasn't correct and faster)"
+    picked = best_of(code, rewrite, ask_fn, check_fn)
+    out["tokens_in"] += picked["tokens_in"]
+    out["tokens_out"] += picked["tokens_out"]
+    if picked["rewrite"] != rewrite:
+        note = f"sampled rewrite {picked['checked'] - 1} of {EXTRA_SAMPLES} (the review's own wasn't correct and faster)"
+    rewrite, first = picked["rewrite"], picked["result"]
     for fix in range(MAX_FIXES + 1):
         result = first if fix == 0 else check_fn(code, rewrite)
         kind, failure = failure_of(result)

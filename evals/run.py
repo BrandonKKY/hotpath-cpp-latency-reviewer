@@ -134,9 +134,10 @@ def evaluate_case(case, ask_fn, check_fn, rewrites):
     row.update(dropped=["keyword gate" if f["dropped_because"].startswith("keyword gate") else "evidence"
                         for f in out["dropped"]], marks=score_findings(case, review["findings"]))
     if rewrites and review["status"] == "ok" and review["rewritten_code"].strip():
-        _, result, checked = best_of(case["code"], review["rewritten_code"], ask_fn, check_fn)  # as Optimize round 1
+        picked = best_of(case["code"], review["rewritten_code"], ask_fn, check_fn)  # as Optimize round 1
+        result = picked["result"]
         row.update(rewrite=rewrite_outcome(result), speedup=result["speedup"], check_message=result["message"],
-                   rewrites_checked=checked)
+                   rewrites_checked=picked["checked"])
         if row["rewrite"] == "fail":
             row["fail_kind"] = failure_kind(result)
     return row
