@@ -3,6 +3,7 @@
 Usage: python bench/score_rules.py AA.json POWER.json   (from bench/aa_noise.py --json and bench/power_pairs.py)
 """
 import json
+import math
 import os
 import statistics
 import sys
@@ -21,7 +22,7 @@ def band(b):
     return lambda r: "faster" if ratio(r) > b else "slower" if ratio(r) < 1 / b else "same"
 
 
-RULES = {"band 1.35 (old)": band(1.35), "band 1.75": band(1.75),
+RULES = {"band 1.35x (old)": band(1.35), "band 1.75x": band(1.75),
          "separation (new)": lambda r: verify.separation(r["original_runs"], r["rewrite_runs"])}
 
 
@@ -32,6 +33,10 @@ def main():
         pw = json.load(open(sys.argv[2]))
     except (IndexError, OSError, ValueError, KeyError) as e:
         sys.exit(f"Usage: python bench/score_rules.py AA.json POWER.json ({e})")
+    worst = max(max(ratio(r), 1 / ratio(r)) for r in aa)
+    n = verify.BENCH_ROUNDS
+    print(f"worst identical-code spread (best run medians): {worst:.2f}x over {len(aa)} A/A trials")
+    print(f"chance identical code separates with {n} runs each: 2/C({2 * n},{n}) = {100 * 2 / math.comb(2 * n, n):.1f}%")
     print(f"{'rule':18} {'A/A false':>14}  " + "  ".join(f"{k:>7}" for k in pw))
     for name, f in RULES.items():
         fc = sum(f(r) != "same" for r in aa)
