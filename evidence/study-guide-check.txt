@@ -1,0 +1,3 @@
+> python docs/check_study_guide.py   (2026-12-17 16:51)
+checked 134 code refs, 69 paths, 19 commits, 30 numbers: 0 problem(s)
+exit=0

@@ -1,0 +1,9 @@
+> OLLAMA_HOST=http://localhost:1 python reviewer.py examples/map_orderbook.cpp   (2026-12-17 16:48, Ollama unreachable)
+Error: Ollama isn't running at http://localhost:1. Start it with `ollama serve`.
+exit=0
+> OLLAMA_HOST=not-a-url python reviewer.py examples/map_orderbook.cpp
+Error: OLLAMA_HOST 'not-a-url' isn't a valid URL. Use e.g. http://localhost:11434 in .env.
+exit=0
+> OLLAMA_MODEL=no-such-model:1b python reviewer.py examples/map_orderbook.cpp
+Error: Model 'no-such-model:1b' isn't installed. Run `ollama pull no-such-model:1b`.
+exit=0

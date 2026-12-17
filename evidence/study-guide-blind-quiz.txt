@@ -1,0 +1,33 @@
+Blind-reader test of docs/STUDY_GUIDE.md (17 Dec 2026, work/production)
+
+Setup: a fresh agent with no project context was told to read ONLY docs/STUDY_GUIDE.md (it confirmed it opened
+nothing else) and answer 15 questions citing guide sections, writing "NOT IN GUIDE" where the guide fell short.
+Each answer was then graded against the code.
+
+Grade: 13/15 correct and complete, 2 partial (gaps in the guide, not wrong answers). 0 wrong.
+
+ 1  Optimize flow, module order            PARTIAL  right order; guide didn't name app.py's handler.
+                                                     Code: app.py:run_optimize calls agent.optimize (app.py line 133-136).
+ 2  Finding off by 3 lines                 OK       dropped by schema.is_grounded (±1), shown with its reason.
+ 3  Keyword gate vs grounding              OK
+ 4  Catalog/code in user message           OK
+ 5  STOP vs ESCALATE triggers              OK       (noted the guide's two STOP lists differed)
+ 6  objcopy --keep-global-symbol=run       OK
+ 7  Anti-caching in the harness            OK
+ 8  Temperature and seed                   PARTIAL  guide didn't give the fix-call seed.
+                                                     Code: agent.optimize's fix call passes no seed -> ollama_ask default 42.
+ 9  R9 oracle experiment                   OK
+10  Reverted rounds R3, R6 and why         OK
+11  Held-out P/R with intervals            OK
+12  main vs work/production                OK
+13  Why WSL for sanitizers                 OK
+14  Context-window limit                   OK       (noted the formula was missing)
+15  Plan items not built                   OK
+
+Confusions the reader reported, and the fix made to the guide:
+ 1  Held-out size 27 vs 21 vs 6           -> table row now says "27 = the 6 capstone ones + 21 new".
+ 2  R9 "100% to 67%" vs baseline 66.7%    -> says R9 used the 6-snippet capstone held-out set, model-only findings.
+ 3  "gap 3/5/7", "P1" never defined       -> section 8 numbers the 8 gaps and explains P1; intro says terms are in section 7.
+ 4  Two different STOP lists              -> step 10 now lists every STOP trigger from agent.optimize.
+ 5  Catalog table cut mid-sentence        -> table regenerated with the full catalog text (the cut broke on "e.g.").
+Also added: app.py:run_optimize (Q1), fix seed 42 (Q8), budget 16384 - 3000 - 500 = 12884 tokens (Q14).
