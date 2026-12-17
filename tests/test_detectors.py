@@ -203,11 +203,12 @@ def test_logging_look_alikes_are_not_found(body):
 @pytest.mark.parametrize("body, pattern", [
     ("  for (auto v : input) {\n    std::cout << v << '\\n';\n  }\n", "logging_on_hot_path"),
     ("  for (auto v : input) total += v + static_cast<uint64_t>(time(nullptr));\n", "syscall_on_hot_path"),
+    ("  for (float p : prices) {\n    float q = p * 1.1;\n    total += static_cast<uint64_t>(q);\n  }\n", "float_double_mixing"),
 ])
 def test_new_rules_pass_the_reviewers_evidence_and_keyword_checks(body, pattern):
     """Each newer rule's finding survives drop_reason (grounded quote, its catalog gate), so the review keeps it."""
     from reviewer import detector_findings
-    code = HEAD + "  uint64_t total = 0;\n" + body + "  return total;\n}\n"
+    code = FLOATS + HEAD + "  uint64_t total = 0;\n" + body + "  return total;\n}\n"
     assert pattern in {f["pattern_id"] for f in detector_findings(code, [])}
 
 
@@ -234,3 +235,29 @@ def test_clock_and_os_calls_in_a_loop_are_found(body, line):
 def test_clock_and_os_call_look_alikes_are_not_found(body):
     """Adversarial: a clock read outside the loop, in a comment, a similar or member name, or a sampled read."""
     assert found_in(body, "syscall_on_hot_path", prelude="static uint64_t stamp = 0;\n") == set()
+
+
+FLOATS = "static std::vector<float> prices(64, 1.0f);\nstatic double rate = 1.5;\n"
+
+
+@pytest.mark.parametrize("body, line", [
+    ("  for (float p : prices) {\n    float q = p * 1.1;\n    total += static_cast<uint64_t>(q);\n  }\n", 6),  # float * 1.1
+    ("  for (size_t i = 0; i < prices.size(); ++i) prices[i] += 0.01;\n", 5),             # vector<float> element
+    ("  float acc = 0;\n  for (auto v : input) acc += v * 1e-3;\n  total += acc;\n", 6),   # 1e-3 isn't a float
+])
+def test_float_combined_with_an_inexact_double_literal_is_found(body, line):
+    """A float mixed with a literal float can't hold exactly (1.1, 0.01, 1e-3) is computed in double: reported."""
+    assert found_in(body, "float_double_mixing", prelude=FLOATS) == {line}
+
+
+@pytest.mark.parametrize("body", [
+    "  for (float p : prices) total += static_cast<uint64_t>(p * 1.1f);\n",                 # suffixed: float maths
+    "  for (float& p : prices) p = p * 0.5;\n",                                             # exact: g++ -O2 stays float
+    "  for (auto v : input) total += static_cast<uint64_t>(rate * 1.1 * v);\n",             # all double, no float
+    "  float scale = 1.1;\n  for (float p : prices) total += static_cast<uint64_t>(p * scale);\n",  # literal outside loop
+    "  for (float p : prices) {\n    total += static_cast<uint64_t>(p); // p * 1.1\n  }\n",  # in a comment
+    "  double my_float_rate = 2.0;\n  for (auto v : input) total += static_cast<uint64_t>(my_float_rate * 1.1 * v);\n",  # name
+])
+def test_float_double_look_alikes_are_not_found(body):
+    """Adversarial: a suffixed or exactly representable literal, pure double maths, the literal hoisted, a comment."""
+    assert found_in(body, "float_double_mixing", prelude=FLOATS) == set()

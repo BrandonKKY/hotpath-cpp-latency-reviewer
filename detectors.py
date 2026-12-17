@@ -1,6 +1,7 @@
 """Deterministic detectors: plain-text checks that find catalog patterns the model misses (no model call)."""
 
 import re
+import struct
 
 from schema import CATALOG, code_only
 
@@ -29,6 +30,9 @@ SYSCALL = re.compile(r"\b\w+_clock::now\s*\(|std::this_thread::(?:sleep_for|slee
 # Marked rare, or sampled: `if ((i & 1023) == 0)` / `if (n % 64 == 0)` runs once every so many elements.
 COLD_MARK = re.compile(r"\[\[unlikely\]\]|__builtin_expect|\bunlikely\s*\(|\bif\s*\(.*[%&][^=]*==\s*0\s*\)")
 EXITS = re.compile(r"\b(?:return|break|throw|abort|exit|std::terminate)\b")
+
+# An unsuffixed floating literal (1.1, .5, 2., 1e-3): a double. `1.1f` and `1.0L` don't match.
+DOUBLE_LITERAL = re.compile(r"(?<![\w.])(?:\d+\.\d*(?:[eE][+-]?\d+)?|\.\d+(?:[eE][+-]?\d+)?|\d+[eE][+-]?\d+)(?![\w.])")
 
 
 def strip_non_code(code):
@@ -134,6 +138,20 @@ def cold(codes, n, in_loop):
                 or EXITS.search(codes[n - 1]) or EXITS.search(after))
 
 
+def inexact_in_float(literal):
+    """Return True if a double literal changes when stored as a float (1.1 does; 0.5 and 2.0 don't)."""
+    value = float(literal)
+    try:
+        return struct.unpack("f", struct.pack("f", value))[0] != value
+    except OverflowError:
+        return True  # too big for a float at all
+
+
+def float_names(text):
+    """Return names of float variables and std::vector<float> containers, e.g. `float x`, `float& p`, `vector<float> v`."""
+    return set(re.findall(r"\bfloat\s*[&*]?\s*(\w+)", text)) | set(re.findall(r"vector\s*<\s*float\s*>\s*&?\s*(\w+)", text))
+
+
 def vector_names(text):
     """Return names of std::vector variables declared without a size, e.g. `std::vector<int> out;`."""
     return set(re.findall(r"std::vector<[^;()]*>\s+(\w+)\s*(?:;|\{\s*\})", text))
@@ -158,6 +176,7 @@ def detect(code):
         set(re.findall(r"\bconst\s+[\w:]+\s+(\w+)\s*=\s*\d+\s*;", text))  # divisors the compiler knows
     in_run = run_lines(codes)
     vectors = vector_names(text)
+    floats = float_names(text)
     for n, c in enumerate(codes, start=1):
         loop = n in in_loop
         # node_container: std::map / std::set / std::list (not the unordered ones)
@@ -192,6 +211,9 @@ def detect(code):
             add("logging_on_hot_path", n)  # output per element; an error path that exits or is marked cold is skipped
         if SYSCALL.search(c) and not cold(codes, n, in_loop):
             add("syscall_on_hot_path", n)  # a clock read, getenv, sleep/yield or file call per element
+        if any(re.search(rf"\b{re.escape(f)}\b", c) for f in floats) and \
+                any(inexact_in_float(x) for x in DOUBLE_LITERAL.findall(c)):
+            add("float_double_mixing", n)  # exact literals (0.5, 2.0) skipped: g++ -O2 keeps `x * 0.5` in float
     return found
 
 
