@@ -203,11 +203,12 @@ def test_logging_look_alikes_are_not_found(body):
 @pytest.mark.parametrize("body, pattern", [
     ("  for (auto v : input) {\n    std::cout << v << '\\n';\n  }\n", "logging_on_hot_path"),
     ("  for (auto v : input) total += v + static_cast<uint64_t>(time(nullptr));\n", "syscall_on_hot_path"),
+    ("  for (auto v : input) {\n    std::lock_guard<std::mutex> g(mu);\n    total += v;\n  }\n", "lock_free_atomic"),
 ])
 def test_new_rules_pass_the_reviewers_evidence_and_keyword_checks(body, pattern):
     """Each newer rule's finding survives drop_reason (grounded quote, its catalog gate), so the review keeps it."""
     from reviewer import detector_findings
-    code = HEAD + "  uint64_t total = 0;\n" + body + "  return total;\n}\n"
+    code = MUTEX + HEAD + "  uint64_t total = 0;\n" + body + "  return total;\n}\n"
     assert pattern in {f["pattern_id"] for f in detector_findings(code, [])}
 
 
@@ -234,3 +235,28 @@ def test_clock_and_os_calls_in_a_loop_are_found(body, line):
 def test_clock_and_os_call_look_alikes_are_not_found(body):
     """Adversarial: a clock read outside the loop, in a comment, a similar or member name, or a sampled read."""
     assert found_in(body, "syscall_on_hot_path", prelude="static uint64_t stamp = 0;\n") == set()
+
+
+MUTEX = "static std::mutex mu;\nstatic std::weak_ptr<int> weak;\n"
+
+
+@pytest.mark.parametrize("body, line", [
+    ("  for (auto v : input) {\n    std::lock_guard<std::mutex> g(mu);\n    total += v;\n  }\n", 6),  # lock_guard
+    ("  for (auto v : input) {\n    mu.lock();\n    total += v;\n    mu.unlock();\n  }\n", 6),       # mutex.lock()
+    ("  for (auto v : input) {\n    std::scoped_lock lk(mu);\n    total += v;\n  }\n", 6),             # scoped_lock
+])
+def test_mutex_locked_per_element_is_found(body, line):
+    """A std::mutex taken once per element: the lock_free_atomic line is reported (2 prelude lines first)."""
+    assert found_in(body, "lock_free_atomic", prelude=MUTEX) == {line}
+
+
+@pytest.mark.parametrize("body", [
+    "  std::lock_guard<std::mutex> g(mu);\n  for (auto v : input) total += v;\n",                 # once, around the loop
+    "  for (auto v : input) {\n    total += v; // std::lock_guard<std::mutex> g(mu);\n  }\n",   # in a comment
+    "  for (auto v : input) {\n    if (auto p = weak.lock()) total += *p + v;\n  }\n",          # weak_ptr::lock, no mutex
+    "  for (auto v : input) total += v + my_lock_guard_count + lock_free_hits;\n",               # similar names
+    "  for (auto v : input) {\n    if (v == 0) {\n      std::lock_guard<std::mutex> g(mu);\n      return 0;\n    }\n  }\n",  # exit
+])
+def test_mutex_look_alikes_are_not_found(body):
+    """Adversarial: a lock outside the loop, in a comment, weak_ptr::lock(), a similar name, an exit path."""
+    assert found_in(body, "lock_free_atomic", prelude=MUTEX) == set()

@@ -158,6 +158,7 @@ def detect(code):
         set(re.findall(r"\bconst\s+[\w:]+\s+(\w+)\s*=\s*\d+\s*;", text))  # divisors the compiler knows
     in_run = run_lines(codes)
     vectors = vector_names(text)
+    mutexes = set(re.findall(r"std::(?:recursive_|timed_|recursive_timed_|shared_)?mutex\s+(\w+)", text))
     for n, c in enumerate(codes, start=1):
         loop = n in in_loop
         # node_container: std::map / std::set / std::list (not the unordered ones)
@@ -192,6 +193,10 @@ def detect(code):
             add("logging_on_hot_path", n)  # output per element; an error path that exits or is marked cold is skipped
         if SYSCALL.search(c) and not cold(codes, n, in_loop):
             add("syscall_on_hot_path", n)  # a clock read, getenv, sleep/yield or file call per element
+        m = re.search(r"\b(\w+)\s*\.\s*(?:lock|try_lock|lock_shared)\s*\(", c)
+        if (re.search(r"std::(?:lock_guard|unique_lock|scoped_lock|shared_lock)\b", c) or (m and m.group(1) in mutexes)) \
+                and not cold(codes, n, in_loop):
+            add("lock_free_atomic", n)  # a std::mutex taken per element (weak_ptr::lock() isn't one)
     return found
 
 
