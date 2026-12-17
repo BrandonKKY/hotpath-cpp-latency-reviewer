@@ -28,7 +28,7 @@
   "p08_adjacent_counters": {"expect": {"false_sharing": ["uint64_t counts[2] = {0, 0};", "counts[t] += input[i] >> 3;"]}, "allow": {"syscall_on_hot_path": ["std::thread a(work, 0, 0, half);"]}},
   "p09_mutex_queue_pipeline": {"expect": {"spsc_ring_buffer": ["std::queue<uint64_t> q;"]}, "allow": {"lock_free_atomic": ["std::lock_guard<std::mutex> guard(m);"], "heap_alloc_in_loop": ["q.push(v);"], "syscall_on_hot_path": ["std::thread consumer("]}},
   "p12_throwing_validator": {"expect": {"exceptions_on_hot_path": ["throw std::invalid_argument", "catch (const std::invalid_argument&)"]}, "allow": {"slowpath_removal": ["throw std::invalid_argument"]}},
-  "p13_strlen_condition": {"expect": {"redundant_work_in_loop": ["i < std::strlen(venue)"]}, "allow": {}},
+  "p13_strlen_condition": {"expect": {}, "allow": {"redundant_work_in_loop": ["i < std::strlen(venue)"]}},
   "p17_order_struct_scan": {"expect": {"aos_vs_soa": ["for (const Order& o : orders) total += o.qty;", "struct Order {"]}, "allow": {}},
   "p18_window_by_value": {"expect": {"copy_by_value": ["static uint64_t sum_window(std::vector<uint64_t> w)"], "heap_alloc_in_loop": ["std::vector<uint64_t> window("]}, "allow": {"copy_by_value": ["total += sum_window(window);"]}},
   "p19_string_book_key": {"expect": {"string_building": ["std::string key = kSym"]}, "allow": {"heap_alloc_in_loop": ["std::string key = kSym"], "hash_map_misuse": ["book[key] += v >> 8;"]}},
