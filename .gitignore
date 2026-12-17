@@ -11,3 +11,7 @@ context/reference/
 context/
 .claude/settings.local.json
 runs/
+# Cassettes (recorded model answers): local recordings are machine- and digest-specific, so ignored;
+# cassettes/demo/ is the one curated tape for offline demos and is committed.
+cassettes/*
+!cassettes/demo/
