@@ -1,0 +1,58 @@
+set: heldout
+model detectors-only: 27 snippets (19 with issues, 8 clean). A finding is right if its id is labelled and its line is within 1 of the labelled line.
+
+Per snippet:
+  h01_string_key                 0.0 s  ALLOWED heap_alloc_in_loop@9, TP string_building@9
+  h02_list_fifo                  0.0 s  TP node_container@7
+  h03_ring_modulo                0.0 s  TP expensive_division@10
+  h04_stoull_parse               0.0 s  ALLOWED heap_alloc_in_loop@9, TP string_building@9, TP text_parsing@11
+  h05_clean_running_max          0.0 s  no findings
+  h06_emplace_pairs              0.0 s  TP missing_reserve@8
+  p01_float_vwap                 0.0 s  TP float_double_mixing@9
+  p03_count_then_index           0.0 s  ALLOWED hash_map_misuse@7, FN hash_map_misuse
+  p04_virtual_pricer             0.0 s  TP compile_time_dispatch@20
+  p08_adjacent_counters          0.0 s  FN false_sharing
+  p09_mutex_queue_pipeline       0.0 s  FN spsc_ring_buffer
+  p12_throwing_validator         0.0 s  TP exceptions_on_hot_path@6
+  p13_strlen_condition           0.0 s  no findings
+  p17_order_struct_scan          0.0 s  FN aos_vs_soa
+  p18_window_by_value            0.0 s  TP copy_by_value@4, TP heap_alloc_in_loop@14
+  p19_string_book_key            0.0 s  FP hash_map_misuse@9, ALLOWED heap_alloc_in_loop@11, TP string_building@11
+  p20_csv_roundtrip              0.0 s  ALLOWED string_building@10, TP text_parsing@16
+  p25_reject_branches            0.0 s  FN branch_reduction
+  p26_u32_index                  0.0 s  FN signed_vs_unsigned
+  p28_big_table_lookup           0.0 s  FN prefetching
+  p31_noinline_fee               0.0 s  FN inlining
+  p32_pow2_ring                  0.0 s  no findings
+  p33_reserved_fees              0.0 s  no findings
+  p34_sorted_levels_search       0.0 s  no findings
+  p37_summary_after_loop         0.0 s  no findings
+  p38_local_sums_atomic          0.0 s  no findings
+  p41_cold_error_path            0.0 s  no findings
+
+Per pattern (Wilson 95% interval in brackets):
+  pattern                     TP  FP  FN  precision         recall
+  aos_vs_soa                   0   0   1      -              0.0% [  0- 79]
+  branch_reduction             0   0   1      -              0.0% [  0- 79]
+  compile_time_dispatch        1   0   0  100.0% [ 21-100]  100.0% [ 21-100]
+  copy_by_value                1   0   0  100.0% [ 21-100]  100.0% [ 21-100]
+  exceptions_on_hot_path       1   0   0  100.0% [ 21-100]  100.0% [ 21-100]
+  expensive_division           1   0   0  100.0% [ 21-100]  100.0% [ 21-100]
+  false_sharing                0   0   1      -              0.0% [  0- 79]
+  float_double_mixing          1   0   0  100.0% [ 21-100]  100.0% [ 21-100]
+  hash_map_misuse              0   1   1    0.0% [  0- 79]    0.0% [  0- 79]
+  heap_alloc_in_loop           1   0   0  100.0% [ 21-100]  100.0% [ 21-100]
+  inlining                     0   0   1      -              0.0% [  0- 79]
+  missing_reserve              1   0   0  100.0% [ 21-100]  100.0% [ 21-100]
+  node_container               1   0   0  100.0% [ 21-100]  100.0% [ 21-100]
+  prefetching                  0   0   1      -              0.0% [  0- 79]
+  signed_vs_unsigned           0   0   1      -              0.0% [  0- 79]
+  spsc_ring_buffer             0   0   1      -              0.0% [  0- 79]
+  string_building              3   0   0  100.0% [ 44-100]  100.0% [ 44-100]
+  text_parsing                 2   0   0  100.0% [ 34-100]  100.0% [ 34-100]
+  ALL                         13   1   8   92.9% [ 69- 99]   61.9% [ 41- 79]
+  ALL, resampling whole snippets (2000x): precision [ 79-100]  recall [ 38- 83]
+
+Clean snippets: 0 finding(s), all false positives.
+
+Seconds per review: mean 0.0, max 0.0
