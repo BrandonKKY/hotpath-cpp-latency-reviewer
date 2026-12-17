@@ -2,6 +2,7 @@
 
 import time
 
+import cassettes
 import verify
 from prompts import FIX_SYSTEM_PROMPT, SYSTEM_PROMPT, build_fix_prompt, build_review_prompt
 from providers import NUM_CTX, ProviderError, ollama_ask
@@ -11,6 +12,9 @@ from schema import FIX_SCHEMA, REVIEW_SCHEMA, squash, validate_fix, validate_rev
 MAX_FIXES = 3  # repair requests after the review's own rewrite, so at most 4 rewrites are checked
 EXTRA_SAMPLES = 3  # more rewrites to try when the review's isn't a measured win (correct and faster)
 SAMPLE_TEMPERATURE = 0.7  # enough variety that the samples differ; each has its own seed, so runs repeat
+# HOTPATH_REPLAY=DIR / HOTPATH_RECORD=DIR (read once, here): answer from / save to cassettes; unset = the model as is.
+ASK_FN, TAPE_MODE, TAPE_DIR = cassettes.from_env(ollama_ask)
+REPLAY_DIR = TAPE_DIR if TAPE_MODE == "replay" else ""  # what traces pin as "replay"
 
 
 def failure_of(result):
@@ -70,7 +74,7 @@ def best_of(code, rewrite, ask_fn, check_fn):
     return best
 
 
-def optimize(code, ask_fn=ollama_ask, check_fn=verify.check):
+def optimize(code, ask_fn=ASK_FN, check_fn=verify.check):
     """Run review -> check -> fix up to MAX_FIXES times; return the decision, reason and every round (a ProviderError ends it with STOP)."""
     start = time.perf_counter()
     out = {"decision": "STOP", "reason": "", "review": None, "samples": [], "rounds": [], "rewrite": None,
@@ -149,6 +153,8 @@ if __name__ == "__main__":
             source = f.read()
     except (OSError, UnicodeDecodeError) as e:
         sys.exit(f"Error: couldn't read {path}: {e}")
+    if TAPE_MODE:
+        print(f"{TAPE_MODE}: model answers {'from' if TAPE_MODE == 'replay' else 'saved to'} {TAPE_DIR}")
     r = optimize(source)
     for n, rnd in enumerate(r["rounds"], start=1):
         print(f"round {n} ({rnd['note']}):\n   {rnd['failure'] or rnd['check']['message']}")
@@ -160,5 +166,5 @@ if __name__ == "__main__":
     print(f"{r['seconds']:.1f} s, {r['tokens_in']} in / {r['tokens_out']} out tokens")
     from runlog import optimize_events, write_trace
 
-    saved = write_trace(optimize_events(source, r))
+    saved = write_trace(optimize_events(source, r, REPLAY_DIR))
     print(f"trace: {saved}" if saved else "trace: couldn't be saved")

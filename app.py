@@ -6,8 +6,8 @@ import os
 import re
 import time
 
-from agent import MAX_FIXES, optimize
-from providers import ProviderError, ollama_ask
+from agent import ASK_FN, MAX_FIXES, REPLAY_DIR, TAPE_DIR, TAPE_MODE, optimize
+from providers import ProviderError
 from reviewer import review_code
 from runlog import optimize_events, write_trace
 from verify import CXX_FLAGS, TIME_N, check
@@ -36,7 +36,7 @@ def load_example(name):
         return f"// Couldn't load {name}: {e}"
 
 
-def run_review(code, ask_fn=ollama_ask):
+def run_review(code, ask_fn=ASK_FN):
     """Review the code and return (summary, table rows, dropped findings, rewrite, info) for the UI."""
     start = time.perf_counter()
     try:
@@ -130,13 +130,13 @@ def shown_path(path):
         return path
 
 
-def run_optimize(code, ask_fn=ollama_ask, check_fn=check):
+def run_optimize(code, ask_fn=ASK_FN, check_fn=check):
     """Run the optimize loop; return the review outputs, the round log and the last check's outputs for the page."""
     try:
         r = optimize(code, ask_fn=ask_fn, check_fn=check_fn)
     except Exception as e:  # last resort so the page never shows a traceback
         return f"**Unexpected error:** {type(e).__name__}: {e}", [], "", "", "", "", "", [], ""
-    trace_path = write_trace(optimize_events(code, r))  # every run is saved, failed ones too
+    trace_path = write_trace(optimize_events(code, r, REPLAY_DIR))  # every run is saved, failed ones too
     if r["rounds"]:  # show the last rewrite that was checked: the accepted one, or the last that failed
         last = r["rounds"][-1]["check"]
     else:  # no rewrite was checked (model down or no rewrite): still build and run the original, like Review
@@ -199,4 +199,6 @@ def build_ui():
 
 
 if __name__ == "__main__":
+    if TAPE_MODE:
+        print(f"{TAPE_MODE}: model answers {'from' if TAPE_MODE == 'replay' else 'saved to'} {TAPE_DIR}")
     build_ui().launch(server_name="127.0.0.1", server_port=7860)  # localhost only, not the network

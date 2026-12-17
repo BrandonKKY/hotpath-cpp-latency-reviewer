@@ -131,9 +131,10 @@ def test_record_calls_through_once_per_call(tmp_path):
 
 def test_from_env_picks_replay_over_record(tmp_path):
     """HOTPATH_REPLAY wins if both are set (safer: never calls the model); neither leaves ask_fn as is."""
-    _, mode = cassettes.from_env(fake_ask, {"HOTPATH_REPLAY": str(tmp_path), "HOTPATH_RECORD": str(tmp_path)})
-    assert mode == "replay"
-    assert cassettes.from_env(fake_ask, {}) == (fake_ask, "")
+    _, mode, folder = cassettes.from_env(fake_ask, {"HOTPATH_REPLAY": str(tmp_path), "HOTPATH_RECORD": "other"})
+    assert (mode, folder) == ("replay", str(tmp_path))
+    assert cassettes.from_env(fake_ask, {"HOTPATH_RECORD": "r"})[1:] == ("record", "r")
+    assert cassettes.from_env(fake_ask, {}) == (fake_ask, "", "")
 
 
 def test_model_digest_is_none_when_ollama_is_off(monkeypatch):

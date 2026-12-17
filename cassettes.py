@@ -126,11 +126,14 @@ def wrap(ask_fn, folder, mode, model=None, digest_fn=model_digest):
 
 
 def from_env(ask_fn, environ=None):
-    """Return (ask function, mode) from HOTPATH_REPLAY / HOTPATH_RECORD; replay wins if both are set, mode "" if neither."""
+    """Return (ask function, mode, folder) from HOTPATH_REPLAY / HOTPATH_RECORD; replay wins if both are set.
+
+    With neither set it is (ask_fn, "", "") and nothing changes.
+    """
     env = os.environ if environ is None else environ
     replay, record = env.get("HOTPATH_REPLAY", "").strip(), env.get("HOTPATH_RECORD", "").strip()
     if replay:
-        return wrap(ask_fn, replay, "replay"), "replay"
+        return wrap(ask_fn, replay, "replay"), "replay", replay
     if record:
-        return wrap(ask_fn, record, "record"), "record"
-    return ask_fn, ""
+        return wrap(ask_fn, record, "record"), "record", record
+    return ask_fn, "", ""
