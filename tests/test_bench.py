@@ -472,7 +472,7 @@ def test_timing_pools_every_call_of_every_run():
 
 
 @pytest.mark.parametrize("value, expected", [("", None), ("0", 0), (" 1 ", 1), ("-1", None), ("x", None),
-                                             ("100000", None)])
+                                             ("100000", None), ("\u00b2", None), ("\uff11", None)])
 def test_pin_core_accepts_only_a_core_this_machine_has(monkeypatch, value, expected):
     """HOTPATH_PIN_CORE must be a core number below os.cpu_count(); anything else means unpinned."""
     monkeypatch.setenv("HOTPATH_PIN_CORE", value)

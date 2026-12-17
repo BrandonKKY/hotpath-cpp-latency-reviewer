@@ -486,7 +486,7 @@ def separation(original_times, rewrite_times):
 def pin_core():
     """Return the CPU core HOTPATH_PIN_CORE asks timed runs to be pinned to, or None if unset or not a core here."""
     value = os.environ.get("HOTPATH_PIN_CORE", "").strip()
-    if not value.isdigit() or int(value) >= (os.cpu_count() or 1):
+    if not (value.isascii() and value.isdigit()) or int(value) >= (os.cpu_count() or 1):  # "²" is a digit to isdigit, not to int
         return None
     return int(value)
 
