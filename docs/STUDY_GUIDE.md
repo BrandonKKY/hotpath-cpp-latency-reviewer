@@ -111,7 +111,7 @@ This is the part to know best, because it is where "don't trust the AI" becomes 
 4. **A fixed harness owns `main()`.** `bench/template.cpp` keeps a private copy of stdout for its result lines and sends whatever the snippet prints to the null device. It prints exactly START/CASE lines per input and then one TIME line. Python accepts only exactly those lines, so forged or extra output means "tampered". (`verify.py:expected_lines`, `verify.py:parse_run`)
 5. **Same inputs, compared.** The *capstone* has 10 fixed inputs: n=0, n=1, n=7, n=1000, sorted, reverse-sorted, all-equal, all-max, duplicates, plus the n=65536 timing input. The first input where the outputs differ is named in the FAIL. (`verify.py:FIXED_CASES`, `verify.py:CASE_NAMES`)
 6. **No faking a speed-up.** Every timed call gets its own input, all alive at once (so none share an address), and every result goes into a checksum. A rewrite that caches answers never sees a repeat. (the timing comment in `bench/template.cpp`)
-7. **Timing.** Each run takes the median of 15 calls. Both versions run alternately, up to 5 rounds, and the best median of each is kept. A ratio within 1.35x either way is "within noise". Under 10 µs per call, no speed-up is claimed because the 100 ns clock tick makes the ratio meaningless. (`verify.py:REPS`, `verify.py:BENCH_ROUNDS`, `verify.py:NOISE_BAND`, `verify.py:MIN_TIMED_NS`)
+7. **Timing.** Each run times 15 calls (median, p90 and max are reported over all runs). Both versions run alternately, up to 5 rounds, and the best run median of each gives the speed-up. "Faster" or "slower" is claimed only when no run of one version overlaps the other's runs, with at least 4 runs each; otherwise it is "within noise". Under 10 µs per call, no speed-up is claimed because the 100 ns clock tick makes the ratio meaningless. (`verify.py:REPS`, `verify.py:BENCH_ROUNDS`, `verify.py:separation`, `verify.py:MIN_TIMED_NS`)
 8. **No secrets reach the snippet.** The compiled program runs with an environment that holds only PATH (and SystemRoot on Windows), so `.env` values never reach it. (`verify.py:bench_env`)
 9. **Never crashes the page.** Timeouts kill the whole process tree (g++ starts cc1plus). Every outcome becomes a status and a message. (`verify.py:kill_tree`, `verify.py:check`)
 
@@ -206,7 +206,8 @@ Source: `context/AI_Training_Capstone_Requirements_Dec_2026.pdf`, section 3 (req
 | Yes/no "second look" by the model | Keep it | **Reverted**: no change, twice as slow, and the verdict flipped with prompt wording | `docs/IMPROVE_LOOP.md` R6 |
 | Best of up to 4 rewrites | One rewrite | Held-out PASS 60% to 80%. Corrected later: switch only to a sample that is correct **and** faster | `12e4c51`, `6f6ed35`; `docs/IMPROVE_LOOP.md` R7 |
 | No RAG | Build ChromaDB RAG | Oracle-note experiment: at most 2 more findings, worse held-out precision | `docs/IMPROVE_LOOP.md` R9 |
-| Noise band 1.35x | No band, or a statistical test | Identical code measured up to 1.31x apart in 30 trials (capstone, `evidence/step7-bench-cli.txt`). *Production branch* later measured 0.66x and 1.59x on new snippets, so a fixed band is too tight; gap 3 replaces it. | `a5edb6c`; `verify.py:NOISE_BAND`; `docs/IMPROVE_LOOP.md` P1 |
+| Noise band of 1.35 (capstone) | No band, or a statistical test | Identical code measured up to 1.31x apart in 30 trials, so NOISE_BAND = 1.35 (`evidence/step7-bench-cli.txt`). | `a5edb6c` |
+| Run separation (gap 3) replaces the band | A wider fixed band (1.75x) | A/A on the 39 timeable eval snippets: identical code up to 2.56x apart; false claims 4.6% with band 1.35x, 2.1% with band 1.75x, 1.0% with separation, which also caught every real speed-up the band caught (`evidence/gap3-rules.txt`). | `verify.py:separation`; `bench/aa_noise.py` |
 | Every timed call gets its own input | One input reused | A rewrite could cache the answer and fake a speed-up | `ad58290` |
 | Ollama only (local) | Claude API primary | Brandon's choice: free, offline, no code leaves the machine | `CLAUDE.md` rule 5 |
 | *Production:* lockbox set, opened once | Re-use held-out | The 6 held-out snippets had fed the keep rule for 10 rounds, so they were no longer blind | `1ad297f`, `8a41821` |
@@ -231,7 +232,7 @@ Recall falls about 30 points on code nobody tuned on. Gap 8 recovered some of it
 Held-out rewrites: PASS 73.7%, PASS-and-faster 36.8% (`evidence/gap1-baseline-heldout.txt`). In Optimize, the model often resends the same wrong fix, so the run ESCALATEs (`evidence/step8-agent-cli.txt`).
 
 ### 6.3 Timing is noisy on a laptop
-The same hand-written order-book fix measured 56.16x (`evidence/loop-4-edge-inputs.txt`), 62.33x (`README.md`) and 79.43x (`evidence/slides-speedup.txt`) on different runs. Quote the order-book speed-up as a range across runs, never as a precise number.
+The same hand-written order-book fix measured 56.16x (`evidence/loop-4-edge-inputs.txt`), 60.04x (`README.md`) and 79.43x (`evidence/slides-speedup.txt`) on different runs. Quote the order-book speed-up as a range across runs, never as a precise number.
 
 ### 6.4 The demo isn't fully reproducible
 Even at temperature 0 with a fixed seed, map_orderbook gave ACCEPT 56x in one run and ESCALATE in another (`docs/IMPROVE_LOOP.md`, R8). The likely cause is GPU nondeterminism. Keep the backup recording.
@@ -298,7 +299,7 @@ Even at temperature 0 with a fixed seed, map_orderbook gave ACCEPT 56x in one ru
 | *Production:* Property-based testing | Generate many varied inputs instead of a few fixed ones (`verify.py:GEN_CASES`) |
 | *Production:* Shrinking | Reduce a failing input to the smallest one that still fails (`verify.py:shrink`) |
 | Median of N | The middle timing of N calls; robust to one slow outlier (`patterns/bench.hpp` `median_ns`) |
-| Noise band | The ratio range treated as "no real difference" (`verify.py:NOISE_BAND` = 1.35) |
+| Noise band | The ratio range treated as "no real difference". The capstone used a fixed 1.35x; gap 3 replaced it with run separation (`verify.py:separation`) |
 | `do_not_optimize` | Stops the compiler from deleting the call whose result isn't otherwise used (`patterns/bench.hpp`) |
 | `-O2` | The g++ optimisation level both versions are built with (`verify.py:CXX_FLAGS`) |
 | Preprocess (`-E`) | Expand `#include` and macros; HotPath checks which files it pulled in |
@@ -395,8 +396,8 @@ I don't take the model's word. Both versions are built with g++ `-O2` and run on
 Models invent numbers. The prompt forbids it, and the model only gives high/medium/low. The page then puts "AI expected" next to the measured result, so you can see when the AI was wrong.
 </details>
 
-<details><summary>7. What is the noise band and where did 1.35 come from?</summary>
-Identical code timed against itself differs because of the OS, CPU frequency and cache. 30 trials of identical code were up to 1.31x apart, so a ratio within 1.35x either way is "within noise". Later snippets measured 0.66x and 1.59x against themselves, so the fixed band is too tight. The fix is a band measured in each run (gap 3).
+<details><summary>7. How do you decide a speed-up is real?</summary>
+Identical code timed against itself differs because of the OS, CPU frequency and cache. The capstone saw up to 1.31x in 30 trials and set NOISE_BAND = 1.35 (`evidence/step7-bench-cli.txt`). Gap 3 ran identical code against itself on every eval snippet: up to 2.56x apart (`e03_missing_reserve`, whose runs jump between about 130 and 330 µs), and 4.6% of trials beyond band 1.35x, so a fixed band was wrong. Now a speed-up counts only if every rewrite run beat every original run (at least 4 runs each). For identical code that happens by chance 0.8% of the time with 5 runs; measured: 1.0%. It still caught every real speed-up the old band caught (`evidence/gap3-rules.txt`).
 </details>
 
 <details><summary>8. Couldn't a rewrite cheat the benchmark?</summary>

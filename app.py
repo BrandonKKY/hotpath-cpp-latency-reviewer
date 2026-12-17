@@ -74,7 +74,7 @@ def ai_expected(findings):
 
 
 def measured(result):
-    """Describe the measured speed-up in words, honest about the noise band."""
+    """Describe the measured speed-up in words, honest about noise (no claim unless the runs separate)."""
     s = result["speedup"]
     if not s:
         return ""

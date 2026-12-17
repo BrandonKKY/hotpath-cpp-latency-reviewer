@@ -104,10 +104,10 @@ them on the same inputs, and times them. `examples/map_orderbook_fast.cpp` is a 
 
 ```text
 > python verify.py --bench examples/map_orderbook.cpp examples/map_orderbook_fast.cpp
-original examples/map_orderbook.cpp: ran, best median 2.605 ms
-rewrite  examples/map_orderbook_fast.cpp: ran, best median 0.042 ms
-speed-up: 62.33x
-PASS: same output on all 10 fixed and 100 generated inputs (seed 1489975831) and the timed inputs. ASan/UBSan: clean. (11.3 s)
+original examples/map_orderbook.cpp: ran, median 2.784 ms, p90 3.121 ms, max 3.451 ms over 75 calls
+rewrite  examples/map_orderbook_fast.cpp: ran, median 0.049 ms, p90 0.053 ms, max 0.066 ms over 75 calls
+speed-up: 60.04x
+PASS: same output on all 10 fixed and 100 generated inputs (seed 2785947374) and the timed inputs. ASan/UBSan: clean. (11.4 s)
 ```
 
 **3. Code that doesn't compile.** In the page click **Demo: broken code**, then **Review**, or on the
@@ -157,14 +157,16 @@ uint64_t run(const std::vector<uint64_t>& input);
    outputs differ), and **Optimize** sends that failure back to the model up to 3 times. On both demos
    the 7B model resent the same wrong fix or failed the same way again, so Optimize stops with
    ESCALATE instead of accepting it (`evidence/step8-agent-cli.txt`, 3 prompt variants tried).
-   Optimize also sends back a rewrite that is correct but measurably slower (below 1/1.35x).
+   Optimize also sends back a rewrite that is correct but measurably slower (every run slower).
 2. **Only one function shape is supported**: `uint64_t run(const std::vector<uint64_t>&)`. Real code
    needs a harness written for its own signature.
 3. **Snippets run natively, not in a sandbox.** An allow-list on the compiled object refuses files, the
    shell, environment variables and threads, but inline assembly could get past it. Only review code
    you would run yourself.
 4. **Windows only so far.** The run checks were built and measured with MinGW g++ on Windows 11.
-   Timings on a laptop are noisy, so a speed-up under 1.35x is reported as "within noise".
+   Timings on a laptop are noisy: identical code measured up to 2.56x apart on the eval snippets. So a
+   speed-up is claimed only when every run of the rewrite beat every run of the original (4+ runs each);
+   otherwise it is "within noise" (`evidence/gap3-rules.txt`). Small real gains (about 1.1x) are missed.
 5. **Findings are weaker on code nobody tuned on.** On the 15 tuning snippets precision is 81.2% and
    recall 86.7%; on 27 held-out snippets (21 labelled blind) they were 66.7% [44-84] and 57.1% [37-76],
    95% Wilson intervals (`evidence/gap1-baseline-heldout.txt`), and are 70.0% [48-85] and 66.7% [45-83]
