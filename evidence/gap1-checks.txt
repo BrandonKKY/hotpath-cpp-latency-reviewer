@@ -1,0 +1,17 @@
+$ python -m pytest -q tests
+322 passed in 155.17s (0:02:35)
+
+$ python evals/compare.py evidence/gap1-baseline-heldout.json evidence/gap1-baseline-heldout.json
+set heldout, paired by snippet:
+  expected issues: 0 newly found, 0 newly missed (exact McNemar p = 1.000)
+  false positives: 0 gone, 0 new (exact McNemar p = 1.000)
+  guard (newly missed <= 1 and new FP <= 1): holds
+exit=0
+
+$ python evals/compare.py evidence/gap1-baseline-tuning.json evidence/gap1-baseline-heldout.json
+Error: the runs score different sets (tuning vs heldout); compare like with like.
+exit=1
+
+$ python evals/run.py --set lockbox
+Error: the lockbox is scored once, after all the work is done. Use --set tuning or heldout; for the final run add --final.
+exit=1

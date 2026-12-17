@@ -1,0 +1,65 @@
+set: heldout
+model qwen2.5-coder:7b: 27 snippets (19 with issues, 8 clean). A finding is right if its id is labelled and its line is within 1 of the labelled line.
+
+Per snippet:
+  h01_string_key                 8.9 s  TP string_building@9, ALLOWED heap_alloc_in_loop@9 | rewrite fail (compile_error)
+  h02_list_fifo                  6.4 s  TP node_container@7 | rewrite same 0.99x
+  h03_ring_modulo                6.6 s  TP expensive_division@10 | rewrite same 0.98x
+  h04_stoull_parse              10.4 s  TP string_building@9, TP text_parsing@11, ALLOWED heap_alloc_in_loop@9 | rewrite faster 207.30x
+  h05_clean_running_max          5.2 s  no findings | rewrite same 1.00x
+  h06_emplace_pairs              5.6 s  TP missing_reserve@8 | rewrite faster 10.67x
+  p01_float_vwap                 7.2 s  FP float_double_mixing@6, FN float_double_mixing | rewrite fail (wrong output on all-equal)
+  p03_count_then_index           6.3 s  ALLOWED hash_map_misuse@7, FN hash_map_misuse | rewrite faster 1.86x
+  p04_virtual_pricer            10.2 s  FN compile_time_dispatch | dropped: 1 by keyword gate | rewrite same 1.12x
+  p08_adjacent_counters          7.5 s  FN false_sharing | rewrite error
+  p09_mutex_queue_pipeline      12.3 s  TP spsc_ring_buffer@9 | rewrite error
+  p12_throwing_validator         8.7 s  TP exceptions_on_hot_path@15 | rewrite faster 192.34x
+  p13_strlen_condition           5.9 s  no findings | rewrite fail (wrong output on n=1)
+  p17_order_struct_scan          8.0 s  FN aos_vs_soa | rewrite faster 37.95x
+  p18_window_by_value            9.3 s  TP heap_alloc_in_loop@14, TP copy_by_value@4 | rewrite faster 13.78x
+  p19_string_book_key           10.8 s  TP string_building@11, ALLOWED hash_map_misuse@12, FP hash_map_misuse@9, ALLOWED heap_alloc_in_loop@11 | rewrite fail (wrong output on n=0)
+  p20_csv_roundtrip              9.7 s  FP string_building@12, ALLOWED string_building@10, TP text_parsing@16 | dropped: 1 by evidence | rewrite faster 187.54x
+  p25_reject_branches            6.5 s  FN branch_reduction | rewrite same 0.89x
+  p26_u32_index                  5.3 s  FN signed_vs_unsigned | rewrite same 1.07x
+  p28_big_table_lookup           7.4 s  FN prefetching | rewrite same 1.01x
+  p31_noinline_fee               5.5 s  FN inlining | rewrite same 1.17x
+  p32_pow2_ring                  6.2 s  no findings | rewrite same 0.98x
+  p33_reserved_fees              5.0 s  no findings | rewrite faster 1.85x
+  p34_sorted_levels_search      14.7 s  FP heap_alloc_in_loop@6, FP prefetching@11 | dropped: 1 by keyword gate | rewrite same 1.00x
+  p37_summary_after_loop         8.5 s  FP string_building@9 | rewrite same 1.03x
+  p38_local_sums_atomic          7.5 s  no findings | rewrite error
+  p41_cold_error_path            7.0 s  no findings | rewrite same 0.93x
+
+Per pattern (Wilson 95% interval in brackets):
+  pattern                     TP  FP  FN  precision         recall
+  aos_vs_soa                   0   0   1      -              0.0% [  0- 79]
+  branch_reduction             0   0   1      -              0.0% [  0- 79]
+  compile_time_dispatch        0   0   1      -              0.0% [  0- 79]
+  copy_by_value                1   0   0  100.0% [ 21-100]  100.0% [ 21-100]
+  exceptions_on_hot_path       1   0   0  100.0% [ 21-100]  100.0% [ 21-100]
+  expensive_division           1   0   0  100.0% [ 21-100]  100.0% [ 21-100]
+  false_sharing                0   0   1      -              0.0% [  0- 79]
+  float_double_mixing          0   1   1    0.0% [  0- 79]    0.0% [  0- 79]
+  hash_map_misuse              0   1   1    0.0% [  0- 79]    0.0% [  0- 79]
+  heap_alloc_in_loop           1   1   0   50.0% [  9- 91]  100.0% [ 21-100]
+  inlining                     0   0   1      -              0.0% [  0- 79]
+  missing_reserve              1   0   0  100.0% [ 21-100]  100.0% [ 21-100]
+  node_container               1   0   0  100.0% [ 21-100]  100.0% [ 21-100]
+  prefetching                  0   1   1    0.0% [  0- 79]    0.0% [  0- 79]
+  signed_vs_unsigned           0   0   1      -              0.0% [  0- 79]
+  spsc_ring_buffer             1   0   0  100.0% [ 21-100]  100.0% [ 21-100]
+  string_building              3   2   0   60.0% [ 23- 88]  100.0% [ 44-100]
+  text_parsing                 2   0   0  100.0% [ 34-100]  100.0% [ 34-100]
+  ALL                         12   6   9   66.7% [ 44- 84]   57.1% [ 37- 76]
+  ALL, resampling whole snippets (2000x): precision [ 43- 89]  recall [ 33- 78]
+
+Clean snippets: 3 finding(s), all false positives.
+
+Rewrites on the 19 snippets with issues: 7 faster, 7 same, 0 slower, 3 fail, 2 error, 0 none
+  PASS:  73.7%   PASS and faster (beyond the 1.35x noise band):  36.8%   geometric mean speed-up of those: 35.94x
+  Why rewrites failed: 1 compile_error, 2 wrong output
+    h01_string_key: FAIL: snippet.cpp:11:36: error: 'strlen' is not a member of 'std'; did you mean 'mbrlen'?
+    p01_float_vwap: FAIL: different output on input all-equal (original 525006, rewrite 525010).
+    p19_string_book_key: FAIL: different output on input n=0 (original 0, rewrite 16).
+
+Seconds per review: mean 7.9, max 14.7
