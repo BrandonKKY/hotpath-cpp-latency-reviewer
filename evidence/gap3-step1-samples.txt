@@ -1,0 +1,9 @@
+Gap 3 step 1: every timed call reported; median / p90 / max pooled over runs. 2026-12-17 20:51, branch work/gap3-bench (uncommitted step 1).
+NOTE: measured while the gap 8 held-out model eval was running (Ollama + g++ busy), so absolute times and the tail are inflated; this shows the output format only, not a benchmark result.
+
+$ python verify.py --bench examples/map_orderbook.cpp examples/map_orderbook_fast.cpp
+original examples/map_orderbook.cpp: ran, median 3.799 ms, p90 4.289 ms, max 4.472 ms over 75 calls
+rewrite  examples/map_orderbook_fast.cpp: ran, median 0.060 ms, p90 0.073 ms, max 0.082 ms over 75 calls
+speed-up: 60.24x
+PASS: same output on all 10 fixed and 100 generated inputs (seed 343137064) and the timed inputs. ASan/UBSan: clean. (10.1 s)
+exit 0
