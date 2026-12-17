@@ -346,18 +346,27 @@ def check(original, rewrite, timeout=COMPILE_TIMEOUT_S, run_timeout=RUN_TIMEOUT_
     return result
 
 
-def bench_in(root, original, rewrite, result, timeout, run_timeout):
-    """Do the work of check() inside the temp folder root, filling result; return the summary message."""
+def build_harness(root, timeout, defines=()):
+    """Compile bench/template.cpp into root/template.o; return (template_obj, run_symbol, error message or "")."""
     template_obj = os.path.join(root, "template.o")
-    rc, _, err = run_gxx([*CXX_FLAGS, "-I", BENCH_INCLUDE, f"-DTIME_N={TIME_N}", f"-DREPS={REPS}", "-c", TEMPLATE,
-                          "-o", template_obj], root, timeout)
+    rc, _, err = run_gxx([*CXX_FLAGS, "-I", BENCH_INCLUDE, f"-DTIME_N={TIME_N}", f"-DREPS={REPS}", *defines, "-c",
+                          TEMPLATE, "-o", template_obj], root, timeout)
     if rc != 0:
-        return "The harness bench/template.cpp didn't compile:\n" + trim_lines(err)
+        return template_obj, "", "The harness bench/template.cpp didn't compile:\n" + trim_lines(err)
     rc, out, err = run_cmd([shutil.which("nm", path=os.path.dirname(shutil.which(GXX))) or "nm", "-u", template_obj],
                            root, timeout)
     run_symbol = next((n.split()[-1] for n in out.splitlines() if "3run" in n), "")  # run() as the harness calls it
     if rc != 0 or not run_symbol:  # without it objcopy would hide run() too and every link would fail
-        return "The harness is broken: nm couldn't find run() in bench/template.cpp's object. " + trim_lines(err)
+        return template_obj, "", ("The harness is broken: nm couldn't find run() in bench/template.cpp's object. "
+                                  + trim_lines(err))
+    return template_obj, run_symbol, ""
+
+
+def bench_in(root, original, rewrite, result, timeout, run_timeout):
+    """Do the work of check() inside the temp folder root, filling result; return the summary message."""
+    template_obj, run_symbol, error = build_harness(root, timeout)
+    if error:
+        return error
     folders = {}
     for key, code in (("original", original), ("rewrite", rewrite)):
         folders[key] = os.path.join(root, key)
