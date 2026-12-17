@@ -527,6 +527,37 @@ def test_timed_input_has_the_shape_asked_for(monkeypatch, shape):
         assert repeats < 10
 
 
+SHIFT_SPOTTER = """#include <cstdint>
+#include <vector>
+uint64_t run(const std::vector<uint64_t>& input) {
+    static uint64_t prev[21065];  // the first values of the last 65536-value input
+    static bool have = false;
+    if (input.size() != 65536) return 0;
+    uint64_t shifted = 0;
+    for (size_t s = 0; have && s <= 64 && !shifted; ++s) {
+        size_t same = 0;
+        for (size_t i = 20000; i < 21000; ++i) same += input[i] == prev[i + s];  // well past the start
+        shifted = same > 900;  // this input is the last one moved s places
+    }
+    for (size_t i = 0; i < 21065; ++i) prev[i] = input[i];
+    have = true;
+    return shifted;
+}
+"""
+NEVER_SHIFTED = """#include <cstdint>
+#include <vector>
+uint64_t run(const std::vector<uint64_t>& input) { return 0; }
+"""
+
+
+@pytest.mark.parametrize("shape", ["uniform", "market"])
+def test_timed_inputs_are_not_shifted_copies_of_each_other(monkeypatch, shape):
+    """Each timed call's input is independent, so a run() that reuses work from the last input never gets a near-repeat."""
+    monkeypatch.setenv("HOTPATH_TIME_INPUT", shape)
+    r = check(SHIFT_SPOTTER, NEVER_SHIFTED)
+    assert r["verdict"] == "PASS", r["message"]
+
+
 @pytest.mark.parametrize("orig, new, expected", [
     ([10, 11, 12, 13, 14], [5, 6, 7, 8, 9], "faster"),     # every rewrite run beats every original run
     ([5, 6, 7, 8, 9], [10, 11, 12, 13, 14], "slower"),

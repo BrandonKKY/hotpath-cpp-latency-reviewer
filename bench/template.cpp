@@ -101,7 +101,9 @@ static std::vector<uint64_t> gen_input(uint64_t k, int* profile_out) {
 // Synthetic market-data-shaped input (made up, not a recorded feed): values sit within 4 of a centre that drifts
 // by up to 16 per burst, each burst repeats one value 1-16 times, and 1 burst in 64 jumps the centre anywhere.
 static std::vector<uint64_t> market_input(size_t n, uint64_t seed) {
-    uint64_t state = seed * 0x9E3779B97F4A7C15ULL + 7;
+    // Not seed * mix's own step: seed k+1 would then be seed k's stream one draw on, i.e. a shifted copy.
+    uint64_t state = seed * 0x100000001B3ULL + 0x6D61726BULL;
+    state ^= mix(state);
     uint64_t centre = mix(state) & MAX_VALUE;
     std::vector<uint64_t> v(n);
     size_t i = 0;
