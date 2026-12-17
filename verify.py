@@ -174,6 +174,9 @@ BENCH_ROUNDS = 5  # runs per version, alternating; the best median is kept (best
 # code that happens by chance 2/C(2n,n) of the time: 0.8% with 5 rounds each, 2.9% with 4. A fixed band can't do
 # this: identical code measured up to 1.73x apart on the eval snippets (4.6% beyond 1.35x; evidence/gap3-*.txt).
 MIN_CLAIM_ROUNDS = 4
+# A slow snippet may fit fewer runs in the budget; then a claim needs every run 3x apart, above the widest spread
+# measured on identical code (2.56x, evidence/gap3-rules.txt), so a real 100x fix isn't lost as "within noise".
+FEW_RUNS_BAND = 3.0
 MIN_TIMED_NS = 10_000  # below 10 us per call the 100 ns clock tick makes a ratio meaningless
 RUN_TIMEOUT_S = 60  # total for running both versions; each first (correctness) run gets half
 RUN_SIGNATURE = "uint64_t run(const std::vector<uint64_t>& input)"
@@ -473,9 +476,13 @@ def build_harness(root, timeout, defines=()):
 
 
 def separation(original_times, rewrite_times):
-    """Return "faster", "slower" or "same": a direction only if no run of one version overlaps the other's runs."""
-    if min(len(original_times), len(rewrite_times)) < MIN_CLAIM_ROUNDS:
-        return "same"  # too few runs to tell noise from a real difference
+    """Return "faster", "slower" or "same": no overlapping runs (4+ each), or with fewer runs every run 3x apart."""
+    if min(len(original_times), len(rewrite_times)) < MIN_CLAIM_ROUNDS:  # too few runs for the no-overlap rule
+        if max(rewrite_times) * FEW_RUNS_BAND < min(original_times):
+            return "faster"
+        if min(rewrite_times) > max(original_times) * FEW_RUNS_BAND:
+            return "slower"
+        return "same"
     if max(rewrite_times) < min(original_times):
         return "faster"
     if min(rewrite_times) > max(original_times):
@@ -573,6 +580,9 @@ def bench_in(root, original, rewrite, result, timeout, run_timeout):
     result["speedup"] = result["original_ns"] / result["rewrite_ns"]
     result["direction"] = separation(orig["times"], new["times"])
     result["within_noise"] = result["direction"] == "same"
+    if rounds < MIN_CLAIM_ROUNDS:
+        return message + (f" Only {rounds} timing run(s) fit, so a difference counts only beyond "
+                          f"{FEW_RUNS_BAND:g}x.")
     return message + (f" Timed over {rounds} alternating run(s)." if rounds < BENCH_ROUNDS else "")
 
 

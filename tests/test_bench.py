@@ -562,7 +562,11 @@ def test_timed_inputs_are_not_shifted_copies_of_each_other(monkeypatch, shape):
     ([10, 11, 12, 13, 14], [5, 6, 7, 8, 9], "faster"),     # every rewrite run beats every original run
     ([5, 6, 7, 8, 9], [10, 11, 12, 13, 14], "slower"),
     ([10, 11, 12, 13, 14], [5, 6, 7, 8, 10.5], "same"),    # one overlapping run: no claim, however big the ratio
-    ([10, 11, 12], [1, 2, 3], "same"),                     # 3 rounds: 2/C(6,3) = 10% by chance, too often
+    ([10, 11, 12], [5, 6, 7], "same"),                     # 3 rounds: 2/C(6,3) = 10% by chance, too often
+    ([10, 11, 12], [1, 2, 3], "faster"),                   # ...unless beyond the 3x few-runs band (12 / 3 = 4x)
+    ([12], [3.9], "faster"),                               # one slow run each: 3.08x clears the band
+    ([12], [4.1], "same"),                                 # 2.93x: identical code was seen 2.56x apart
+    ([3.9], [12], "slower"),
     ([10, 11, 12, 13], [1, 2, 3, 4], "faster"),            # 4 rounds: 2/C(8,4) = 2.9%
 ])
 def test_separation_claims_only_when_no_run_overlaps(orig, new, expected):
@@ -575,3 +579,12 @@ def test_a_real_speedup_is_separated():
     false-claim rate is measured by bench/aa_noise.py, not asserted here: by design it is 0.8%, not 0)."""
     r = check(MAP_COUNT, FLAT_COUNT)
     assert r["direction"] == "faster" and r["within_noise"] is False
+
+
+def test_a_check_with_too_few_runs_says_the_wider_band_applies(monkeypatch):
+    """When only one timing run fits, the message says a difference must clear the few-runs band, and it is applied."""
+    monkeypatch.setattr(verify, "BENCH_ROUNDS", 1)
+    r = check(MAP_COUNT, FLAT_COUNT)
+    assert r["verdict"] == "PASS", r["message"]
+    assert f"Only 1 timing run(s) fit, so a difference counts only beyond {verify.FEW_RUNS_BAND:g}x." in r["message"]
+    assert r["direction"] == ("faster" if r["speedup"] > verify.FEW_RUNS_BAND else "same")

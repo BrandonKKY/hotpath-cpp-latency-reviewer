@@ -165,7 +165,8 @@ uint64_t run(const std::vector<uint64_t>& input);
    you would run yourself.
 4. **Windows only so far.** The run checks were built and measured with MinGW g++ on Windows 11.
    Timings on a laptop are noisy: identical code measured up to 2.56x apart on the eval snippets. So a
-   speed-up is claimed only when every run of the rewrite beat every run of the original (4+ runs each);
+   speed-up is claimed only when every run of the rewrite beat every run of the original (4+ runs each;
+   a slow snippet that fits fewer runs needs every run 3x apart);
    otherwise it is "within noise" (`evidence/gap3-rules.txt`). Small real gains (about 1.1x) are missed.
    Times are per call of `run()` on a whole 65,536-value input (median, p90, max over 75 calls), not
    per message: a rare slow message (a map node allocation, a vector regrow) is averaged away. A
