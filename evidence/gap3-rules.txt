@@ -1,0 +1,7 @@
+Gap 3: timing decision rules scored on the A/A eval-snippet trials and the known-speed-up pairs. 2026-12-17 22:15, machine idle, unpinned.
+$ python bench/score_rules.py evidence/gap3-aa-evals-runs.json evidence/gap3-power.json
+rule                    A/A false     8vs2     3vs2     5vs4   11vs10
+band 1.35 (old)      9/195 (4.6%)    10/10     0/10    10/10     0/10
+band 1.75            4/195 (2.1%)    10/10     0/10     6/10     0/10
+separation (new)     2/195 (1.0%)    10/10     2/10    10/10     0/10
+measured speed-up per pair (median of its trials): {'8vs2': 3.47, '3vs2': 1.16, '5vs4': 1.8, '11vs10': 1.09}
