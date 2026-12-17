@@ -73,3 +73,19 @@ def test_missing_file_is_a_clear_error(tmp_path, capsys):
     """A wrong path exits 1 and says how to make the file."""
     assert main([str(tmp_path / "nope.json"), str(tmp_path / "nope2.json")]) == 1
     assert "--json" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("after_marks", [[("node_container", "fn", None)], [("node_container", "tp", 2), ("copy_by_value", "fp", 9)]])
+def test_strict_breaks_on_one_lost_issue_or_one_new_fp(tmp_path, capsys, after_marks):
+    """The default guard allows one lost issue or new FP; --strict (the deterministic detectors in CI) allows none."""
+    before = write_run(tmp_path, "b.json", [row("a", [("node_container", "tp", 2)])])
+    after = write_run(tmp_path, "a.json", [row("a", after_marks)])
+    assert main([before, after]) == 0
+    assert main(["--strict", before, after]) == 2
+    assert "newly missed <= 0 and new FP <= 0): BROKEN" in capsys.readouterr().out
+
+
+def test_strict_still_passes_an_unchanged_run(tmp_path):
+    """--strict on identical runs exits 0, so CI is green when nothing changed."""
+    path = write_run(tmp_path, "r.json", [row("a", [("node_container", "tp", 2), ("copy_by_value", "fp", 9)])])
+    assert main(["--strict", path, path]) == 0
