@@ -142,13 +142,7 @@
       "caveat": "Atomics still contend on the same cache line; for multi-field state, a lock or a single-writer design may be clearer.",
       "benchmark": "patterns/p13_*.cpp",
       "category": "concurrency",
-      "source": "paper",
-      "gate": {
-        "near": [
-          "lock",
-          "mutex"
-        ]
-      }
+      "source": "paper"
     },
     {
       "id": "spsc_ring_buffer",
