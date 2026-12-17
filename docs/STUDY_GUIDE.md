@@ -6,7 +6,7 @@ Terms in **bold** or *italics* before section 7 are all defined in the glossary 
 
 **Two branches, kept apart in this guide:**
 - **`main`** is the submitted capstone (99 commits, 16-17 Dec 2026, last commit `f72eac2`). Everything marked *capstone* is there.
-- **`work/production`** is later work toward "a tool a quant dev team could trust" (from `1ad297f`). Everything marked *production branch* exists only there and was not part of the submission.
+- **`work/production`** is later work toward "a tool a quant dev team could trust" (from `1ad297f`). Everything marked *production branch* exists only there and was not part of the submission.    
 
 ---
 
@@ -131,7 +131,7 @@ Source: `context/AI_Training_Capstone_Requirements_Dec_2026.pdf`, section 3 (req
 | 3.1.2 Accept user input, return a meaningful AI response | Code box + Review/Optimize in the page; CLI too | `app.py:build_ui`, `app.py:run_review`; `evidence/step5-handler.txt` |
 | 3.1.3 Specific purpose (not a general chatbot) | Only C++ latency review against 30 patterns; non-C++ input gets `status: not_cpp` | `prompts.py:SYSTEM_PROMPT` constraint 1, `schema.py:STATUSES` |
 | 3.1.4 Designed system prompt in a named variable | `SYSTEM_PROMPT` at the top of `prompts.py`, in ICCO sections | `prompts.py:SYSTEM_PROMPT` |
-| 3.1.5 Handle errors, never crash | Every model failure is a `ProviderError` with an action ("Start it with `ollama serve`"); `check()` and `compile_code()` never raise | `providers.py:ollama_ask`, `verify.py:check`, `verify.py:compile_code`; the page keeps working when the provider fails (`tests/test_app.py`); real runs against a dead host, a bad URL and a missing model: `evidence/study-guide-provider-errors.txt`. **Gap:** `ollama_ask`'s mapping of each `requests` error to its message has no unit test (all tests use `fake_ask`) |
+| 3.1.5 Handle errors, never crash | Every model failure is a `ProviderError` with an action ("Start it with `ollama serve`"); `check()` and `compile_code()` never raise | `providers.py:ollama_ask`, `verify.py:check`, `verify.py:compile_code`; the page keeps working when the provider fails (`tests/test_app.py`); real runs against a dead host, a bad URL and a missing model: `evidence/study-guide-provider-errors.txt`; each `requests` error's message is unit-tested with a fake `requests.post` (`tests/test_providers.py`) |
 | 3.1.6 Runs cleanly from the README | 7-section README, checked by a test; fresh-clone run recorded | `tests/test_readme.py`; `evidence/readme-clean-run.txt` |
 | 3.2 Python 3.10+ | README: tested on 3.14 | `README.md` Technology Stack |
 | 3.2 Keys out of source, `.env` + dotenv | No key is needed (local model); settings come from `.env`; `.env` is in `.gitignore` since the first commit | `.gitignore`, `.env.example`, `providers.py:OLLAMA_HOST` |
