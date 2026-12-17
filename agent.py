@@ -21,7 +21,7 @@ def failure_of(result):
     """Return (kind, text) of what was wrong with a checked rewrite, or ("", "") if it is a PASS and not measurably slower."""
     if result["verdict"] != "PASS":
         return result["message"], result["message"]  # FAIL messages are deterministic: same bug, same text
-    if result["speedup"] is not None and result["speedup"] < 1 / verify.NOISE_BAND:
+    if result.get("direction") == "slower":  # every rewrite run was slower than every original run
         return "slower", (f"The rewrite gives the same output but is slower: {1 / result['speedup']:.2f}x the "
                           f"original's time ({result['original_ns'] / 1e6:.3f} ms original, "
                           f"{result['rewrite_ns'] / 1e6:.3f} ms rewrite).")  # times vary, so the kind is "slower"

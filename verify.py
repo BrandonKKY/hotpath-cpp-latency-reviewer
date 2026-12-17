@@ -170,7 +170,10 @@ GEN_PROFILES = ["uniform", "small values", "near max", "all equal", "sorted", "r
                 "powers of two", "mostly zero", "runs of repeats"]  # bench/template.cpp gen_input, same order
 CASE_NAMES = FIXED_CASES + [f"gen-{k}" for k in range(GEN_CASES)] + [f"n={TIME_N}"]  # the harness's inputs, in order
 BENCH_ROUNDS = 5  # runs per version, alternating; the best median is kept (best-of-1 was up to 1.29x apart)
-NOISE_BAND = 1.35  # identical code measured up to 1.31x apart (30 trials), so less than 1.35x is "within noise"
+# A speed-up is claimed only when every run of one version beat every run of the other (no overlap). For identical
+# code that happens by chance 2/C(2n,n) of the time: 0.8% with 5 rounds each, 2.9% with 4. A fixed band can't do
+# this: identical code measured up to 1.73x apart on the eval snippets (4.6% beyond 1.35x; evidence/gap3-*.txt).
+MIN_CLAIM_ROUNDS = 4
 MIN_TIMED_NS = 10_000  # below 10 us per call the 100 ns clock tick makes a ratio meaningless
 RUN_TIMEOUT_S = 60  # total for running both versions; each first (correctness) run gets half
 RUN_SIGNATURE = "uint64_t run(const std::vector<uint64_t>& input)"
@@ -437,7 +440,7 @@ def check(original, rewrite, timeout=COMPILE_TIMEOUT_S, run_timeout=RUN_TIMEOUT_
     result = {"original": {"status": "no_code", "errors": ""}, "rewrite": {"status": "no_code", "errors": ""},
               "verdict": None, "first_diff": None, "original_ns": None, "rewrite_ns": None, "speedup": None,
               "within_noise": None, "message": "", "seconds": 0.0, "shrunk": None,
-              "timing": None, "pinned_core": None}
+              "timing": None, "pinned_core": None, "direction": None}
     if shutil.which(GXX) is None:
         result["message"] = f"{GXX} wasn't found on PATH. Install g++ (WinLibs on Windows) and restart the app."
         return result
@@ -467,6 +470,17 @@ def build_harness(root, timeout, defines=()):
         return template_obj, "", ("The harness is broken: nm couldn't find run() in bench/template.cpp's object. "
                                   + trim_lines(err))
     return template_obj, run_symbol, ""
+
+
+def separation(original_times, rewrite_times):
+    """Return "faster", "slower" or "same": a direction only if no run of one version overlaps the other's runs."""
+    if min(len(original_times), len(rewrite_times)) < MIN_CLAIM_ROUNDS:
+        return "same"  # too few runs to tell noise from a real difference
+    if max(rewrite_times) < min(original_times):
+        return "faster"
+    if min(rewrite_times) > max(original_times):
+        return "slower"
+    return "same"
 
 
 def pin_core():
@@ -550,7 +564,8 @@ def bench_in(root, original, rewrite, result, timeout, run_timeout):
     if min(result["original_ns"], result["rewrite_ns"]) < MIN_TIMED_NS:
         return message + " Too fast to time (under 10 us per call), so no speed-up is claimed."
     result["speedup"] = result["original_ns"] / result["rewrite_ns"]
-    result["within_noise"] = 1 / NOISE_BAND <= result["speedup"] <= NOISE_BAND
+    result["direction"] = separation(orig["times"], new["times"])
+    result["within_noise"] = result["direction"] == "same"
     return message + (f" Timed over {rounds} alternating run(s)." if rounds < BENCH_ROUNDS else "")
 
 

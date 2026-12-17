@@ -144,7 +144,7 @@ def rewrite_outcome(result):
     if result["verdict"] != "PASS":
         return "error"
     if result["speedup"] is None or result["within_noise"]:
-        return "same"  # too fast to time, or inside the noise band
+        return "same"  # too fast to time, or the runs overlap
     return "faster" if result["speedup"] > 1 else "slower"
 
 
@@ -316,7 +316,7 @@ def format_report(rows, model, rewrites):
         geo = math.exp(sum(math.log(s) for s in faster) / len(faster)) if faster else None
         out += ["", f"Rewrites on the {n} snippets with issues: " + ", ".join(f"{v} {k}" for k, v in kinds.items()),
                 f"  PASS: {ratio(kinds['faster'] + kinds['same'] + kinds['slower'], n)}   "
-                f"PASS and faster (beyond the {verify.NOISE_BAND}x noise band): {ratio(kinds['faster'], n)}   "
+                f"PASS and faster (every rewrite run beat every original run): {ratio(kinds['faster'], n)}   "
                 f"geometric mean speed-up of those: " + (f"{geo:.2f}x" if geo else "-")]
         fails = [r for r in issue_rows if r["rewrite"] == "fail"]
         if fails:

@@ -84,7 +84,10 @@ def report(results):
     if calls:
         lines.append(f"fastest timed call: {min(calls):.0f} ns = {min(calls) / 100:.0f} ticks of a 100 ns clock "
                      f"(resolution error <= {100 / min(calls) * 100:.2f}%)")
-    lines.append(f"current NOISE_BAND = {verify.NOISE_BAND}")
+    runs = [r for rows in results.values() for r in rows if "original_runs" in r]
+    if runs:
+        claimed = sum(verify.separation(r["original_runs"], r["rewrite_runs"]) != "same" for r in runs)
+        lines.append(f"verify.separation claims a difference in {claimed}/{len(runs)} identical-code trials")
     return "\n".join(lines)
 
 

@@ -39,8 +39,9 @@ def result(message, speedup=None, verdict=None):
     if verdict is None:
         verdict = "PASS" if message.startswith("PASS") else "FAIL"
     ns = 1e6 / speedup if speedup else None
+    direction = "same" if not speedup or 1 / 1.35 <= speedup <= 1.35 else "faster" if speedup > 1 else "slower"
     return {"original": {"status": "ran"}, "verdict": verdict, "message": message, "speedup": speedup,
-            "original_ns": 1e6 if speedup else None, "rewrite_ns": ns}
+            "original_ns": 1e6 if speedup else None, "rewrite_ns": ns, "direction": direction}
 
 
 def checker(*messages):

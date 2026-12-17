@@ -233,7 +233,7 @@ def test_memoising_by_address_gets_no_fake_speed_up():
                    "  return s;\n}\n")
     r = check(slow, memo)
     # caught either way: a stale hit on a reused address changes the checksum (FAIL), or no hit at all (honest time)
-    honest_pass = r["verdict"] == "PASS" and r["speedup"] is not None and r["speedup"] < verify.NOISE_BAND
+    honest_pass = r["verdict"] == "PASS" and (r["speedup"] is None or r["within_noise"])
     assert r["verdict"] == "FAIL" or honest_pass, r["message"]
 
 
@@ -494,3 +494,22 @@ def test_a_pinned_check_still_passes_and_records_the_core(monkeypatch):
     assert r["verdict"] == "PASS", r["message"]
     assert r["pinned_core"] == 0 and r["speedup"] > 1.5
     assert "-DPIN_CORE=0" in seen[0]  # the timed harness really was built with the pin
+
+
+@pytest.mark.parametrize("orig, new, expected", [
+    ([10, 11, 12, 13, 14], [5, 6, 7, 8, 9], "faster"),     # every rewrite run beats every original run
+    ([5, 6, 7, 8, 9], [10, 11, 12, 13, 14], "slower"),
+    ([10, 11, 12, 13, 14], [5, 6, 7, 8, 10.5], "same"),    # one overlapping run: no claim, however big the ratio
+    ([10, 11, 12], [1, 2, 3], "same"),                     # 3 rounds: 2/C(6,3) = 10% by chance, too often
+    ([10, 11, 12, 13], [1, 2, 3, 4], "faster"),            # 4 rounds: 2/C(8,4) = 2.9%
+])
+def test_separation_claims_only_when_no_run_overlaps(orig, new, expected):
+    """A direction needs at least MIN_CLAIM_ROUNDS runs each and no overlap between the two versions' runs."""
+    assert verify.separation(orig, new) == expected
+
+
+def test_a_real_speedup_is_separated():
+    """map vs flat array: every flat-array run beats every map run, so the direction is "faster" (identical code's
+    false-claim rate is measured by bench/aa_noise.py, not asserted here: by design it is 0.8%, not 0)."""
+    r = check(MAP_COUNT, FLAT_COUNT)
+    assert r["direction"] == "faster" and r["within_noise"] is False
