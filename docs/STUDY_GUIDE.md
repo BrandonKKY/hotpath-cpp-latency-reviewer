@@ -65,7 +65,7 @@ sequenceDiagram
 | 3. Model call | One HTTP POST to Ollama's `/api/chat` with a JSON Schema in `format`, `temperature` 0.0, `seed` 42 and `num_ctx` 16384. Every failure becomes a `ProviderError` with a sentence the user can act on. | `providers.py:ollama_ask`, `providers.py:ProviderError`, `providers.py:NUM_CTX` |
 | 4. Validate | The answer is parsed and checked field by field: status, a line inside the code, a `pattern_id` from the catalog, an impact level, non-empty text, and an unchanged signature. If anything is wrong, the errors (not the old answer) go back to the model for one retry. | `schema.py:validate_review`, `schema.py:REVIEW_SCHEMA`, `prompts.py:RETRY_PROMPT`, `reviewer.py:MAX_TRIES` |
 | 5. Ground | A finding is dropped if its quoted evidence isn't on the cited line (±1). It is also dropped if its pattern's keywords aren't there, e.g. `missing_reserve` with no `push_back` nearby. Dropped findings are still shown, labelled with why. | `schema.py:is_grounded`, `schema.py:gate_failure`, `reviewer.py:drop_reason` |
-| 6. Detectors | Plain-text rules for 11 patterns add findings the model missed. They pass through the same checks and are shown as "(rule)". | `detectors.py:detect`, `reviewer.py:detector_findings` |
+| 6. Detectors | Plain-text rules for 16 patterns add findings the model missed. They pass through the same checks and are shown as "(rule)". | `detectors.py:detect`, `reviewer.py:detector_findings` |
 | 7. Includes | A rewrite that dropped a top-level `#include` of the original gets it put back. That's a packaging slip, not a wrong fix. | `schema.py:with_original_includes` |
 | 8. Best of | If the review's rewrite isn't a measured win, up to 3 more are sampled (temperature 0.7, seeds 1-3). The run switches only to one that is correct **and** faster. | `agent.py:best_of`, `agent.py:sample_rewrites`, `agent.py:EXTRA_SAMPLES` |
 | 9. Check | Build, run, compare, time (section 2.3). | `verify.py:check`, `verify.py:bench_in` |
@@ -415,7 +415,7 @@ I measured first. I pasted the *correct* note into the prompt (perfect retrieval
 </details>
 
 <details><summary>12. Why have both detectors and the model?</summary>
-They fail differently. Detectors are fixed text rules: precise and repeatable, but only for 11 patterns. The model covers all 30 and explains, but misses and invents things. Detector findings go through the same grounding and gate checks, and duplicates of the model's findings are removed.
+They fail differently. Detectors are fixed text rules: precise and repeatable, but only for 16 patterns. The model covers all 30 and explains, but misses and invents things. Detector findings go through the same grounding and gate checks, and duplicates of the model's findings are removed.
 </details>
 
 <details><summary>13. Precision 81%: is that good?</summary>
