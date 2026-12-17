@@ -95,3 +95,30 @@ def test_allman_loop_body_is_checked():
     code = (HEAD + "  std::vector<uint64_t> out;\n  for (size_t i = 0; i < input.size(); ++i)\n  {\n"
             "    out.push_back(input[i] % input.size());\n  }\n  return out.size();\n}\n")
     assert {("missing_reserve", 5), ("expensive_division", 5)} <= ids(code)
+
+
+@pytest.mark.parametrize("body, pattern", [
+    ("  /* std::map<int, int> was here */\n", "node_container"),                        # block comment
+    ("  /* old code:\n     std::unordered_map<int, int> m;\n  */\n", "hash_map_misuse"),  # multi-line block comment
+    ("  const char* msg = \"use std::function<int()> here\";\n", "std_function_overhead"),  # string literal
+    ("  for (auto v : input) {\n    const std::string& k = names[v];\n  }\n", "heap_alloc_in_loop"),  # a reference
+    ("  for (auto v : input) {\n    std::vector<int>::iterator it = xs.begin();\n  }\n", "heap_alloc_in_loop"),  # iterator
+])
+def test_comments_strings_references_and_iterators_are_not_findings(body, pattern):
+    """The reviewer's probes: none of these allocate or use the pattern, so none is reported."""
+    assert pattern not in {pid for pid, _ in ids(HEAD + body + "  return 0;\n}\n")}
+
+
+def test_strip_non_code_keeps_line_numbers():
+    """A block comment over 3 lines leaves 3 lines, so findings after it keep their line numbers."""
+    from detectors import strip_non_code
+    code = "a;\n/* x\n y\n z */\nb; // c\ns = \"q\\\"r\";\n"
+    assert strip_non_code(code).split("\n") == ["a;", "    ", "  ", "     ", "b; ", 's = "";', ""]
+
+
+def test_reviewer_runs_detector_findings_through_the_evidence_and_keyword_checks():
+    """Every detector finding the review adds has passed drop_reason, the same check the model's findings get."""
+    from reviewer import detector_findings, drop_reason
+    code = HEAD + "  std::vector<uint64_t> out;\n  for (auto v : input) out.push_back(v % input.size());\n  return 0;\n}\n"
+    found = detector_findings(code, [])
+    assert found and all(drop_reason(f, code) == "" for f in found)

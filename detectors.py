@@ -5,7 +5,33 @@ import re
 from schema import CATALOG, code_only
 
 LOOP_HEAD = re.compile(r"\b(for|while)\s*\(")
-DECL = r"std::(?:vector|string|map|set|list|multimap|multiset|unordered_map|unordered_set|function)\b"
+# An owning container declared by value: `std::vector<int> tmp;` (not `std::string& k` or `std::vector<int>::iterator it`)
+DECL = (r"std::(?:vector|string|map|set|list|multimap|multiset|unordered_map|unordered_set|function)\b"
+        r"(?:\s*<[^;()&*]*>)?\s+\w+\s*(?:;|\(|\{|=)")
+
+
+def strip_non_code(code):
+    """Blank out comments and string/char literals (line breaks kept), so text inside them never counts as code."""
+    out, i, n = [], 0, len(code)
+    while i < n:
+        if code.startswith("//", i):
+            end = code.find("\n", i)
+            i = n if end < 0 else end
+        elif code.startswith("/*", i):
+            end = code.find("*/", i + 2)
+            end = n if end < 0 else end + 2
+            out.append("".join(ch if ch == "\n" else " " for ch in code[i:end]))  # keep the line count
+            i = end
+        elif code[i] in "\"'":
+            quote, j = code[i], i + 1
+            while j < n and code[j] not in (quote, "\n"):
+                j += 2 if code[j] == "\\" else 1  # skip an escaped character
+            out.append(quote + quote)
+            i = j + 1
+        else:
+            out.append(code[i])
+            i += 1
+    return "".join(out)
 
 
 def paren_end(code, start, depth=0):
@@ -82,9 +108,10 @@ def vector_names(text):
 def detect(code):
     """Return candidate findings [{"pattern_id", "line", "evidence"}] from fixed rules, one per pattern and line."""
     lines = code.splitlines()
-    codes = [code_only(line) for line in lines]
+    codes = strip_non_code(code).split("\n")[:len(lines)]  # same line numbers as lines; comments and strings gone
+    codes += [""] * (len(lines) - len(codes))
     text = "\n".join(codes)
-    in_loop = loop_lines(lines)
+    in_loop = loop_lines(codes)
     found = []
 
     def add(pid, n):
@@ -95,7 +122,7 @@ def detect(code):
     reserved = set(re.findall(r"(\w+)\s*\.\s*reserve\s*\(", text))
     constants = set(re.findall(r"\bconstexpr\s+[\w:]+\s+(\w+)\s*=", text)) | \
         set(re.findall(r"\bconst\s+[\w:]+\s+(\w+)\s*=\s*\d+\s*;", text))  # divisors the compiler knows
-    in_run = run_lines(lines)
+    in_run = run_lines(codes)
     vectors = vector_names(text)
     for n, c in enumerate(codes, start=1):
         loop = n in in_loop
@@ -118,7 +145,7 @@ def detect(code):
         m = re.search(r"\b(\w+)\s*\.\s*(?:push_back|emplace_back)\s*\(", c)
         if m and m.group(1) in vectors and m.group(1) not in reserved:
             add("missing_reserve", n)
-        if re.search(r"\bnew\s+\w|std::make_(?:shared|unique)\s*<|" + DECL + r"[^;(]*\s+\w+\s*(?:;|\(|\{|=)", c):
+        if re.search(r"\bnew\s+\w|std::make_(?:shared|unique)\s*<|" + DECL, c):
             add("heap_alloc_in_loop", n)
         divisors = re.findall(r"[%/]\s*([A-Za-z_]\w*)\b", c)
         if any(d not in constants for d in divisors):

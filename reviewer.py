@@ -25,9 +25,9 @@ def drop_reason(finding, code):
 
 
 def detector_findings(code, model_findings):
-    """Return the detectors' findings that the model didn't already report (same pattern within one line)."""
-    return [f for f in as_findings(detect(code))
-            if not any(m["pattern_id"] == f["pattern_id"] and abs(m["line"] - f["line"]) <= 1 for m in model_findings)]
+    """Return the detectors' findings that pass the same evidence and keyword checks as the model's, minus ones it reported."""
+    return [f for f in as_findings(detect(code)) if not drop_reason(f, code)
+            and not any(m["pattern_id"] == f["pattern_id"] and abs(m["line"] - f["line"]) <= 1 for m in model_findings)]
 
 
 def review_code(code, ask_fn=ollama_ask):
