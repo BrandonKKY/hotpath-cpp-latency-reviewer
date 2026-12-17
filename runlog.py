@@ -5,12 +5,16 @@ import os
 import time
 import uuid
 
+import providers
+import versions
+
 RUNS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "runs")
 
 
-def optimize_events(code, r):
-    """Turn optimize()'s result into a list of events: input, review, each sampled rewrite, each round, the decision."""
-    events = [{"step": "input", "code": code}]
+def optimize_events(code, r, replay_dir=""):
+    """Turn optimize()'s result into events: versions, input, review, each sampled rewrite, each round, the decision."""
+    model = r["review"]["model"] if r["review"] is not None else providers.OLLAMA_MODEL
+    events = [{"step": "versions", **versions.collect(model, replay_dir)}, {"step": "input", "code": code}]
     if r["review"] is not None:
         rv = r["review"]
         events.append({"step": "review", "model": rv["model"], "attempts": rv["attempts"],

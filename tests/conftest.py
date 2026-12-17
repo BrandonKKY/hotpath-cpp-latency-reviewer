@@ -5,6 +5,7 @@ import pytest
 
 import runlog
 import verify
+import versions
 
 
 @pytest.fixture(autouse=True)
@@ -17,3 +18,9 @@ def traces_in_tmp(tmp_path, monkeypatch):
 def sanitizers_off_by_default(monkeypatch):
     """Skip the WSL sanitizer stage in check(); a test that needs it sets verify.SANITIZE back to True."""
     monkeypatch.setattr(verify, "SANITIZE", False)
+
+
+@pytest.fixture(autouse=True)
+def no_digest_lookup(monkeypatch):
+    """Pin the model digest in traces so tests never ask Ollama's /api/tags."""
+    monkeypatch.setattr(versions, "digest_of", lambda model, replay_dir: "test-digest")
