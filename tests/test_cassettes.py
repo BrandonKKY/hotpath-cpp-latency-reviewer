@@ -142,7 +142,33 @@ def test_model_digest_is_none_when_ollama_is_off(monkeypatch):
     monkeypatch.setattr(cassettes.providers, "OLLAMA_HOST", "http://127.0.0.1:9")
     monkeypatch.setattr(cassettes, "_digests", {})
     assert cassettes.model_digest("nothing") is None
-    assert cassettes._digests == {"nothing": None}
+    assert cassettes._digests == {}  # a failure isn't cached: Ollama may start later
+
+
+def test_digest_is_looked_up_again_after_ollama_was_off(monkeypatch):
+    """Ollama down on the first lookup, up on the second: the second gets the real digest, not a cached None."""
+    import requests
+
+    class Tags:
+        """A /api/tags reply listing one model."""
+        def raise_for_status(self):
+            """Succeed like a 200 reply."""
+        def json(self):
+            """Return the model list."""
+            return {"models": [{"name": "m", "digest": "sha256:real"}]}
+
+    replies = [requests.exceptions.ConnectionError(), Tags()]
+
+    def get(*args, **kwargs):
+        """Fail the first time, answer the second."""
+        reply = replies.pop(0)
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
+    monkeypatch.setattr(cassettes, "_digests", {})
+    monkeypatch.setattr(cassettes.requests, "get", get)
+    assert cassettes.model_digest("m") is None
+    assert cassettes.model_digest("m") == "sha256:real"
 
 
 def test_optimize_replayed_twice_gives_the_same_findings_and_decision(tmp_path):

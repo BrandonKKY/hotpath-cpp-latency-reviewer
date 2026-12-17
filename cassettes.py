@@ -10,11 +10,11 @@ import providers
 from providers import ProviderError
 
 MODELS_FILE = "models.json"  # <folder>/models.json maps model name -> digest, so replay works with Ollama off
-_digests = {}  # model name -> digest (or None if Ollama couldn't say), looked up once per process
+_digests = {}  # model name -> digest, cached once found; a failed lookup is retried on the next call
 
 
 def model_digest(model):
-    """Return the model's digest from Ollama's /api/tags (cached per process), or None if Ollama can't say."""
+    """Return the model's digest from Ollama's /api/tags (cached once found), or None if Ollama can't say."""
     if model in _digests:
         return _digests[model]
     digest = None
@@ -27,7 +27,8 @@ def model_digest(model):
                 break
     except (requests.exceptions.RequestException, ValueError, AttributeError, TypeError):
         digest = None  # Ollama off or an odd reply: the caller falls back to the cassette folder's models.json
-    _digests[model] = digest
+    if digest is not None:  # caching None would key every later call on "unknown", even once Ollama is up
+        _digests[model] = digest
     return digest
 
 
