@@ -9,7 +9,7 @@ RUNS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "runs")
 
 
 def optimize_events(code, r):
-    """Turn optimize()'s result into a list of events: the input, the review, each checked rewrite, the decision."""
+    """Turn optimize()'s result into a list of events: input, review, each sampled rewrite, each round, the decision."""
     events = [{"step": "input", "code": code}]
     if r["review"] is not None:
         rv = r["review"]
@@ -19,6 +19,9 @@ def optimize_events(code, r):
                                     for f in rv["review"]["findings"]],
                        "dropped": [{"pattern_id": f["pattern_id"], "line": f["line"], "why": f["dropped_because"]}
                                    for f in rv["dropped"]]})
+    for n, x in enumerate(r.get("samples", []), start=1):
+        events.append({"step": "sample", "sample": n, "verdict": x["check"]["verdict"],
+                       "speedup": x["check"].get("speedup"), "message": x["check"]["message"], "rewrite": x["rewrite"]})
     for n, rnd in enumerate(r["rounds"], start=1):
         events.append({"step": "check", "round": n, "note": rnd["note"], "verdict": rnd["check"]["verdict"],
                        "speedup": rnd["check"].get("speedup"), "message": rnd["check"]["message"],

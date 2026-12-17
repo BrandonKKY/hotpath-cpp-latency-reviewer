@@ -50,3 +50,11 @@ def test_trace_on_another_drive_is_shown_in_full(monkeypatch):
     monkeypatch.setattr(app.os.path, "relpath", other_drive)
     out = run_optimize(CODE, ask_fn=fake_ask, check_fn=fake_check)
     assert "trace: `" in out[4] and os.path.join("runs", "") in out[4]
+
+
+def test_sampled_rewrites_appear_in_the_trace():
+    """Each sample best_of checked is a "sample" event between the review and round 1."""
+    r = {"review": None, "samples": [{"rewrite": "x", "check": {"verdict": "FAIL", "message": "FAIL: a"}}],
+         "rounds": [], "decision": "STOP", "reason": "r", "seconds": 1.0, "tokens_in": 1, "tokens_out": 1}
+    steps = [e["step"] for e in runlog.optimize_events("code", r)]
+    assert steps == ["input", "sample", "decision"]

@@ -6,7 +6,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from agent import MAX_FIXES, optimize  # noqa: E402
-from prompts import build_review_prompt  # noqa: E402
+from prompts import FIX_SYSTEM_PROMPT, build_review_prompt  # noqa: E402
 from providers import ProviderError, fake_ask  # noqa: E402
 
 CODE = "uint64_t run(const std::vector<uint64_t>& input) {\n  return input.size();\n}\n"
@@ -217,3 +217,20 @@ def test_sampled_rewrites_count_toward_the_tokens_used():
     review_only = fake_ask(build_review_prompt(CODE), schema={})
     r = optimize(CODE, ask, checker(same))
     assert r["tokens_in"] == review_only["tokens_in"] + 3000 and r["tokens_out"] == review_only["tokens_out"] + 300
+
+
+def test_every_checked_sample_is_recorded_and_a_fix_repeating_one_escalates():
+    """Samples that lost are kept in r["samples"]; a fix identical to one of them is caught as a repeat."""
+    ask_review = sampler(SIG + " { return 1; }", SIG + " { return 2; }", SIG + " { return 3; }")
+
+    def ask(prompt, **kwargs):
+        """Samples and review from sampler; the one fix repeats sample 2."""
+        if kwargs.get("system") != FIX_SYSTEM_PROMPT:
+            return ask_review(prompt, **kwargs)
+        return {"answer": json.dumps({"rewritten_code": SIG + " { return 2; }", "reason": "r"}), "finish": "stop",
+                "model": "s", "tokens_in": 1, "tokens_out": 1}
+
+    r = optimize(CODE, ask, checker("FAIL: different output on input n=1", "FAIL: a", "FAIL: b", "FAIL: c",
+                                    "FAIL: different output on input n=7"))
+    assert [x["check"]["message"] for x in r["samples"]] == ["FAIL: a", "FAIL: b", "FAIL: c"]
+    assert r["decision"] == "ESCALATE" and "already tried" in r["reason"]

@@ -49,11 +49,13 @@ def sample_rewrites(code, count, ask_fn):
 def best_of(code, rewrite, ask_fn, check_fn):
     """Check the rewrite; unless it is a win, check up to EXTRA_SAMPLES sampled ones and switch only to a win.
 
-    Returns {"rewrite", "result", "checked", "tokens_in", "tokens_out"} (tokens: the samples' only). A sample that
+    Returns {"rewrite", "result", "checked", "samples", "tokens_in", "tokens_out"}: samples is every sampled rewrite
+    checked, as {"rewrite", "check"}, and the tokens are the samples' only. A sample that
     merely passes doesn't replace the review's rewrite: the review's failure, fed back, is what got map_orderbook
     to 56x (a same-speed PASS would end the loop there).
     """
-    best = {"rewrite": rewrite, "result": check_fn(code, rewrite), "checked": 1, "tokens_in": 0, "tokens_out": 0}
+    best = {"rewrite": rewrite, "result": check_fn(code, rewrite), "checked": 1, "samples": [], "tokens_in": 0,
+            "tokens_out": 0}
     if is_win(best["result"]) or best["result"]["verdict"] is None:  # a win, or nothing the model can change
         return best
     samples, best["tokens_in"], best["tokens_out"] = sample_rewrites(code, EXTRA_SAMPLES, ask_fn)
@@ -62,6 +64,7 @@ def best_of(code, rewrite, ask_fn, check_fn):
             continue
         sample_result = check_fn(code, sample)
         best["checked"] += 1
+        best["samples"].append({"rewrite": sample, "check": sample_result})
         if is_win(sample_result):
             return {**best, "rewrite": sample, "result": sample_result}
     return best
@@ -70,7 +73,7 @@ def best_of(code, rewrite, ask_fn, check_fn):
 def optimize(code, ask_fn=ollama_ask, check_fn=verify.check):
     """Run review -> check -> fix up to MAX_FIXES times; return the decision, reason and every round (a ProviderError ends it with STOP)."""
     start = time.perf_counter()
-    out = {"decision": "STOP", "reason": "", "review": None, "rounds": [], "rewrite": None,
+    out = {"decision": "STOP", "reason": "", "review": None, "samples": [], "rounds": [], "rewrite": None,
            "tokens_in": 0, "tokens_out": 0, "seconds": 0.0}
 
     def finish(decision, reason):
@@ -87,7 +90,7 @@ def optimize(code, ask_fn=ollama_ask, check_fn=verify.check):
     if out["review"]["review"]["status"] != "ok" or not rewrite.strip():
         return finish("STOP", "The model returned no rewrite to check.")
 
-    note, seen, last_failure = "the review's rewrite", set(), None
+    note, last_failure = "the review's rewrite", None
     if out["review"]["includes_added"]:  # review_code already put them back; say so in round 1 like the fixes do
         note += f" ({len(out['review']['includes_added'])} #include put back from the original)"
     picked = best_of(code, rewrite, ask_fn, check_fn)
@@ -96,6 +99,8 @@ def optimize(code, ask_fn=ollama_ask, check_fn=verify.check):
     if picked["rewrite"] != rewrite:
         note = f"sampled rewrite {picked['checked'] - 1} of {EXTRA_SAMPLES} (the review's own wasn't correct and faster)"
     rewrite, first = picked["rewrite"], picked["result"]
+    out["samples"] = picked["samples"]
+    seen = {squash(x["rewrite"]) for x in picked["samples"] if x["rewrite"] != rewrite}  # a fix repeating one is a repeat
     for fix in range(MAX_FIXES + 1):
         result = first if fix == 0 else check_fn(code, rewrite)
         kind, failure = failure_of(result)

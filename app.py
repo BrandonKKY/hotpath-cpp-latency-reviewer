@@ -114,6 +114,9 @@ def format_check(r, findings=None):
 def format_rounds(r):
     """Describe the optimize decision and each checked rewrite as a Markdown list."""
     lines = [f"**Optimize: {r['decision']}.** {md_escape(r['reason'])}"]
+    if r.get("samples"):  # extra rewrites best_of built and timed before round 1
+        lines.append(f"Also checked {len(r['samples'])} sampled rewrite(s): "
+                     + "; ".join(md_escape(x["check"]["message"]) for x in r["samples"]))
     for n, rnd in enumerate(r["rounds"], start=1):
         lines.append(f"{n}. {md_escape(rnd['note'])}: {md_escape(rnd['failure'] or rnd['check']['message'])}")
     return "\n".join(lines)
