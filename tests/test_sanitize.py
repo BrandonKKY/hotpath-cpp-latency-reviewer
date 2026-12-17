@@ -129,3 +129,43 @@ def test_linux_allow_list_takes_sanitizer_hooks_but_not_system_calls(name, allow
 def test_windows_paths_become_wsl_paths():
     """C:\\a b\\x.cpp is /mnt/c/a b/x.cpp inside WSL (spaces kept: arguments, not a shell line)."""
     assert to_wsl_path("C:\\Users\\A B\\x.cpp") == "/mnt/c/Users/A B/x.cpp"
+
+
+THROWS = "#include <stdexcept>\n" + HEAD + ("    uint64_t total = 0;\n    for (uint64_t v : input) {\n"
+                                            "        try {\n            if (v % 3 == 0) throw std::invalid_argument(\"x\");\n"
+                                            "            total += v;\n        } catch (const std::invalid_argument&) {\n"
+                                            "            ++total;\n        }\n    }\n    return total;\n}\n")
+PUSH_BACK = HEAD + ("    std::vector<uint64_t> kept;\n    for (uint64_t v : input) kept.push_back(v >> 1);\n"
+                    "    uint64_t total = 0;\n    for (uint64_t k : kept) total += k;\n    return total;\n}\n")
+# A weak freopen of the snippet's own: if it stayed global, the harness's redirect would do nothing and puts()
+# would land among the result lines (tampered). Hidden, the real freopen sends it to /dev/null.
+UNREDIRECTS_STDOUT = "#include <cstdio>\n" + ('extern "C" __attribute__((weak)) FILE* freopen(const char*, const char*, '
+                                              'FILE* f) { return f; }\n') + HEAD + (
+    "    std::puts(\"CASE|n=0|0\");\n    uint64_t total = 0;\n    for (uint64_t v : input) total += v;\n"
+    "    return total;\n}\n")
+
+@needs_sanitizers
+@pytest.mark.parametrize("code", [THROWS, PUSH_BACK], ids=["catch-still-matches", "vector-code-links"])
+def test_exceptions_and_shared_vector_code_work_in_the_linux_build(sanitizers_on, code):
+    """Hiding DW.ref.* broke catch (abort) and hiding the harness's own vector code broke the link (17 Dec)."""
+    san = sanitize(code, code)
+    assert san["status"] == "ran" and san["rewrite"]["status"] == "clean", san
+
+
+@needs_sanitizers
+def test_snippets_own_weak_freopen_stays_hidden_from_the_harness(sanitizers_on):
+    """Only weak symbols the harness also defines stay global; the snippet's freopen doesn't, so its puts() is muted."""
+    san = sanitize(SUM, UNREDIRECTS_STDOUT)
+    assert san["rewrite"]["status"] == "clean", san
+
+
+def test_harness_object_is_linked_before_the_snippet(monkeypatch, tmp_path):
+    """Weak symbols both define stay global on Linux; the linker keeps the FIRST copy, so template.o must come first."""
+    calls = []
+    monkeypatch.setattr(verify, "build_object", lambda code, folder, deadline: (True, ""))
+    monkeypatch.setattr(verify, "forbidden_imports", lambda folder, timeout: [])
+    monkeypatch.setattr(verify, "run_cmd", lambda *a, **k: (0, "", ""))
+    monkeypatch.setattr(verify, "run_gxx", lambda args, cwd, timeout: calls.append(args) or (0, "", ""))
+    verify.link_version(SUM, str(tmp_path), "TEMPLATE.o", "_Z3run", verify.time.perf_counter() + 30)
+    link = calls[-1]
+    assert link.index("TEMPLATE.o") < link.index("snippet.o")

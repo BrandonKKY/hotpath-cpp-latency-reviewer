@@ -176,7 +176,7 @@ ALLOWED_PREFIXES = ("std::", "__gnu_cxx::", "__cxxabiv1::", "operator new", "ope
                     "__gxx_personality")
 ALLOWED_C = set("""memcpy memmove memset memcmp memchr strlen strcmp strncmp strchr strrchr strstr strcpy strncpy strcat
     strtol strtoll strtoul strtoull strtod strtof atoi atol atoll atof abs labs llabs qsort bsearch malloc calloc realloc
-    free abort rand srand isdigit isalpha isalnum isspace isupper islower toupper tolower printf puts putchar
+    free abort rand srand __errno_location isdigit isalpha isalnum isspace isupper islower toupper tolower printf puts putchar
     sprintf snprintf vsnprintf vsprintf sscanf fprintf fputs fputc fwrite fflush __acrt_iob_func _errno __stack_chk_fail
     __stack_chk_guard ___chkstk_ms sqrt sqrtf pow powf exp expf exp2 log logf log2 log10 sin cos tan asin acos atan
     atan2 sinh cosh tanh floor floorf ceil ceilf round roundf lround llround trunc fmod fmodf fabs hypot cbrt frexp
@@ -213,7 +213,8 @@ def forbidden_imports(folder, timeout):
     rc, out, _ = run_cmd([nm, "-C", "-u", "snippet.o"], folder, timeout)
     if rc != 0:
         return ["(nm couldn't read the object file, so the calls can't be checked)"]
-    names = {line.strip().removeprefix("U ").strip() for line in out.splitlines() if line.strip()}
+    # "U name" (undefined) or, on Linux, "w name"/"v name" (weak undefined): the letter isn't part of the name
+    names = {re.sub(r"^[UwvV]\s+", "", line.strip()) for line in out.splitlines() if line.strip()}
     return sorted(n for n in names if not is_allowed(n))
 
 
@@ -290,6 +291,24 @@ def build_version(code, folder, template_obj, run_symbol, timeout):
         return {"status": "timeout", "errors": f"Building took longer than {timeout} s and was stopped."}
 
 
+def shared_weak_symbols(folder, template_obj, deadline):
+    """On Linux (ELF), return snippet.o's weak symbols that must stay global for the link: DW.ref.* (how the
+    unwinder finds the personality routine and typeinfo; hidden, catch no longer matches) and weak definitions
+    the harness also has (std::vector<uint64_t> code). template.o is linked first, and the ELF linker keeps the
+    first copy of a weak COMDAT symbol, so for anything the harness calls out of line its own copy is used.
+    On Windows (PE/COFF) hiding them works, so nothing is kept (as before)."""
+    if os.name == "nt":
+        return []
+    nm = shutil.which("nm", path=os.path.dirname(shutil.which(GXX))) or "nm"
+    defined = {}
+    for name, obj in (("snippet", "snippet.o"), ("template", template_obj)):
+        rc, out, _ = run_cmd([nm, "--defined-only", obj], folder, max(0.1, deadline - time.perf_counter()))
+        fields = [line.split() for line in out.splitlines()] if rc == 0 else []
+        defined[name] = {f[2]: f[1] for f in fields if len(f) == 3}
+    weak = {s for s, kind in defined["snippet"].items() if kind in ("W", "V", "u")}
+    return sorted(s for s in weak if s.startswith("DW.ref.") or s in defined["template"])
+
+
 def link_version(code, folder, template_obj, run_symbol, deadline):
     """Compile, check calls, hide helper symbols and link one version into folder/bench.exe; return {"status", "errors"}."""
     ok, errors = build_object(code, folder, deadline)
@@ -301,7 +320,8 @@ def link_version(code, folder, template_obj, run_symbol, deadline):
                 ". Only computation is allowed (no shell, files, environment, threads or raw output)."}
     # Keep only run() global: a snippet that defines freopen, fflush, ... can't replace the harness's copies
     objcopy = shutil.which("objcopy", path=os.path.dirname(shutil.which(GXX))) or "objcopy"
-    rc, _, err = run_cmd([objcopy, f"--keep-global-symbol={run_symbol}", "snippet.o"], folder,
+    keep = [run_symbol, *shared_weak_symbols(folder, template_obj, deadline)]
+    rc, _, err = run_cmd([objcopy, *(f"--keep-global-symbol={k}" for k in keep), "snippet.o"], folder,
                          max(0.1, deadline - time.perf_counter()))
     if rc != 0:
         return {"status": "refused", "errors": "Not run: couldn't prepare the object file: " + trim_lines(err)}
