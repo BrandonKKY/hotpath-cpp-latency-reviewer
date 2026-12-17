@@ -1,0 +1,9 @@
+set tuning, paired by snippet:
+  expected issues: 0 newly found, 0 newly missed (exact McNemar p = 1.000)
+  false positives: 0 gone, 0 new (exact McNemar p = 1.000)
+  guard (newly missed <= 1 and new FP <= 1): holds
+set heldout, paired by snippet:
+  expected issues: 2 newly found, 0 newly missed (exact McNemar p = 0.500)
+  false positives: 0 gone, 0 new (exact McNemar p = 1.000)
+    newly found: p01_float_vwap/float_double_mixing, p04_virtual_pricer/compile_time_dispatch
+  guard (newly missed <= 1 and new FP <= 1): holds
