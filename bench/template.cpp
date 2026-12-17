@@ -27,10 +27,54 @@ static const char* NULL_DEVICE = "/dev/null";
 #ifndef REPS
 #define REPS 15
 #endif
+#ifndef GEN_CASES
+#define GEN_CASES 100
+#endif
+#ifndef GEN_SEED
+#define GEN_SEED 1
+#endif
 
 uint64_t run(const std::vector<uint64_t>& input);  // defined by the snippet
 
 static const uint64_t MAX_VALUE = (1ULL << 32) - 1;  // inputs are in [0, 2^32)
+
+// splitmix64: a tiny generator whose output is the same on every compiler (std distributions aren't).
+static uint64_t mix(uint64_t& state) {
+    uint64_t z = (state += 0x9E3779B97F4A7C15ULL);
+    z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ULL;
+    z = (z ^ (z >> 27)) * 0x94D049BB133111EBULL;
+    return z ^ (z >> 31);
+}
+
+// Generated input number k (property-based): its size and value profile come from GEN_SEED and k, so verify.py
+// can name the profile and rebuild the same input to shrink a failure. Values stay in [0, 2^32) like the others.
+static std::vector<uint64_t> gen_input(uint64_t k, int* profile_out) {
+    uint64_t state = GEN_SEED * 0x100000001B3ULL + k;
+    const uint64_t pick = mix(state) % 10;
+    const size_t n = pick == 0 ? 0 : pick == 1 ? 1 : pick == 2 ? 2 + mix(state) % 2
+                   : pick <= 5 ? 4 + mix(state) % 61 : pick <= 8 ? 65 + mix(state) % 960 : 1025 + mix(state) % 3072;
+    const int profile = static_cast<int>(mix(state) % 10);
+    const uint64_t one = mix(state) & MAX_VALUE;
+    std::vector<uint64_t> v(n);
+    for (size_t i = 0; i < n; ++i) {
+        const uint64_t r = mix(state);
+        switch (profile) {
+            case 0: v[i] = r & MAX_VALUE; break;                          // uniform
+            case 1: v[i] = r % 16; break;                                 // small values, many repeats
+            case 2: v[i] = MAX_VALUE - r % 16; break;                     // near the largest value
+            case 3: v[i] = one; break;                                    // all equal
+            case 4: case 5: v[i] = r & MAX_VALUE; break;                  // sorted / reverse-sorted below
+            case 6: v[i] = (i % 2) ? MAX_VALUE : 0; break;                // alternating extremes
+            case 7: v[i] = 1ULL << (r % 32); break;                       // powers of two
+            case 8: v[i] = (r % 16 == 0) ? (r >> 8) & MAX_VALUE : 0; break;  // mostly zero, rare spikes
+            default: v[i] = (i > 0 && r % 2) ? v[i - 1] : r & MAX_VALUE;   // runs of repeats
+        }
+    }
+    if (profile == 4) std::sort(v.begin(), v.end());
+    if (profile == 5) std::sort(v.rbegin(), v.rend());
+    *profile_out = profile;
+    return v;
+}
 
 // Runs run() on one input and prints START before and CASE after, so a crash shows which input caused it.
 static uint64_t run_case(FILE* results, const char* name, const std::vector<uint64_t>& input) {
@@ -64,6 +108,14 @@ int main() {
     run_case(results, "all-equal", std::vector<uint64_t>(1000, 123456789));
     run_case(results, "all-max", std::vector<uint64_t>(1000, MAX_VALUE));
     run_case(results, "duplicates", random_input(1000, 0, 7, 102));  // values 0..7 only
+
+    // Property-based inputs: GEN_CASES generated ones, a new GEN_SEED per check (verify.py records it).
+    for (uint64_t k = 0; k < GEN_CASES; ++k) {
+        int profile = 0;
+        char gen_name[32];
+        std::snprintf(gen_name, sizeof gen_name, "gen-%llu", static_cast<unsigned long long>(k));
+        run_case(results, gen_name, gen_input(k, &profile));
+    }
 
     // Every timed call (1 warm-up + REPS) gets its own input, all alive at once so no two share an address,
     // and every result goes into a checksum (verify.py compares it). A run() that caches answers by size,

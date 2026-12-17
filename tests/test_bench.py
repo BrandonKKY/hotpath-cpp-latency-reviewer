@@ -44,7 +44,7 @@ def test_same_code_twice_passes():
     assert r["verdict"] == "PASS", r["message"]
     assert r["first_diff"] is None
     assert 0.5 < r["speedup"] < 2
-    assert len(r["original"]["cases"]) == len(r["rewrite"]["cases"]) == len(verify.CASE_NAMES) == 10
+    assert len(r["original"]["cases"]) == len(r["rewrite"]["cases"]) == len(verify.CASE_NAMES) == 10 + verify.GEN_CASES
 
 
 def test_different_output_fails_and_names_the_case():
@@ -384,3 +384,31 @@ def test_rewrite_wrong_only_on_an_edge_input_fails_naming_it(rewrite, name):
     """Edge inputs (refinement step 2): a bug random data never hits is caught and the input is named."""
     r = check(SUM, rewrite)
     assert r["verdict"] == "FAIL" and r["first_diff"] == name and f"input {name}" in r["message"]
+
+
+# Wrong only for 2..6 elements: none of the fixed inputs has that size (0, 1, 7, 1000, 65536)
+SUM_WRONG_FOR_2_TO_6 = HEAD + ("uint64_t run(const std::vector<uint64_t>& input) {\n  uint64_t s = 0;\n"
+                               "  for (auto v : input) s += v;\n"
+                               "  return (input.size() >= 2 && input.size() <= 6) ? s + 1 : s;\n}\n")
+
+
+def test_bug_no_fixed_input_reaches_is_found_by_the_generated_inputs():
+    """The 10 fixed inputs pass this rewrite; the generated ones (about 11% have 2..6 elements) catch it, with the seed."""
+    r = check(SUM, SUM_WRONG_FOR_2_TO_6)
+    assert r["verdict"] == "FAIL" and r["first_diff"].startswith("gen-"), r["message"]
+    assert f"seed {r['gen_seed']}" in r["message"]
+
+
+def test_same_seed_gives_the_same_generated_inputs():
+    """Recording the seed is enough to reproduce a check: the same seed gives the same result on every input."""
+    a, b = check(MAP_COUNT, MAP_COUNT, gen_seed=12345), check(MAP_COUNT, MAP_COUNT, gen_seed=12345)
+    assert a["gen_seed"] == b["gen_seed"] == 12345 and a["original"]["cases"] == b["original"]["cases"]
+    c = check(MAP_COUNT, MAP_COUNT, gen_seed=54321)
+    assert dict(c["original"]["cases"])["n=7"] == dict(a["original"]["cases"])["n=7"]  # fixed inputs don't move
+    assert [v for k, v in c["original"]["cases"] if k.startswith("gen-")] != \
+           [v for k, v in a["original"]["cases"] if k.startswith("gen-")]
+
+
+def test_a_new_seed_is_drawn_for_each_check():
+    """Without gen_seed every check draws its own, so a rewrite can't be tuned to one fixed set of inputs."""
+    assert check(SUM, SUM)["gen_seed"] != check(SUM, SUM)["gen_seed"]

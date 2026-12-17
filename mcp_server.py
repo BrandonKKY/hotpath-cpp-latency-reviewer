@@ -18,7 +18,7 @@ server = FastMCP("hotpath")
 
 @server.tool()
 async def compile_and_bench(original: str, rewrite: str) -> dict:
-    """Build both versions of `uint64_t run(const std::vector<uint64_t>& input)` with g++ -O2, run them on the same 10 inputs, compare outputs and time them."""
+    """Build both versions of `uint64_t run(const std::vector<uint64_t>& input)` with g++ -O2, run them on the same 10 fixed and 100 generated inputs, compare outputs and time them."""
     # On a worker thread: the build and bench take seconds, and the server must keep answering pings and cancels.
     r = await asyncio.to_thread(verify.check, original, rewrite)  # never raises: problems come back in "message"
     return {"verdict": r["verdict"], "message": r["message"], "speedup": r["speedup"],

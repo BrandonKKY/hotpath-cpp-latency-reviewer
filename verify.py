@@ -3,6 +3,7 @@
 import functools
 import json
 import os
+import random
 import re
 import shutil
 import signal
@@ -162,8 +163,11 @@ TEMPLATE = os.path.join(ROOT, "bench", "template.cpp")  # trusted harness with m
 BENCH_INCLUDE = os.path.join(ROOT, "patterns")  # bench.hpp: random_input, median_ns, do_not_optimize
 TIME_N = 65536  # timed input size: ~3 ms (map demo) to ~18 ms (stringstream demo) per call on Brandon's PC
 REPS = 15  # median of 15 calls per run
-CASE_NAMES = ["n=0", "n=1", "n=7", "n=1000", "sorted", "reverse-sorted", "all-equal", "all-max", "duplicates",
-              f"n={TIME_N}"]  # the harness's inputs, in order (bench/template.cpp)
+FIXED_CASES = ["n=0", "n=1", "n=7", "n=1000", "sorted", "reverse-sorted", "all-equal", "all-max", "duplicates"]
+GEN_CASES = 100  # property-based inputs per check: sizes 0..4096 in 10 value profiles, from a new seed each check
+GEN_PROFILES = ["uniform", "small values", "near max", "all equal", "sorted", "reverse-sorted", "alternating 0/max",
+                "powers of two", "mostly zero", "runs of repeats"]  # bench/template.cpp gen_input, same order
+CASE_NAMES = FIXED_CASES + [f"gen-{k}" for k in range(GEN_CASES)] + [f"n={TIME_N}"]  # the harness's inputs, in order
 BENCH_ROUNDS = 5  # runs per version, alternating; the best median is kept (best-of-1 was up to 1.29x apart)
 NOISE_BAND = 1.35  # identical code measured up to 1.31x apart (30 trials), so less than 1.35x is "within noise"
 MIN_TIMED_NS = 10_000  # below 10 us per call the 100 ns clock tick makes a ratio meaningless
@@ -351,8 +355,9 @@ def run_once(folder, timeout):
     return (*parse_run(proc.returncode, out), time.perf_counter() - start)
 
 
-def check(original, rewrite, timeout=COMPILE_TIMEOUT_S, run_timeout=RUN_TIMEOUT_S):
-    """Build (timeout s per version), run, compare and time both versions; return a dict for the page; never raises."""
+def check(original, rewrite, timeout=COMPILE_TIMEOUT_S, run_timeout=RUN_TIMEOUT_S, gen_seed=None):
+    """Build (timeout s per version), run, compare and time both versions; return a dict for the page; never raises.
+    gen_seed picks the generated inputs (a new random one if None; the result's "gen_seed" says which, to reproduce)."""
     start = time.perf_counter()
     result = {"original": {"status": "no_code", "errors": ""}, "rewrite": {"status": "no_code", "errors": ""},
               "verdict": None, "first_diff": None, "original_ns": None, "rewrite_ns": None, "speedup": None,
@@ -362,6 +367,7 @@ def check(original, rewrite, timeout=COMPILE_TIMEOUT_S, run_timeout=RUN_TIMEOUT_
         return result
     try:
         with tempfile.TemporaryDirectory(prefix="hotpath_", ignore_cleanup_errors=True) as root:
+            result["gen_seed"] = random.SystemRandom().randrange(1, 2 ** 32) if gen_seed is None else gen_seed
             result["message"] = bench_in(root, original, rewrite, result, timeout, run_timeout)
     except subprocess.TimeoutExpired:
         result["message"] = f"g++ timed out after {timeout} s and was stopped."
@@ -374,7 +380,7 @@ def check(original, rewrite, timeout=COMPILE_TIMEOUT_S, run_timeout=RUN_TIMEOUT_
 def build_harness(root, timeout, defines=()):
     """Compile bench/template.cpp into root/template.o; return (template_obj, run_symbol, error message or "")."""
     template_obj = os.path.join(root, "template.o")
-    rc, _, err = run_gxx([*CXX_FLAGS, "-I", BENCH_INCLUDE, f"-DTIME_N={TIME_N}", f"-DREPS={REPS}", *defines, "-c",
+    rc, _, err = run_gxx([*CXX_FLAGS, "-I", BENCH_INCLUDE, f"-DTIME_N={TIME_N}", f"-DREPS={REPS}", f"-DGEN_CASES={GEN_CASES}", *defines, "-c",
                           TEMPLATE, "-o", template_obj], root, timeout)
     if rc != 0:
         return template_obj, "", "The harness bench/template.cpp didn't compile:\n" + trim_lines(err)
@@ -389,7 +395,7 @@ def build_harness(root, timeout, defines=()):
 
 def bench_in(root, original, rewrite, result, timeout, run_timeout):
     """Do the work of check() inside the temp folder root, filling result; return the summary message."""
-    template_obj, run_symbol, error = build_harness(root, timeout)
+    template_obj, run_symbol, error = build_harness(root, timeout, [f"-DGEN_SEED={result['gen_seed']}"])
     if error:
         return error
     folders = {}
@@ -421,17 +427,19 @@ def bench_in(root, original, rewrite, result, timeout, run_timeout):
     for name in CASE_NAMES:
         if o_cases[name] != n_cases[name]:
             result.update(verdict="FAIL", first_diff=name)
-            return f"FAIL: different output on input {name} (original {o_cases[name]}, rewrite {n_cases[name]})."
+            where = f" (generated, seed {result['gen_seed']})" if name.startswith("gen-") else ""
+            return f"FAIL: different output on input {name}{where} (original {o_cases[name]}, rewrite {n_cases[name]})."
     if o_sum != n_sum:
         result.update(verdict="FAIL", first_diff="timed inputs")
         return "FAIL: different output on the timed inputs (same size, other seeds), e.g. a cached answer."
-    result["sanitizers"] = sanitize(original, rewrite)  # same output isn't enough: UB can match by luck
+    result["sanitizers"] = sanitize(original, rewrite, result["gen_seed"])  # same output isn't enough: UB can match by luck
     fail, sanitizer_note = sanitize_verdict(result["sanitizers"])
     if fail:
         result.update(verdict="FAIL", first_diff="sanitizers")
         return fail
     result["verdict"] = "PASS"
-    message = f"PASS: same output on all {len(CASE_NAMES)} inputs and the timed inputs." + sanitizer_note
+    message = (f"PASS: same output on all {len(FIXED_CASES) + 1} fixed and {GEN_CASES} generated inputs "
+               f"(seed {result['gen_seed']}) and the timed inputs." + sanitizer_note)
     budget_end = time.perf_counter() + run_timeout / 2
     rounds, incomplete = 1, ""
     while rounds < BENCH_ROUNDS and not incomplete and time.perf_counter() + o_sec + n_sec < budget_end:
@@ -495,13 +503,13 @@ def sanitize_version(code, folder, template_obj, run_symbol, timeout):
     return {"status": "clean" if status == "ran" else status, "report": detail}
 
 
-def sanitize_here(original, rewrite, timeout=SANITIZE_TIMEOUT_S):
+def sanitize_here(original, rewrite, gen_seed=1, timeout=SANITIZE_TIMEOUT_S):
     """Run the sanitizer stage with this machine's g++ (Linux); return {"status": "ran", "original", "rewrite"}."""
     global CXX_FLAGS
     CXX_FLAGS = SANITIZE_CXX_FLAGS  # this process does only the sanitizer stage (it is started for it)
     deadline = time.perf_counter() + timeout
     with tempfile.TemporaryDirectory(prefix="hotpath_san_") as root:
-        template_obj, run_symbol, error = build_harness(root, timeout, ["-DHOTPATH_SANITIZE"])
+        template_obj, run_symbol, error = build_harness(root, timeout, ["-DHOTPATH_SANITIZE", f"-DGEN_SEED={int(gen_seed)}"])
         if error:
             return {"status": "skipped", "reason": error}
         out = {"status": "ran"}
@@ -519,7 +527,7 @@ def to_wsl_path(path):
     return f"/mnt/{path[0].lower()}{path[2:]}" if re.match(r"^[A-Za-z]:/", path) else path
 
 
-def sanitize(original, rewrite, timeout=SANITIZE_TIMEOUT_S):
+def sanitize(original, rewrite, gen_seed=1, timeout=SANITIZE_TIMEOUT_S):
     """Run the sanitizer stage (in WSL on Windows); return its result, or {"status": "skipped", "reason"}; never raises."""
     if not SANITIZE:
         return {"status": "skipped", "reason": "turned off (HOTPATH_SANITIZE=0)"}
@@ -537,7 +545,7 @@ def sanitize(original, rewrite, timeout=SANITIZE_TIMEOUT_S):
                 with open(paths[-1], "w", encoding="utf-8", errors="replace", newline="\n") as f:
                     f.write(code)
             args = [to_wsl_path(p) for p in paths] if os.name == "nt" else paths
-            rc, out, err = run_cmd([*prefix, script, "--sanitize-json", *args], tmp, timeout)
+            rc, out, err = run_cmd([*prefix, script, "--sanitize-json", *args, str(int(gen_seed))], tmp, timeout)
     except subprocess.TimeoutExpired:
         return {"status": "skipped", "reason": f"the sanitizer stage took longer than {timeout} s"}
     except OSError as e:
@@ -569,13 +577,13 @@ def sanitize_verdict(san):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) == 4 and sys.argv[1] == "--sanitize-json":  # started by sanitize(): one JSON line out
+    if len(sys.argv) == 5 and sys.argv[1] == "--sanitize-json":  # started by sanitize(): one JSON line out
         try:
             sources = []
-            for p in sys.argv[2:]:
+            for p in sys.argv[2:4]:
                 with open(p, encoding="utf-8") as f:
                     sources.append(f.read())
-            print(json.dumps(sanitize_here(*sources)))
+            print(json.dumps(sanitize_here(*sources, gen_seed=int(sys.argv[4]))))
         except Exception as e:  # sanitize() reads only the last line; this must always be JSON
             print(json.dumps({"status": "skipped", "reason": f"{type(e).__name__}: {e}"}))
         sys.exit(0)
