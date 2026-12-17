@@ -39,11 +39,13 @@ def band(spreads, q=95):
 
 
 def one_trial(code):
-    """Check code against itself; return {estimator: ratio}, or None if it didn't PASS with a time."""
+    """Check code against itself; return {estimator: ratio, per-run medians}, or None if it didn't PASS with a time."""
     r = verify.check(code, code)
     if r["verdict"] != "PASS" or not r["speedup"]:
         return None
-    return {name: f(r) for name, f in ESTIMATORS.items()} | {"min_call_ns": min(r["original"]["samples"])}
+    return {name: f(r) for name, f in ESTIMATORS.items()} | {"min_call_ns": min(r["original"]["samples"]),
+                                                             "original_runs": r["original"]["times"],
+                                                             "rewrite_runs": r["rewrite"]["times"]}  # per-run medians
 
 
 def run(trials, snippets):
