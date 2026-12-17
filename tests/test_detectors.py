@@ -202,9 +202,35 @@ def test_logging_look_alikes_are_not_found(body):
 
 @pytest.mark.parametrize("body, pattern", [
     ("  for (auto v : input) {\n    std::cout << v << '\\n';\n  }\n", "logging_on_hot_path"),
+    ("  for (auto v : input) total += v + static_cast<uint64_t>(time(nullptr));\n", "syscall_on_hot_path"),
 ])
 def test_new_rules_pass_the_reviewers_evidence_and_keyword_checks(body, pattern):
     """Each newer rule's finding survives drop_reason (grounded quote, its catalog gate), so the review keeps it."""
     from reviewer import detector_findings
     code = HEAD + "  uint64_t total = 0;\n" + body + "  return total;\n}\n"
     assert pattern in {f["pattern_id"] for f in detector_findings(code, [])}
+
+
+@pytest.mark.parametrize("body, line", [
+    ("  for (auto v : input) {\n    auto t = std::chrono::steady_clock::now();\n    total += v + t.time_since_epoch().count();\n  }\n", 4),
+    ("  for (auto v : input) total += v + static_cast<uint64_t>(time(nullptr));\n", 3),        # time() per element
+    ("  for (auto v : input) {\n    if (std::getenv(\"DEBUG\")) total += v;\n  }\n", 4),          # getenv per element
+    ("  for (auto v : input) {\n    total += v;\n    std::this_thread::yield();\n  }\n", 5),      # yield per element
+])
+def test_clock_and_os_calls_in_a_loop_are_found(body, line):
+    """now(), time(), getenv() and sleep/yield in the loop: the syscall_on_hot_path line is reported."""
+    assert found_in(body, "syscall_on_hot_path") == {line}
+
+
+@pytest.mark.parametrize("body", [
+    "  auto start = std::chrono::steady_clock::now();\n  for (auto v : input) total += v;\n"
+    "  total += (std::chrono::steady_clock::now() - start).count();\n",                        # once, around the loop
+    "  for (auto v : input) {\n    total += v; // time(nullptr) was here\n  }\n",                # in a comment
+    "  for (auto v : input) total += v + my_time(v) + clock_ticks + order.time();\n",            # similar names, a member
+    "  for (auto v : input) total += v + lifetime(v) + runtime_ns;\n",                          # names ending in time
+    "  for (size_t i = 0; i < input.size(); ++i) {\n    if ((i & 1023) == 0) stamp = time(nullptr);\n"
+    "    total += input[i] + stamp;\n  }\n",                                                     # sampled every 1024
+])
+def test_clock_and_os_call_look_alikes_are_not_found(body):
+    """Adversarial: a clock read outside the loop, in a comment, a similar or member name, or a sampled read."""
+    assert found_in(body, "syscall_on_hot_path", prelude="static uint64_t stamp = 0;\n") == set()

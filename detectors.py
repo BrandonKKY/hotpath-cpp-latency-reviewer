@@ -23,7 +23,11 @@ COMPILE_TIME = {"sizeof", "alignof", "static_cast"}
 BARE = r"(?<![\w.:>])(?:std::)?"
 LOGGING = re.compile(r"\bstd::(?:cout|cerr|clog|endl|print|println)\b|" + BARE + r"(?:printf|fprintf|puts|fputs|perror)\s*\(|"
                      r"(?<![\w.:>])(?:cout|cerr|clog)\s*<<")
-COLD_MARK = re.compile(r"\[\[unlikely\]\]|__builtin_expect|\bunlikely\s*\(")
+SYSCALL = re.compile(r"\b\w+_clock::now\s*\(|std::this_thread::(?:sleep_for|sleep_until|yield)\b|" + BARE +
+                     r"(?:time|clock|gettimeofday|clock_gettime|getenv|secure_getenv|sleep|usleep|nanosleep|sched_yield"
+                     r"|fopen|fwrite|fflush|fclose)\s*\(")
+# Marked rare, or sampled: `if ((i & 1023) == 0)` / `if (n % 64 == 0)` runs once every so many elements.
+COLD_MARK = re.compile(r"\[\[unlikely\]\]|__builtin_expect|\bunlikely\s*\(|\bif\s*\(.*[%&][^=]*==\s*0\s*\)")
 EXITS = re.compile(r"\b(?:return|break|throw|abort|exit|std::terminate)\b")
 
 
@@ -123,7 +127,7 @@ def run_lines(lines):
 
 
 def cold(codes, n, in_loop):
-    """Return True if line n runs at most once or rarely: it or the line before is marked unlikely, or it exits the loop."""
+    """Return True if line n runs at most once or rarely: it or the line before is marked unlikely or sampled, or it exits."""
     before = codes[n - 2] if n >= 2 else ""
     after = codes[n] if n < len(codes) and n + 1 in in_loop else ""  # the next statement of the same loop body
     return bool(COLD_MARK.search(codes[n - 1]) or COLD_MARK.search(before)
@@ -186,6 +190,8 @@ def detect(code):
             add("string_building", n)
         if LOGGING.search(c) and not cold(codes, n, in_loop):
             add("logging_on_hot_path", n)  # output per element; an error path that exits or is marked cold is skipped
+        if SYSCALL.search(c) and not cold(codes, n, in_loop):
+            add("syscall_on_hot_path", n)  # a clock read, getenv, sleep/yield or file call per element
     return found
 
 

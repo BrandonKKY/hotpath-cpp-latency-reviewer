@@ -417,7 +417,21 @@
       "caveat": "rdtsc needs a constant, invariant TSC and calibration. Review-only: the run() harness can't measure system effects.",
       "benchmark": null,
       "category": "concurrency",
-      "source": "hotpath"
+      "source": "hotpath",
+      "gate": {
+        "near": [
+          "now(",
+          "time",
+          "clock",
+          "getenv",
+          "sleep",
+          "yield",
+          "fopen",
+          "fwrite",
+          "fflush",
+          "fclose"
+        ]
+      }
     },
     {
       "id": "expensive_division",
