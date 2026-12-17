@@ -10,6 +10,11 @@ DECL = (r"std::(?:vector|string|map|set|list|multimap|multiset|unordered_map|uno
         r"(?:\s*<[^;()&*]*>)?\s+\w+\s*(?:;|\(|\{|=)")
 
 
+# A std::vector / std::string parameter taken by value, first or later, nested template args allowed;
+# `const std::vector<T>& v` and `for (std::string s : xs)` don't match.
+BY_VALUE = re.compile(r"[(,]\s*(?:const\s+)?std::(?:vector|string)\b(?:\s*<.*?>)?\s+\w+\s*[,)]")
+
+
 def strip_non_code(code):
     """Blank out comments and string/char literals (line breaks kept), so text inside them never counts as code."""
     out, i, n = [], 0, len(code)
@@ -143,8 +148,8 @@ def detect(code):
             add("exceptions_on_hot_path", n)  # in a loop, or in a helper (called per element); not a one-off check
         if re.search(r"std::shared_ptr\s*<[^>]*>\s+\w+\s*[,)]", c):
             add("shared_ptr_copy", n)  # shared_ptr parameter taken by value
-        if re.search(r"\(\s*(?:const\s+)?" + r"std::(?:vector|string)\b[^&,)]*\s+\w+\s*[,)]", c) and "run(" not in c:
-            add("copy_by_value", n)  # vector/string parameter by value
+        if BY_VALUE.search(c) and not re.search(r"\brun\s*\(", c):
+            add("copy_by_value", n)  # vector/string parameter by value, in any position
         if not loop:
             continue
         m = re.search(r"\b(\w+)\s*\.\s*(?:push_back|emplace_back)\s*\(", c)

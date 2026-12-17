@@ -139,3 +139,19 @@ def test_run_lines_handle_a_brace_on_the_next_line():
     from detectors import run_lines
     lines = ["uint64_t run(const std::vector<uint64_t>& input)", "{", "  return 0;", "}", "int after() { return 1; }"]
     assert run_lines(lines) == {1, 2, 3, 4}
+
+
+@pytest.mark.parametrize("signature, found", [
+    ("static uint64_t f(int k, std::string s) { return k + s.size(); }", True),            # later parameter
+    ("static void g(std::vector<std::pair<int, int>> v) { (void)v; }", True),               # comma in the template
+    ("static uint64_t h(const std::vector<uint64_t>& v, size_t i) { return v[i]; }", False),  # by reference
+    ("static uint64_t c(int k) { uint64_t t = 0; for (std::string s : names) t += k; return t; }", False),  # range-for
+])
+def test_copy_by_value_in_any_parameter_position(signature, found):
+    """The reviewer's probes: a by-value vector/string parameter anywhere in the list, and only that."""
+    assert (("copy_by_value", 1) in ids(signature + "\n")) == found
+
+
+def test_run_with_a_space_before_the_paren_is_not_a_copy():
+    """`run (std::vector<uint64_t> input)` is the harness's entry point, written with a space: not reported."""
+    assert "copy_by_value" not in {pid for pid, _ in ids("uint64_t run (std::vector<uint64_t> input) { return 0; }\n")}
