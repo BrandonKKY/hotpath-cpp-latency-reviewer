@@ -11,6 +11,7 @@ import requests
 import providers
 from providers import ProviderError
 
+ROOT = os.path.dirname(os.path.abspath(__file__))  # relative cassette folders are under the repo, like runs/
 MODELS_FILE = "models.json"  # <folder>/models.json maps model name -> digest, so replay works with Ollama off
 _models_lock = threading.Lock()  # Review and Optimize run on separate Gradio threads; models.json is shared
 _digests = {}  # model name -> digest, cached once found; a failed lookup is retried on the next call
@@ -142,6 +143,8 @@ def from_env(ask_fn, environ=None):
     """
     env = os.environ if environ is None else environ
     replay, record = env.get("HOTPATH_REPLAY", "").strip(), env.get("HOTPATH_RECORD", "").strip()
+    # .env is found from any folder, so anchor a relative path on the repo, not on wherever the app was started
+    replay, record = [os.path.join(ROOT, p) if p and not os.path.isabs(p) else p for p in (replay, record)]
     if replay:
         return wrap(ask_fn, replay, "replay"), "replay", replay
     if record:

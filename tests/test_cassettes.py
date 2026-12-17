@@ -133,7 +133,7 @@ def test_from_env_picks_replay_over_record(tmp_path):
     """HOTPATH_REPLAY wins if both are set (safer: never calls the model); neither leaves ask_fn as is."""
     _, mode, folder = cassettes.from_env(fake_ask, {"HOTPATH_REPLAY": str(tmp_path), "HOTPATH_RECORD": "other"})
     assert (mode, folder) == ("replay", str(tmp_path))
-    assert cassettes.from_env(fake_ask, {"HOTPATH_RECORD": "r"})[1:] == ("record", "r")
+    assert cassettes.from_env(fake_ask, {"HOTPATH_RECORD": "r"})[1:] == ("record", os.path.join(cassettes.ROOT, "r"))
     assert cassettes.from_env(fake_ask, {}) == (fake_ask, "", "")
 
 
@@ -226,3 +226,10 @@ def test_a_changed_context_window_is_a_miss(tmp_path, monkeypatch):
     monkeypatch.setattr(cassettes.providers, "NUM_CTX", 4096)
     with pytest.raises(ProviderError, match="no recorded answer"):
         replayer(tmp_path)("p", **CALL)
+
+
+def test_relative_cassette_folder_is_under_the_repo_wherever_the_app_starts(tmp_path, monkeypatch):
+    """HOTPATH_REPLAY=cassettes/demo means the repo's folder even when started from another folder."""
+    monkeypatch.chdir(tmp_path)
+    _, _, folder = cassettes.from_env(fake_ask, {"HOTPATH_REPLAY": os.path.join("cassettes", "demo")})
+    assert folder == os.path.join(cassettes.ROOT, "cassettes", "demo")
