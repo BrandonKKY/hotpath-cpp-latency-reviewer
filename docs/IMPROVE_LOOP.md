@@ -7,8 +7,8 @@ One round = one improvement, judged by numbers, on branch `work/improve-loop`.
 2. Prototype first if an experiment can settle a choice (as the keyword gate was: replay real findings, predict, then build). Recommend from what you saw.
 3. Build the smallest change; add a test that fails without it (mutation-check it once).
 4. `python -m pytest -q tests` must be green.
-5. Measure: `python evals/run.py --model qwen2.5-coder:7b` (plus `--set heldout` once item 1 exists), output to `evidence/loop-<n>-<item>.txt`.
-6. Keep rule: the item's target metric goes up AND overall precision and recall each drop by at most one finding, on BOTH sets. Otherwise revert the change and log why.
+5. Measure on `--set tuning` and `--set heldout`, each with `--json evidence/loop-<n>-<item>-<set>.json`, before and after the change: `python evals/run.py --model qwen2.5-coder:7b --set <set> --json ...`, report to `evidence/loop-<n>-<item>-<set>.txt`. Never `--set lockbox` (it refuses without `--final`, which is for the one final run).
+6. Keep rule (paired, since 17 Dec): the item's target metric goes up AND `python evals/compare.py BEFORE.json AFTER.json` exits 0 on BOTH tuning and heldout (at most 1 newly missed expected issue and at most 1 new false positive). Log the newly found/missed counts and McNemar p. A p above 0.05 means the gain may be noise: keep the change only if the item is worth it on its own, and say so in the log. Otherwise revert and log why. The lockbox is never part of this rule.
 7. One commit per change (feature, then evidence), one-line imperative messages.
 8. Append one line to the Loop log: round, item, kept/reverted, before -> after numbers, commit.
 
