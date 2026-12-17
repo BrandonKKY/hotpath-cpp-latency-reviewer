@@ -1,13 +1,16 @@
 """Tests for bench/aa_noise.py: the A/A noise report's arithmetic (no timing is asserted)."""
 
+import importlib.util
 import os
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, "bench"))
 sys.path.insert(0, ROOT)
 
-import aa_noise  # noqa: E402
+# Loaded by path: bench/ is a folder of scripts, not a package (and a bare `import aa_noise` looks third-party).
+_spec = importlib.util.spec_from_file_location("aa_noise", os.path.join(ROOT, "bench", "aa_noise.py"))
+aa_noise = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(aa_noise)
 
 
 def test_spread_is_symmetric():
