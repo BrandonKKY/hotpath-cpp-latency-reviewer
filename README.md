@@ -29,9 +29,10 @@ test harness are the right tools for deciding whether that fix is correct. HotPa
 | Model | [Ollama](https://ollama.com) running `qwen2.5-coder:7b` locally, called over HTTP with `requests` | Free, offline, code stays on the machine |
 | Structured output | Ollama JSON Schema output + `schema.py` validation + 1 retry | The catalog ids are an enum, so the model can't invent a pattern |
 | Compiler | MinGW-w64 g++ 16.2 (WinLibs), `-O2 -std=c++20 -pthread` | Builds the original and the rewrite |
-| Harness | `bench/template.cpp` + `verify.py` | Same 10 inputs for both versions (4 random sizes + sorted, reverse-sorted, all-equal, all-max, duplicates), output compared, best-of-5 timing |
+| Harness | `bench/template.cpp` + `verify.py` | Same inputs for both versions: 10 fixed (4 random sizes + sorted, reverse-sorted, all-equal, all-max, duplicates) and 100 generated from a new recorded seed per check (sizes 0-4096, 10 value profiles), a failing input shrunk to its smallest failing prefix; output compared, best-of-5 timing |
 | UI | Gradio 6 | Web page on `127.0.0.1:7860` |
 | Config | `python-dotenv` (`.env`) | Model and host settings, no secrets in code |
+| Sanitizers (optional) | Linux g++ in WSL, `-fsanitize=address,undefined` | MinGW has no ASan/UBSan; a rewrite that reads out of bounds or overflows FAILs even if its output matched |
 | Tests | pytest + Hypothesis (`tests/`, 90+ tests, no model calls) | `fake_ask` stands in for the model |
 
 Files: `prompts.py` (the `SYSTEM_PROMPT`), `providers.py` (model calls), `reviewer.py` (review +
@@ -76,6 +77,9 @@ Tested on Windows 11 with PowerShell. The commands below are PowerShell.
    ```powershell
    python app.py
    ```
+9. Optional: ASan/UBSan checks. Install WSL with Ubuntu (`wsl --install -d Ubuntu`), then inside it
+   `sudo apt install g++ python3`. Without it every check still runs and says "Sanitizers not run".
+   `$env:HOTPATH_SANITIZE="0"` turns the stage off; `$env:HOTPATH_WSL_DISTRO` picks another distro.
 
 ## Usage Examples
 
@@ -100,10 +104,10 @@ them on the same inputs, and times them. `examples/map_orderbook_fast.cpp` is a 
 
 ```text
 > python verify.py --bench examples/map_orderbook.cpp examples/map_orderbook_fast.cpp
-original examples/map_orderbook.cpp: ran, best median 2.385 ms
-rewrite  examples/map_orderbook_fast.cpp: ran, best median 0.040 ms
-speed-up: 59.32x
-PASS: same output on all 10 inputs and the timed inputs. (2.6 s)
+original examples/map_orderbook.cpp: ran, best median 2.605 ms
+rewrite  examples/map_orderbook_fast.cpp: ran, best median 0.042 ms
+speed-up: 62.33x
+PASS: same output on all 10 fixed and 100 generated inputs (seed 1489975831) and the timed inputs. ASan/UBSan: clean. (11.3 s)
 ```
 
 **3. Code that doesn't compile.** In the page click **Demo: broken code**, then **Review**, or on the
@@ -137,7 +141,11 @@ uint64_t run(const std::vector<uint64_t>& input);
    you would run yourself.
 4. **Windows only so far.** The run checks were built and measured with MinGW g++ on Windows 11.
    Timings on a laptop are noisy, so a speed-up under 1.35x is reported as "within noise".
-5. **Ollama only.** The Gemini fallback in the plan isn't built yet, so if Ollama is down the review
+5. **Findings are weaker on code nobody tuned on.** On the 15 tuning snippets precision is 81.2% and
+   recall 86.7%; on 27 held-out snippets (21 labelled blind) they are 66.7% [44-84] and 57.1% [37-76],
+   95% Wilson intervals (`evidence/gap1-baseline-heldout.txt`). A further 20-snippet lockbox is sealed
+   by hash and scored only once, at the end (`python evals/run.py --set lockbox --final`).
+6. **Ollama only.** The Gemini fallback in the plan isn't built yet, so if Ollama is down the review
    fails with a clear message (the compile check still runs).
 
 ## Future Improvements
