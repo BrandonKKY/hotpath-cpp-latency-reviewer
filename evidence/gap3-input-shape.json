@@ -1,0 +1,146 @@
+[
+ {
+  "shape": "uniform",
+  "pair": "orderbook map->flat",
+  "verdict": "PASS",
+  "speedup": 53.03030303030303,
+  "direction": "faster",
+  "time_input": "uniform"
+ },
+ {
+  "shape": "uniform",
+  "pair": "orderbook map->flat",
+  "verdict": "PASS",
+  "speedup": 61.337899543378995,
+  "direction": "faster",
+  "time_input": "uniform"
+ },
+ {
+  "shape": "uniform",
+  "pair": "orderbook map->flat",
+  "verdict": "PASS",
+  "speedup": 68.31308411214954,
+  "direction": "faster",
+  "time_input": "uniform"
+ },
+ {
+  "shape": "uniform",
+  "pair": "branch -> branchless",
+  "verdict": "PASS",
+  "speedup": 0.9344608879492601,
+  "direction": "same",
+  "time_input": "uniform"
+ },
+ {
+  "shape": "uniform",
+  "pair": "branch -> branchless",
+  "verdict": "PASS",
+  "speedup": 0.7658119658119659,
+  "direction": "same",
+  "time_input": "uniform"
+ },
+ {
+  "shape": "uniform",
+  "pair": "branch -> branchless",
+  "verdict": "PASS",
+  "speedup": 0.9933333333333333,
+  "direction": "same",
+  "time_input": "uniform"
+ },
+ {
+  "shape": "uniform",
+  "pair": "orderbook A/A",
+  "verdict": "PASS",
+  "speedup": 1.0063917273948622,
+  "direction": "same",
+  "time_input": "uniform"
+ },
+ {
+  "shape": "uniform",
+  "pair": "orderbook A/A",
+  "verdict": "PASS",
+  "speedup": 1.004551030907436,
+  "direction": "same",
+  "time_input": "uniform"
+ },
+ {
+  "shape": "uniform",
+  "pair": "orderbook A/A",
+  "verdict": "PASS",
+  "speedup": 0.9722045855379189,
+  "direction": "same",
+  "time_input": "uniform"
+ },
+ {
+  "shape": "market",
+  "pair": "orderbook map->flat",
+  "verdict": "PASS",
+  "speedup": 17.297153024911033,
+  "direction": "faster",
+  "time_input": "market"
+ },
+ {
+  "shape": "market",
+  "pair": "orderbook map->flat",
+  "verdict": "PASS",
+  "speedup": 21.350877192982455,
+  "direction": "faster",
+  "time_input": "market"
+ },
+ {
+  "shape": "market",
+  "pair": "orderbook map->flat",
+  "verdict": "PASS",
+  "speedup": 19.246081504702193,
+  "direction": "faster",
+  "time_input": "market"
+ },
+ {
+  "shape": "market",
+  "pair": "branch -> branchless",
+  "verdict": "PASS",
+  "speedup": 1.1425438596491229,
+  "direction": "same",
+  "time_input": "market"
+ },
+ {
+  "shape": "market",
+  "pair": "branch -> branchless",
+  "verdict": "PASS",
+  "speedup": 0.9139579349904398,
+  "direction": "same",
+  "time_input": "market"
+ },
+ {
+  "shape": "market",
+  "pair": "branch -> branchless",
+  "verdict": "PASS",
+  "speedup": 1.051044083526682,
+  "direction": "same",
+  "time_input": "market"
+ },
+ {
+  "shape": "market",
+  "pair": "orderbook A/A",
+  "verdict": "PASS",
+  "speedup": 1.0971773324714502,
+  "direction": "same",
+  "time_input": "market"
+ },
+ {
+  "shape": "market",
+  "pair": "orderbook A/A",
+  "verdict": "PASS",
+  "speedup": 0.9767645343184912,
+  "direction": "same",
+  "time_input": "market"
+ },
+ {
+  "shape": "market",
+  "pair": "orderbook A/A",
+  "verdict": "PASS",
+  "speedup": 1.0138610249863214,
+  "direction": "same",
+  "time_input": "market"
+ }
+]
