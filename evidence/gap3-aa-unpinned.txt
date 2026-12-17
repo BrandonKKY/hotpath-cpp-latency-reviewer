@@ -1,0 +1,72 @@
+A/A noise: 20 trials per snippet, pinned core None, sanitizers off
+  examples/map_orderbook.cpp trial 1/20: best run median 0.969, pooled median 1.016
+  examples/map_orderbook.cpp trial 2/20: best run median 0.998, pooled median 0.839
+  examples/map_orderbook.cpp trial 3/20: best run median 0.990, pooled median 1.010
+  examples/map_orderbook.cpp trial 4/20: best run median 0.953, pooled median 0.870
+  examples/map_orderbook.cpp trial 5/20: best run median 1.022, pooled median 0.927
+  examples/map_orderbook.cpp trial 6/20: best run median 0.984, pooled median 0.967
+  examples/map_orderbook.cpp trial 7/20: best run median 1.031, pooled median 1.020
+  examples/map_orderbook.cpp trial 8/20: best run median 0.985, pooled median 0.980
+  examples/map_orderbook.cpp trial 9/20: best run median 0.988, pooled median 0.877
+  examples/map_orderbook.cpp trial 10/20: best run median 1.017, pooled median 1.018
+  examples/map_orderbook.cpp trial 11/20: best run median 0.976, pooled median 0.947
+  examples/map_orderbook.cpp trial 12/20: best run median 0.973, pooled median 0.950
+  examples/map_orderbook.cpp trial 13/20: best run median 0.972, pooled median 1.000
+  examples/map_orderbook.cpp trial 14/20: best run median 0.980, pooled median 0.840
+  examples/map_orderbook.cpp trial 15/20: best run median 0.984, pooled median 0.981
+  examples/map_orderbook.cpp trial 16/20: best run median 1.028, pooled median 1.054
+  examples/map_orderbook.cpp trial 17/20: best run median 1.018, pooled median 1.040
+  examples/map_orderbook.cpp trial 18/20: best run median 0.979, pooled median 0.988
+  examples/map_orderbook.cpp trial 19/20: best run median 1.001, pooled median 1.132
+  examples/map_orderbook.cpp trial 20/20: best run median 0.997, pooled median 0.914
+  examples/map_orderbook_fast.cpp trial 1/20: best run median 0.998, pooled median 1.018
+  examples/map_orderbook_fast.cpp trial 2/20: best run median 0.938, pooled median 1.067
+  examples/map_orderbook_fast.cpp trial 3/20: best run median 0.975, pooled median 1.040
+  examples/map_orderbook_fast.cpp trial 4/20: best run median 1.000, pooled median 1.020
+  examples/map_orderbook_fast.cpp trial 5/20: best run median 1.005, pooled median 1.031
+  examples/map_orderbook_fast.cpp trial 6/20: best run median 0.968, pooled median 1.115
+  examples/map_orderbook_fast.cpp trial 7/20: best run median 0.955, pooled median 0.814
+  examples/map_orderbook_fast.cpp trial 8/20: best run median 0.821, pooled median 1.031
+  examples/map_orderbook_fast.cpp trial 9/20: best run median 0.990, pooled median 1.118
+  examples/map_orderbook_fast.cpp trial 10/20: best run median 1.058, pooled median 1.113
+  examples/map_orderbook_fast.cpp trial 11/20: best run median 1.054, pooled median 0.906
+  examples/map_orderbook_fast.cpp trial 12/20: best run median 1.179, pooled median 1.010
+  examples/map_orderbook_fast.cpp trial 13/20: best run median 0.946, pooled median 0.904
+  examples/map_orderbook_fast.cpp trial 14/20: best run median 0.974, pooled median 0.918
+  examples/map_orderbook_fast.cpp trial 15/20: best run median 0.988, pooled median 0.911
+  examples/map_orderbook_fast.cpp trial 16/20: best run median 1.002, pooled median 0.797
+  examples/map_orderbook_fast.cpp trial 17/20: best run median 0.943, pooled median 0.976
+  examples/map_orderbook_fast.cpp trial 18/20: best run median 0.993, pooled median 1.008
+  examples/map_orderbook_fast.cpp trial 19/20: best run median 1.039, pooled median 1.002
+  examples/map_orderbook_fast.cpp trial 20/20: best run median 0.988, pooled median 0.923
+  examples/stringstream_parser.cpp trial 1/20: best run median 0.988, pooled median 0.997
+  examples/stringstream_parser.cpp trial 2/20: best run median 1.013, pooled median 1.007
+  examples/stringstream_parser.cpp trial 3/20: best run median 0.986, pooled median 0.985
+  examples/stringstream_parser.cpp trial 4/20: best run median 0.997, pooled median 1.003
+  examples/stringstream_parser.cpp trial 5/20: best run median 0.978, pooled median 0.972
+  examples/stringstream_parser.cpp trial 6/20: best run median 1.008, pooled median 0.864
+  examples/stringstream_parser.cpp trial 7/20: best run median 0.983, pooled median 0.998
+  examples/stringstream_parser.cpp trial 8/20: best run median 0.998, pooled median 1.117
+  examples/stringstream_parser.cpp trial 9/20: best run median 0.995, pooled median 1.023
+  examples/stringstream_parser.cpp trial 10/20: best run median 1.013, pooled median 0.991
+  examples/stringstream_parser.cpp trial 11/20: best run median 1.002, pooled median 1.005
+  examples/stringstream_parser.cpp trial 12/20: best run median 0.986, pooled median 1.007
+  examples/stringstream_parser.cpp trial 13/20: best run median 0.994, pooled median 0.993
+  examples/stringstream_parser.cpp trial 14/20: best run median 1.008, pooled median 1.003
+  examples/stringstream_parser.cpp trial 15/20: best run median 0.984, pooled median 0.978
+  examples/stringstream_parser.cpp trial 16/20: best run median 0.989, pooled median 1.005
+  examples/stringstream_parser.cpp trial 17/20: best run median 1.001, pooled median 0.840
+  examples/stringstream_parser.cpp trial 18/20: best run median 1.023, pooled median 1.021
+  examples/stringstream_parser.cpp trial 19/20: best run median 0.999, pooled median 0.905
+  examples/stringstream_parser.cpp trial 20/20: best run median 1.096, pooled median 1.162
+snippet                                  estimator          n     p95     max
+examples/map_orderbook.cpp               best run median   20   1.032   1.049
+examples/map_orderbook.cpp               pooled median     20   1.191   1.192
+examples/map_orderbook_fast.cpp          best run median   20   1.179   1.218
+examples/map_orderbook_fast.cpp          pooled median     20   1.229   1.255
+examples/stringstream_parser.cpp         best run median   20   1.023   1.096
+examples/stringstream_parser.cpp         pooled median     20   1.162   1.190
+ALL                                      best run median   60   1.066   1.218
+ALL                                      pooled median     60   1.191   1.255
+fastest timed call: 34000 ns = 340 ticks of a 100 ns clock (resolution error <= 0.29%)
+current NOISE_BAND = 1.35

@@ -1,0 +1,1062 @@
+{
+ "pinned_core": null,
+ "trials": 5,
+ "results": {
+  "evals/snippets/c01_clean_weighted_sum.cpp": [
+   {
+    "best run median": 1.010135135135135,
+    "pooled median": 1.1491228070175439,
+    "min_call_ns": 18100.0
+   },
+   {
+    "best run median": 0.7443037974683544,
+    "pooled median": 0.9758454106280193,
+    "min_call_ns": 20700.0
+   },
+   {
+    "best run median": 1.0541237113402062,
+    "pooled median": 0.8615664845173042,
+    "min_call_ns": 32100.0
+   },
+   {
+    "best run median": 1.073972602739726,
+    "pooled median": 0.9356984478935698,
+    "min_call_ns": 35500.0
+   },
+   {
+    "best run median": 0.9090909090909091,
+    "pooled median": 0.8983402489626556,
+    "min_call_ns": 32900.0
+   }
+  ],
+  "evals/snippets/c02_clean_top10.cpp": [
+   {
+    "best run median": 1.0415430267062316,
+    "pooled median": 1.0066422354557947,
+    "min_call_ns": 112200.0
+   },
+   {
+    "best run median": 1.1228668941979523,
+    "pooled median": 1.1069277108433735,
+    "min_call_ns": 111200.0
+   },
+   {
+    "best run median": 1.1671783421713648,
+    "pooled median": 1.0724707007892849,
+    "min_call_ns": 118000.0
+   },
+   {
+    "best run median": 0.8989922662292008,
+    "pooled median": 0.97483989021043,
+    "min_call_ns": 112100.0
+   },
+   {
+    "best run median": 0.9852255054432348,
+    "pooled median": 0.9176236749116607,
+    "min_call_ns": 110200.0
+   }
+  ],
+  "evals/snippets/c03_clean_histogram.cpp": [
+   {
+    "best run median": 1.0202312138728324,
+    "pooled median": 1.013089005235602,
+    "min_call_ns": 22500.0
+   },
+   {
+    "best run median": 0.956140350877193,
+    "pooled median": 1.0238095238095237,
+    "min_call_ns": 21500.0
+   },
+   {
+    "best run median": 0.9786666666666667,
+    "pooled median": 1.0147783251231528,
+    "min_call_ns": 24500.0
+   },
+   {
+    "best run median": 0.889763779527559,
+    "pooled median": 0.919908466819222,
+    "min_call_ns": 26900.0
+   },
+   {
+    "best run median": 0.9373368146214099,
+    "pooled median": 0.8747203579418344,
+    "min_call_ns": 26600.0
+   }
+  ],
+  "evals/snippets/e01_map_orderbook.cpp": [
+   {
+    "best run median": 1.0037126415444588,
+    "pooled median": 0.9971137699412259,
+    "min_call_ns": 3204000.0
+   },
+   {
+    "best run median": 1.0062945083082175,
+    "pooled median": 1.0007567849686847,
+    "min_call_ns": 3173600.0
+   },
+   {
+    "best run median": 0.9961527236063573,
+    "pooled median": 0.9966139357705941,
+    "min_call_ns": 3230600.0
+   },
+   {
+    "best run median": 1.0072457955669634,
+    "pooled median": 1.0021198791668875,
+    "min_call_ns": 3198500.0
+   },
+   {
+    "best run median": 1.0023884716435338,
+    "pooled median": 1.0030576244609957,
+    "min_call_ns": 3309600.0
+   }
+  ],
+  "evals/snippets/e02_stringstream_parser.cpp": [
+   {
+    "best run median": 1.029438858720003,
+    "pooled median": 1.0315482874789443,
+    "min_call_ns": 26287500.0
+   },
+   {
+    "best run median": 0.9912669109456117,
+    "pooled median": 0.9738990569392005,
+    "min_call_ns": 26587600.0
+   },
+   {
+    "best run median": 1.0244216680917935,
+    "pooled median": 1.034163173146495,
+    "min_call_ns": 15670700.0
+   },
+   {
+    "best run median": 0.9917747715116627,
+    "pooled median": 1.0017074245428508,
+    "min_call_ns": 26166300.0
+   },
+   {
+    "best run median": 0.996097349070055,
+    "pooled median": 1.026464799499137,
+    "min_call_ns": 26226900.0
+   }
+  ],
+  "evals/snippets/e03_missing_reserve.cpp": [
+   {
+    "best run median": 1.0053268765133172,
+    "pooled median": 0.7471336251824057,
+    "min_call_ns": 201900.0
+   },
+   {
+    "best run median": 1.0778443113772456,
+    "pooled median": 2.447053406998158,
+    "min_call_ns": 194900.0
+   },
+   {
+    "best run median": 0.9965618860510805,
+    "pooled median": 0.6267755681818182,
+    "min_call_ns": 177900.0
+   },
+   {
+    "best run median": 1.2776203966005666,
+    "pooled median": 2.203292181069959,
+    "min_call_ns": 217400.0
+   },
+   {
+    "best run median": 1.19586444572085,
+    "pooled median": 1.0613909851111565,
+    "min_call_ns": 198200.0
+   }
+  ],
+  "evals/snippets/e04_copy_by_value.cpp": [
+   {
+    "best run median": 1.0376943810906074,
+    "pooled median": 0.9987436707655994,
+    "min_call_ns": 1597100.0
+   },
+   {
+    "best run median": 1.058233581365254,
+    "pooled median": 1.016301618573029,
+    "min_call_ns": 933400.0
+   },
+   {
+    "best run median": 0.9926786896095301,
+    "pooled median": 1.218448505765158,
+    "min_call_ns": 1343400.0
+   },
+   {
+    "best run median": 1.063867016622922,
+    "pooled median": 1.1237714742309228,
+    "min_call_ns": 2038700.0
+   },
+   {
+    "best run median": 0.9974338810479698,
+    "pooled median": 0.9795926422988869,
+    "min_call_ns": 1071800.0
+   }
+  ],
+  "evals/snippets/e05_redundant_work.cpp": [
+   {
+    "best run median": 1.029533805223334,
+    "pooled median": 1.021983273596177,
+    "min_call_ns": 410100.0
+   },
+   {
+    "best run median": 0.9529637628989681,
+    "pooled median": 0.993600379236786,
+    "min_call_ns": 190300.0
+   },
+   {
+    "best run median": 0.9895685158843054,
+    "pooled median": 0.9776951672862454,
+    "min_call_ns": 405600.0
+   },
+   {
+    "best run median": 1.0130026486876957,
+    "pooled median": 0.995290793501295,
+    "min_call_ns": 408300.0
+   },
+   {
+    "best run median": 1.0011981787682722,
+    "pooled median": 0.9536290322580645,
+    "min_call_ns": 345700.0
+   }
+  ],
+  "evals/snippets/e06_expensive_division.cpp": [
+   {
+    "best run median": 0.8419486798066196,
+    "pooled median": 1.001269035532995,
+    "min_call_ns": 191700.0
+   },
+   {
+    "best run median": 1.0966632266941865,
+    "pooled median": 1.0988280012670257,
+    "min_call_ns": 267700.0
+   },
+   {
+    "best run median": 1.1444687045123727,
+    "pooled median": 1.041496384784659,
+    "min_call_ns": 272400.0
+   },
+   {
+    "best run median": 0.998407136030583,
+    "pooled median": 0.9876809362488451,
+    "min_call_ns": 312900.0
+   },
+   {
+    "best run median": 1.000318369945877,
+    "pooled median": 1.0076238881829733,
+    "min_call_ns": 265800.0
+   }
+  ],
+  "evals/snippets/e07_hash_map_misuse.cpp": [
+   {
+    "best run median": 1.0021724216784815,
+    "pooled median": 0.9930501064903038,
+    "min_call_ns": 450600.0
+   },
+   {
+    "best run median": 1.0007937407869374,
+    "pooled median": 1.024139472507823,
+    "min_call_ns": 599800.0
+   },
+   {
+    "best run median": 0.9949954504094631,
+    "pooled median": 0.9684279049582294,
+    "min_call_ns": 631400.0
+   },
+   {
+    "best run median": 0.9949948811284268,
+    "pooled median": 0.9782101167315175,
+    "min_call_ns": 483200.0
+   },
+   {
+    "best run median": 0.9990872789503707,
+    "pooled median": 0.9211973121563837,
+    "min_call_ns": 745000.0
+   }
+  ],
+  "evals/snippets/e08_exceptions.cpp": [
+   {
+    "best run median": 1.110213221692143,
+    "pooled median": 1.0192139355742298,
+    "min_call_ns": 1353400.0
+   },
+   {
+    "best run median": 1.6006459313346908,
+    "pooled median": 1.021410803127221,
+    "min_call_ns": 1129000.0
+   },
+   {
+    "best run median": 1.0110563474090848,
+    "pooled median": 0.9991309259983487,
+    "min_call_ns": 1525400.0
+   },
+   {
+    "best run median": 0.9732091879309588,
+    "pooled median": 0.9955251495202444,
+    "min_call_ns": 1990700.0
+   },
+   {
+    "best run median": 0.9711690363349131,
+    "pooled median": 0.9841556875914923,
+    "min_call_ns": 1707900.0
+   }
+  ],
+  "evals/snippets/e09_std_function.cpp": [
+   {
+    "best run median": 0.9274745605920444,
+    "pooled median": 1.0107233733187933,
+    "min_call_ns": 471900.0
+   },
+   {
+    "best run median": 0.9732399425287356,
+    "pooled median": 1.0228682857649354,
+    "min_call_ns": 330700.0
+   },
+   {
+    "best run median": 0.9964989865487378,
+    "pooled median": 1.0087895989745468,
+    "min_call_ns": 534700.0
+   },
+   {
+    "best run median": 1.118673647469459,
+    "pooled median": 1.0193570687867266,
+    "min_call_ns": 490800.0
+   },
+   {
+    "best run median": 0.9215831329757721,
+    "pooled median": 0.9972972972972973,
+    "min_call_ns": 463000.0
+   }
+  ],
+  "evals/snippets/e10_shared_ptr_copy.cpp": [
+   {
+    "best run median": 0.7865594878434757,
+    "pooled median": 0.9841549219262679,
+    "min_call_ns": 15141300.0
+   },
+   {
+    "best run median": 1.0072301316518104,
+    "pooled median": 0.9963534570100968,
+    "min_call_ns": 21801100.0
+   },
+   {
+    "best run median": 0.999532304108223,
+    "pooled median": 0.9975935712102022,
+    "min_call_ns": 21353100.0
+   },
+   {
+    "best run median": 1.0289083386520155,
+    "pooled median": 1.0152411362367393,
+    "min_call_ns": 19127100.0
+   },
+   {
+    "best run median": 1.0077986688479035,
+    "pooled median": 1.0187643932683792,
+    "min_call_ns": 20674200.0
+   }
+  ],
+  "evals/snippets/e11_aos_vs_soa.cpp": [
+   {
+    "best run median": 1.0242153301667132,
+    "pooled median": 1.0071511575936354,
+    "min_call_ns": 1945200.0
+   },
+   {
+    "best run median": 0.9704260428711198,
+    "pooled median": 0.9847512743891721,
+    "min_call_ns": 1917800.0
+   },
+   {
+    "best run median": 0.9656628968524322,
+    "pooled median": 0.9804593608118936,
+    "min_call_ns": 1865100.0
+   },
+   {
+    "best run median": 0.9886956521739131,
+    "pooled median": 0.9860744190211794,
+    "min_call_ns": 1316300.0
+   },
+   {
+    "best run median": 1.0073942215527865,
+    "pooled median": 1.0248765236304318,
+    "min_call_ns": 1692700.0
+   }
+  ],
+  "evals/snippets/e12_heap_alloc_scratch.cpp": [
+   {
+    "best run median": 0.9456081505611243,
+    "pooled median": 0.9324734905059021,
+    "min_call_ns": 17603100.0
+   },
+   {
+    "best run median": 1.011700756402442,
+    "pooled median": 0.9904666984443385,
+    "min_call_ns": 17666400.0
+   },
+   {
+    "best run median": 1.0276621662775354,
+    "pooled median": 1.007942171218549,
+    "min_call_ns": 17788600.0
+   },
+   {
+    "best run median": 1.0464152676430065,
+    "pooled median": 1.0330330624687558,
+    "min_call_ns": 17382800.0
+   },
+   {
+    "best run median": 0.9831649660813135,
+    "pooled median": 0.9884948305472583,
+    "min_call_ns": 17776200.0
+   }
+  ],
+  "evals/heldout/snippets/h01_string_key.cpp": [
+   {
+    "best run median": 1.0021999175030936,
+    "pooled median": 1.0507301021457462,
+    "min_call_ns": 599300.0
+   },
+   {
+    "best run median": 1.00427438814202,
+    "pooled median": 0.9841068447412354,
+    "min_call_ns": 552900.0
+   },
+   {
+    "best run median": 0.9949228130360206,
+    "pooled median": 0.9912143294966969,
+    "min_call_ns": 678700.0
+   },
+   {
+    "best run median": 0.9932991452991453,
+    "pooled median": 0.9604326035346874,
+    "min_call_ns": 535100.0
+   },
+   {
+    "best run median": 1.003172195021033,
+    "pooled median": 1.011714735904638,
+    "min_call_ns": 1128500.0
+   }
+  ],
+  "evals/heldout/snippets/h02_list_fifo.cpp": [
+   {
+    "best run median": 0.9472921397168945,
+    "pooled median": 0.9984432493631474,
+    "min_call_ns": 1316200.0
+   },
+   {
+    "best run median": 1.175430617929623,
+    "pooled median": 0.9822325581395349,
+    "min_call_ns": 1268000.0
+   },
+   {
+    "best run median": 0.7869993371839787,
+    "pooled median": 0.9431011885931215,
+    "min_call_ns": 1006800.0
+   },
+   {
+    "best run median": 0.9921875,
+    "pooled median": 0.9918925401775006,
+    "min_call_ns": 1496900.0
+   },
+   {
+    "best run median": 0.9849671005235099,
+    "pooled median": 0.9765919366993218,
+    "min_call_ns": 1099500.0
+   }
+  ],
+  "evals/heldout/snippets/h03_ring_modulo.cpp": [
+   {
+    "best run median": 1.0723822909346452,
+    "pooled median": 0.9911455451023796,
+    "min_call_ns": 147200.0
+   },
+   {
+    "best run median": 0.8332391181458451,
+    "pooled median": 0.9113070539419087,
+    "min_call_ns": 143600.0
+   },
+   {
+    "best run median": 1.2101010101010101,
+    "pooled median": 1.004950495049505,
+    "min_call_ns": 167900.0
+   },
+   {
+    "best run median": 1.1625582944703532,
+    "pooled median": 1.0549645390070923,
+    "min_call_ns": 158600.0
+   },
+   {
+    "best run median": 0.9983314794215795,
+    "pooled median": 0.8905789990186457,
+    "min_call_ns": 171500.0
+   }
+  ],
+  "evals/heldout/snippets/h04_stoull_parse.cpp": [
+   {
+    "best run median": 1.000373447857343,
+    "pooled median": 0.9863075282904962,
+    "min_call_ns": 7251700.0
+   },
+   {
+    "best run median": 0.9482007733912307,
+    "pooled median": 0.9805180429488599,
+    "min_call_ns": 5044200.0
+   },
+   {
+    "best run median": 0.982763806609387,
+    "pooled median": 0.9825399078602677,
+    "min_call_ns": 5972500.0
+   },
+   {
+    "best run median": 0.9940719325234736,
+    "pooled median": 0.9732096662249984,
+    "min_call_ns": 4945400.0
+   },
+   {
+    "best run median": 0.9991909492420122,
+    "pooled median": 0.9738077524948051,
+    "min_call_ns": 6371200.0
+   }
+  ],
+  "evals/heldout/snippets/h05_clean_running_max.cpp": [
+   {
+    "best run median": 1.0550964187327823,
+    "pooled median": 0.9839080459770115,
+    "min_call_ns": 29000.0
+   },
+   {
+    "best run median": 1.0098522167487685,
+    "pooled median": 1.0551558752997603,
+    "min_call_ns": 28900.0
+   },
+   {
+    "best run median": 0.8825,
+    "pooled median": 0.9688249400479616,
+    "min_call_ns": 27800.0
+   },
+   {
+    "best run median": 0.9676425269645609,
+    "pooled median": 1.072150072150072,
+    "min_call_ns": 58800.0
+   },
+   {
+    "best run median": 0.6816074188562596,
+    "pooled median": 0.907608695652174,
+    "min_call_ns": 40800.0
+   }
+  ],
+  "evals/heldout/snippets/h06_emplace_pairs.cpp": [
+   {
+    "best run median": 0.8639666468135795,
+    "pooled median": 0.7706057596822244,
+    "min_call_ns": 668700.0
+   },
+   {
+    "best run median": 0.7774202983328459,
+    "pooled median": 1.0486980719538859,
+    "min_call_ns": 493700.0
+   },
+   {
+    "best run median": 1.350758180367119,
+    "pooled median": 0.6871611154144074,
+    "min_call_ns": 607700.0
+   },
+   {
+    "best run median": 0.9293071821645266,
+    "pooled median": 0.7271248474989833,
+    "min_call_ns": 480400.0
+   },
+   {
+    "best run median": 0.8956109134045077,
+    "pooled median": 1.5007371665996516,
+    "min_call_ns": 576700.0
+   }
+  ],
+  "evals/heldout/snippets/p01_float_vwap.cpp": [
+   {
+    "best run median": 0.9441964285714286,
+    "pooled median": 0.9697297297297297,
+    "min_call_ns": 164300.0
+   },
+   {
+    "best run median": 0.8715697036223929,
+    "pooled median": 0.9886547811993517,
+    "min_call_ns": 151700.0
+   },
+   {
+    "best run median": 1.1794871794871795,
+    "pooled median": 1.0159955874241589,
+    "min_call_ns": 179200.0
+   },
+   {
+    "best run median": 1.0,
+    "pooled median": 1.0,
+    "min_call_ns": 151900.0
+   },
+   {
+    "best run median": 0.98,
+    "pooled median": 1.0005577244841048,
+    "min_call_ns": 151700.0
+   }
+  ],
+  "evals/heldout/snippets/p03_count_then_index.cpp": [
+   {
+    "best run median": 1.0149664019547953,
+    "pooled median": 1.0851185375606969,
+    "min_call_ns": 321900.0
+   },
+   {
+    "best run median": 1.080568720379147,
+    "pooled median": 1.0559219959850874,
+    "min_call_ns": 299200.0
+   },
+   {
+    "best run median": 0.8906436233611442,
+    "pooled median": 0.7988520089842776,
+    "min_call_ns": 286000.0
+   },
+   {
+    "best run median": 1.0234953331187642,
+    "pooled median": 1.0087401406949477,
+    "min_call_ns": 290000.0
+   },
+   {
+    "best run median": 1.0461699895068206,
+    "pooled median": 0.8111470515053496,
+    "min_call_ns": 284800.0
+   }
+  ],
+  "evals/heldout/snippets/p04_virtual_pricer.cpp": [
+   {
+    "best run median": 1.0134779750164367,
+    "pooled median": 0.9795643990319979,
+    "min_call_ns": 291300.0
+   },
+   {
+    "best run median": 1.0474564697849096,
+    "pooled median": 1.14816,
+    "min_call_ns": 288500.0
+   },
+   {
+    "best run median": 1.0646643109540637,
+    "pooled median": 1.1351264809478065,
+    "min_call_ns": 283400.0
+   },
+   {
+    "best run median": 1.2599929253625752,
+    "pooled median": 1.0163749294184077,
+    "min_call_ns": 274500.0
+   },
+   {
+    "best run median": 1.0264716126785092,
+    "pooled median": 1.1920922570016474,
+    "min_call_ns": 289200.0
+   }
+  ],
+  "evals/heldout/snippets/p08_adjacent_counters.cpp": [],
+  "evals/heldout/snippets/p09_mutex_queue_pipeline.cpp": [],
+  "evals/heldout/snippets/p12_throwing_validator.cpp": [
+   {
+    "best run median": 0.9853126924642734,
+    "pooled median": 1.0226185626122253,
+    "min_call_ns": 16848300.0
+   },
+   {
+    "best run median": 1.0357330387030432,
+    "pooled median": 1.0075199460376683,
+    "min_call_ns": 17047600.0
+   },
+   {
+    "best run median": 0.9955407325712105,
+    "pooled median": 0.9993595151060706,
+    "min_call_ns": 16985000.0
+   },
+   {
+    "best run median": 1.021060536973956,
+    "pooled median": 1.1103084845024385,
+    "min_call_ns": 16707600.0
+   },
+   {
+    "best run median": 1.1856082147659568,
+    "pooled median": 1.1622491441690752,
+    "min_call_ns": 17249800.0
+   }
+  ],
+  "evals/heldout/snippets/p13_strlen_condition.cpp": [
+   {
+    "best run median": 1.0002964719833976,
+    "pooled median": 1.2112021857923496,
+    "min_call_ns": 316200.0
+   },
+   {
+    "best run median": 0.9317524580682476,
+    "pooled median": 1.0266139657444004,
+    "min_call_ns": 310400.0
+   },
+   {
+    "best run median": 1.0754189944134078,
+    "pooled median": 1.2547418967587034,
+    "min_call_ns": 320500.0
+   },
+   {
+    "best run median": 0.8489795918367347,
+    "pooled median": 0.9745889387144993,
+    "min_call_ns": 310400.0
+   },
+   {
+    "best run median": 0.9570852534562212,
+    "pooled median": 0.8710180441078191,
+    "min_call_ns": 311700.0
+   }
+  ],
+  "evals/heldout/snippets/p17_order_struct_scan.cpp": [
+   {
+    "best run median": 1.0513125074236844,
+    "pooled median": 1.0137659783677482,
+    "min_call_ns": 835000.0
+   },
+   {
+    "best run median": 0.9692145616294042,
+    "pooled median": 1.0472262322128274,
+    "min_call_ns": 793200.0
+   },
+   {
+    "best run median": 1.000469373386529,
+    "pooled median": 0.9981806506849316,
+    "min_call_ns": 803500.0
+   },
+   {
+    "best run median": 1.1219003476245655,
+    "pooled median": 1.0116918157289898,
+    "min_call_ns": 877800.0
+   },
+   {
+    "best run median": 1.0036036036036036,
+    "pooled median": 1.0129594721960415,
+    "min_call_ns": 755200.0
+   }
+  ],
+  "evals/heldout/snippets/p18_window_by_value.cpp": [
+   {
+    "best run median": 0.9516935036091061,
+    "pooled median": 1.2161871470825492,
+    "min_call_ns": 337600.0
+   },
+   {
+    "best run median": 0.9510433386837881,
+    "pooled median": 1.0451754385964913,
+    "min_call_ns": 340400.0
+   },
+   {
+    "best run median": 1.0633431085043987,
+    "pooled median": 1.0992052617155386,
+    "min_call_ns": 344700.0
+   },
+   {
+    "best run median": 0.9632510729613734,
+    "pooled median": 0.8901994424190436,
+    "min_call_ns": 344800.0
+   },
+   {
+    "best run median": 1.5149615275007124,
+    "pooled median": 2.0802959714990408,
+    "min_call_ns": 350100.0
+   }
+  ],
+  "evals/heldout/snippets/p19_string_book_key.cpp": [
+   {
+    "best run median": 1.017198248905566,
+    "pooled median": 0.9752717970581966,
+    "min_call_ns": 1456300.0
+   },
+   {
+    "best run median": 0.9871826625386997,
+    "pooled median": 0.8750585906984011,
+    "min_call_ns": 1453100.0
+   },
+   {
+    "best run median": 1.0722847132583442,
+    "pooled median": 1.100553225120068,
+    "min_call_ns": 1453700.0
+   },
+   {
+    "best run median": 1.0001905245776705,
+    "pooled median": 0.9581857250711423,
+    "min_call_ns": 1406200.0
+   },
+   {
+    "best run median": 0.948322592302596,
+    "pooled median": 0.9492239339911142,
+    "min_call_ns": 1360000.0
+   }
+  ],
+  "evals/heldout/snippets/p20_csv_roundtrip.cpp": [
+   {
+    "best run median": 0.9703086973229154,
+    "pooled median": 0.9152673668861497,
+    "min_call_ns": 3453000.0
+   },
+   {
+    "best run median": 1.1075018287231448,
+    "pooled median": 0.9890365223668479,
+    "min_call_ns": 3286500.0
+   },
+   {
+    "best run median": 1.068395234758234,
+    "pooled median": 1.0380135959212236,
+    "min_call_ns": 3339400.0
+   },
+   {
+    "best run median": 1.0162946769027403,
+    "pooled median": 1.0028789201689596,
+    "min_call_ns": 3508100.0
+   },
+   {
+    "best run median": 1.0583312755507999,
+    "pooled median": 1.123385828801196,
+    "min_call_ns": 3350400.0
+   }
+  ],
+  "evals/heldout/snippets/p25_reject_branches.cpp": [
+   {
+    "best run median": 1.0051457975986278,
+    "pooled median": 1.2196452933151432,
+    "min_call_ns": 48100.0
+   },
+   {
+    "best run median": 0.9108061749571184,
+    "pooled median": 0.9889135254988913,
+    "min_call_ns": 46600.0
+   },
+   {
+    "best run median": 0.7733755942947702,
+    "pooled median": 0.9775028121484814,
+    "min_call_ns": 46100.0
+   },
+   {
+    "best run median": 0.8987854251012146,
+    "pooled median": 1.0323809523809524,
+    "min_call_ns": 42400.0
+   },
+   {
+    "best run median": 0.9941747572815534,
+    "pooled median": 0.6806629834254143,
+    "min_call_ns": 44400.0
+   }
+  ],
+  "evals/heldout/snippets/p26_u32_index.cpp": [
+   {
+    "best run median": 0.57847533632287,
+    "pooled median": 0.9642857142857143,
+    "min_call_ns": 10600.0
+   },
+   {
+    "best run median": 0.948051948051948,
+    "pooled median": 0.9737827715355806,
+    "min_call_ns": 10900.0
+   },
+   {
+    "best run median": 0.9788135593220338,
+    "pooled median": 1.086021505376344,
+    "min_call_ns": 14400.0
+   },
+   {
+    "best run median": 0.9813953488372092,
+    "pooled median": 1.01953125,
+    "min_call_ns": 14800.0
+   },
+   {
+    "best run median": 0.9117647058823529,
+    "pooled median": 0.9550561797752809,
+    "min_call_ns": 11800.0
+   }
+  ],
+  "evals/heldout/snippets/p28_big_table_lookup.cpp": [
+   {
+    "best run median": 1.1695342005874947,
+    "pooled median": 1.2690535271180432,
+    "min_call_ns": 245700.0
+   },
+   {
+    "best run median": 1.067220816769064,
+    "pooled median": 1.0553482587064678,
+    "min_call_ns": 257300.0
+   },
+   {
+    "best run median": 0.9748177601060305,
+    "pooled median": 0.9056393076493578,
+    "min_call_ns": 262400.0
+   },
+   {
+    "best run median": 0.9786950732356857,
+    "pooled median": 1.0543050084411931,
+    "min_call_ns": 265300.0
+   },
+   {
+    "best run median": 0.9789156626506024,
+    "pooled median": 1.0098129408157006,
+    "min_call_ns": 239500.0
+   }
+  ],
+  "evals/heldout/snippets/p31_noinline_fee.cpp": [
+   {
+    "best run median": 1.1779448621553885,
+    "pooled median": 1.133086876155268,
+    "min_call_ns": 34100.0
+   },
+   {
+    "best run median": 0.947242206235012,
+    "pooled median": 1.3008298755186722,
+    "min_call_ns": 32000.0
+   },
+   {
+    "best run median": 1.0378947368421052,
+    "pooled median": 0.9983660130718954,
+    "min_call_ns": 37300.0
+   },
+   {
+    "best run median": 1.0414507772020725,
+    "pooled median": 1.2788461538461537,
+    "min_call_ns": 33300.0
+   },
+   {
+    "best run median": 0.9828431372549019,
+    "pooled median": 0.9284210526315789,
+    "min_call_ns": 33000.0
+   }
+  ],
+  "evals/heldout/snippets/p32_pow2_ring.cpp": [
+   {
+    "best run median": 0.9934426229508196,
+    "pooled median": 1.035928143712575,
+    "min_call_ns": 20700.0
+   },
+   {
+    "best run median": 0.5804597701149425,
+    "pooled median": 0.9726027397260274,
+    "min_call_ns": 19300.0
+   },
+   {
+    "best run median": 1.0394366197183098,
+    "pooled median": 1.083989501312336,
+    "min_call_ns": 28200.0
+   },
+   {
+    "best run median": 0.7903682719546742,
+    "pooled median": 0.9277777777777778,
+    "min_call_ns": 22100.0
+   },
+   {
+    "best run median": 1.1170212765957446,
+    "pooled median": 1.008955223880597,
+    "min_call_ns": 24600.0
+   }
+  ],
+  "evals/heldout/snippets/p33_reserved_fees.cpp": [
+   {
+    "best run median": 0.8,
+    "pooled median": 0.7477203647416414,
+    "min_call_ns": 30900.0
+   },
+   {
+    "best run median": 0.9092920353982301,
+    "pooled median": 0.8589341692789969,
+    "min_call_ns": 30200.0
+   },
+   {
+    "best run median": 1.0066079295154184,
+    "pooled median": 0.7176820208023774,
+    "min_call_ns": 30800.0
+   },
+   {
+    "best run median": 1.2526315789473683,
+    "pooled median": 1.267536704730832,
+    "min_call_ns": 46400.0
+   },
+   {
+    "best run median": 0.8826530612244898,
+    "pooled median": 1.0091264667535853,
+    "min_call_ns": 44200.0
+   }
+  ],
+  "evals/heldout/snippets/p34_sorted_levels_search.cpp": [
+   {
+    "best run median": 1.0284525510632934,
+    "pooled median": 0.9638396013602235,
+    "min_call_ns": 2306400.0
+   },
+   {
+    "best run median": 0.9710301319830663,
+    "pooled median": 0.9717350060014713,
+    "min_call_ns": 2269000.0
+   },
+   {
+    "best run median": 1.0198366875618607,
+    "pooled median": 1.0216644436360698,
+    "min_call_ns": 2289100.0
+   },
+   {
+    "best run median": 1.0102265641238828,
+    "pooled median": 0.9259192240880139,
+    "min_call_ns": 2280600.0
+   },
+   {
+    "best run median": 1.0190077853238364,
+    "pooled median": 1.0324680386654195,
+    "min_call_ns": 2266300.0
+   }
+  ],
+  "evals/heldout/snippets/p37_summary_after_loop.cpp": [
+   {
+    "best run median": 0.9516728624535316,
+    "pooled median": 0.9638157894736842,
+    "min_call_ns": 14600.0
+   },
+   {
+    "best run median": 1.0074349442379182,
+    "pooled median": 1.151006711409396,
+    "min_call_ns": 14200.0
+   },
+   {
+    "best run median": 1.0119521912350598,
+    "pooled median": 0.8482142857142857,
+    "min_call_ns": 14700.0
+   },
+   {
+    "best run median": 0.9068100358422939,
+    "pooled median": 0.9181818181818182,
+    "min_call_ns": 18100.0
+   },
+   {
+    "best run median": 1.0437710437710437,
+    "pooled median": 0.990909090909091,
+    "min_call_ns": 20400.0
+   }
+  ],
+  "evals/heldout/snippets/p38_local_sums_atomic.cpp": [],
+  "evals/heldout/snippets/p41_cold_error_path.cpp": [
+   {
+    "best run median": 1.0229007633587786,
+    "pooled median": 1.0296052631578947,
+    "min_call_ns": 13300.0
+   },
+   {
+    "best run median": 1.0044247787610618,
+    "pooled median": 1.1127596439169138,
+    "min_call_ns": 16800.0
+   },
+   {
+    "best run median": 0.8895705521472392,
+    "pooled median": 1.2332439678284182,
+    "min_call_ns": 20600.0
+   },
+   {
+    "best run median": 0.6835106382978723,
+    "pooled median": 0.8807785888077859,
+    "min_call_ns": 17400.0
+   },
+   {
+    "best run median": 0.7662835249042146,
+    "pooled median": 0.9393939393939394,
+    "min_call_ns": 14800.0
+   }
+  ]
+ }
+}

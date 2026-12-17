@@ -1,0 +1,294 @@
+A/A noise: 5 trials per snippet, pinned core None, sanitizers off
+  evals/snippets/c01_clean_weighted_sum.cpp trial 1/5: best run median 1.010, pooled median 1.149
+  evals/snippets/c01_clean_weighted_sum.cpp trial 2/5: best run median 0.744, pooled median 0.976
+  evals/snippets/c01_clean_weighted_sum.cpp trial 3/5: best run median 1.054, pooled median 0.862
+  evals/snippets/c01_clean_weighted_sum.cpp trial 4/5: best run median 1.074, pooled median 0.936
+  evals/snippets/c01_clean_weighted_sum.cpp trial 5/5: best run median 0.909, pooled median 0.898
+  evals/snippets/c02_clean_top10.cpp trial 1/5: best run median 1.042, pooled median 1.007
+  evals/snippets/c02_clean_top10.cpp trial 2/5: best run median 1.123, pooled median 1.107
+  evals/snippets/c02_clean_top10.cpp trial 3/5: best run median 1.167, pooled median 1.072
+  evals/snippets/c02_clean_top10.cpp trial 4/5: best run median 0.899, pooled median 0.975
+  evals/snippets/c02_clean_top10.cpp trial 5/5: best run median 0.985, pooled median 0.918
+  evals/snippets/c03_clean_histogram.cpp trial 1/5: best run median 1.020, pooled median 1.013
+  evals/snippets/c03_clean_histogram.cpp trial 2/5: best run median 0.956, pooled median 1.024
+  evals/snippets/c03_clean_histogram.cpp trial 3/5: best run median 0.979, pooled median 1.015
+  evals/snippets/c03_clean_histogram.cpp trial 4/5: best run median 0.890, pooled median 0.920
+  evals/snippets/c03_clean_histogram.cpp trial 5/5: best run median 0.937, pooled median 0.875
+  evals/snippets/e01_map_orderbook.cpp trial 1/5: best run median 1.004, pooled median 0.997
+  evals/snippets/e01_map_orderbook.cpp trial 2/5: best run median 1.006, pooled median 1.001
+  evals/snippets/e01_map_orderbook.cpp trial 3/5: best run median 0.996, pooled median 0.997
+  evals/snippets/e01_map_orderbook.cpp trial 4/5: best run median 1.007, pooled median 1.002
+  evals/snippets/e01_map_orderbook.cpp trial 5/5: best run median 1.002, pooled median 1.003
+  evals/snippets/e02_stringstream_parser.cpp trial 1/5: best run median 1.029, pooled median 1.032
+  evals/snippets/e02_stringstream_parser.cpp trial 2/5: best run median 0.991, pooled median 0.974
+  evals/snippets/e02_stringstream_parser.cpp trial 3/5: best run median 1.024, pooled median 1.034
+  evals/snippets/e02_stringstream_parser.cpp trial 4/5: best run median 0.992, pooled median 1.002
+  evals/snippets/e02_stringstream_parser.cpp trial 5/5: best run median 0.996, pooled median 1.026
+  evals/snippets/e03_missing_reserve.cpp trial 1/5: best run median 1.005, pooled median 0.747
+  evals/snippets/e03_missing_reserve.cpp trial 2/5: best run median 1.078, pooled median 2.447
+  evals/snippets/e03_missing_reserve.cpp trial 3/5: best run median 0.997, pooled median 0.627
+  evals/snippets/e03_missing_reserve.cpp trial 4/5: best run median 1.278, pooled median 2.203
+  evals/snippets/e03_missing_reserve.cpp trial 5/5: best run median 1.196, pooled median 1.061
+  evals/snippets/e04_copy_by_value.cpp trial 1/5: best run median 1.038, pooled median 0.999
+  evals/snippets/e04_copy_by_value.cpp trial 2/5: best run median 1.058, pooled median 1.016
+  evals/snippets/e04_copy_by_value.cpp trial 3/5: best run median 0.993, pooled median 1.218
+  evals/snippets/e04_copy_by_value.cpp trial 4/5: best run median 1.064, pooled median 1.124
+  evals/snippets/e04_copy_by_value.cpp trial 5/5: best run median 0.997, pooled median 0.980
+  evals/snippets/e05_redundant_work.cpp trial 1/5: best run median 1.030, pooled median 1.022
+  evals/snippets/e05_redundant_work.cpp trial 2/5: best run median 0.953, pooled median 0.994
+  evals/snippets/e05_redundant_work.cpp trial 3/5: best run median 0.990, pooled median 0.978
+  evals/snippets/e05_redundant_work.cpp trial 4/5: best run median 1.013, pooled median 0.995
+  evals/snippets/e05_redundant_work.cpp trial 5/5: best run median 1.001, pooled median 0.954
+  evals/snippets/e06_expensive_division.cpp trial 1/5: best run median 0.842, pooled median 1.001
+  evals/snippets/e06_expensive_division.cpp trial 2/5: best run median 1.097, pooled median 1.099
+  evals/snippets/e06_expensive_division.cpp trial 3/5: best run median 1.144, pooled median 1.041
+  evals/snippets/e06_expensive_division.cpp trial 4/5: best run median 0.998, pooled median 0.988
+  evals/snippets/e06_expensive_division.cpp trial 5/5: best run median 1.000, pooled median 1.008
+  evals/snippets/e07_hash_map_misuse.cpp trial 1/5: best run median 1.002, pooled median 0.993
+  evals/snippets/e07_hash_map_misuse.cpp trial 2/5: best run median 1.001, pooled median 1.024
+  evals/snippets/e07_hash_map_misuse.cpp trial 3/5: best run median 0.995, pooled median 0.968
+  evals/snippets/e07_hash_map_misuse.cpp trial 4/5: best run median 0.995, pooled median 0.978
+  evals/snippets/e07_hash_map_misuse.cpp trial 5/5: best run median 0.999, pooled median 0.921
+  evals/snippets/e08_exceptions.cpp trial 1/5: best run median 1.110, pooled median 1.019
+  evals/snippets/e08_exceptions.cpp trial 2/5: best run median 1.601, pooled median 1.021
+  evals/snippets/e08_exceptions.cpp trial 3/5: best run median 1.011, pooled median 0.999
+  evals/snippets/e08_exceptions.cpp trial 4/5: best run median 0.973, pooled median 0.996
+  evals/snippets/e08_exceptions.cpp trial 5/5: best run median 0.971, pooled median 0.984
+  evals/snippets/e09_std_function.cpp trial 1/5: best run median 0.927, pooled median 1.011
+  evals/snippets/e09_std_function.cpp trial 2/5: best run median 0.973, pooled median 1.023
+  evals/snippets/e09_std_function.cpp trial 3/5: best run median 0.996, pooled median 1.009
+  evals/snippets/e09_std_function.cpp trial 4/5: best run median 1.119, pooled median 1.019
+  evals/snippets/e09_std_function.cpp trial 5/5: best run median 0.922, pooled median 0.997
+  evals/snippets/e10_shared_ptr_copy.cpp trial 1/5: best run median 0.787, pooled median 0.984
+  evals/snippets/e10_shared_ptr_copy.cpp trial 2/5: best run median 1.007, pooled median 0.996
+  evals/snippets/e10_shared_ptr_copy.cpp trial 3/5: best run median 1.000, pooled median 0.998
+  evals/snippets/e10_shared_ptr_copy.cpp trial 4/5: best run median 1.029, pooled median 1.015
+  evals/snippets/e10_shared_ptr_copy.cpp trial 5/5: best run median 1.008, pooled median 1.019
+  evals/snippets/e11_aos_vs_soa.cpp trial 1/5: best run median 1.024, pooled median 1.007
+  evals/snippets/e11_aos_vs_soa.cpp trial 2/5: best run median 0.970, pooled median 0.985
+  evals/snippets/e11_aos_vs_soa.cpp trial 3/5: best run median 0.966, pooled median 0.980
+  evals/snippets/e11_aos_vs_soa.cpp trial 4/5: best run median 0.989, pooled median 0.986
+  evals/snippets/e11_aos_vs_soa.cpp trial 5/5: best run median 1.007, pooled median 1.025
+  evals/snippets/e12_heap_alloc_scratch.cpp trial 1/5: best run median 0.946, pooled median 0.932
+  evals/snippets/e12_heap_alloc_scratch.cpp trial 2/5: best run median 1.012, pooled median 0.990
+  evals/snippets/e12_heap_alloc_scratch.cpp trial 3/5: best run median 1.028, pooled median 1.008
+  evals/snippets/e12_heap_alloc_scratch.cpp trial 4/5: best run median 1.046, pooled median 1.033
+  evals/snippets/e12_heap_alloc_scratch.cpp trial 5/5: best run median 0.983, pooled median 0.988
+  evals/heldout/snippets/h01_string_key.cpp trial 1/5: best run median 1.002, pooled median 1.051
+  evals/heldout/snippets/h01_string_key.cpp trial 2/5: best run median 1.004, pooled median 0.984
+  evals/heldout/snippets/h01_string_key.cpp trial 3/5: best run median 0.995, pooled median 0.991
+  evals/heldout/snippets/h01_string_key.cpp trial 4/5: best run median 0.993, pooled median 0.960
+  evals/heldout/snippets/h01_string_key.cpp trial 5/5: best run median 1.003, pooled median 1.012
+  evals/heldout/snippets/h02_list_fifo.cpp trial 1/5: best run median 0.947, pooled median 0.998
+  evals/heldout/snippets/h02_list_fifo.cpp trial 2/5: best run median 1.175, pooled median 0.982
+  evals/heldout/snippets/h02_list_fifo.cpp trial 3/5: best run median 0.787, pooled median 0.943
+  evals/heldout/snippets/h02_list_fifo.cpp trial 4/5: best run median 0.992, pooled median 0.992
+  evals/heldout/snippets/h02_list_fifo.cpp trial 5/5: best run median 0.985, pooled median 0.977
+  evals/heldout/snippets/h03_ring_modulo.cpp trial 1/5: best run median 1.072, pooled median 0.991
+  evals/heldout/snippets/h03_ring_modulo.cpp trial 2/5: best run median 0.833, pooled median 0.911
+  evals/heldout/snippets/h03_ring_modulo.cpp trial 3/5: best run median 1.210, pooled median 1.005
+  evals/heldout/snippets/h03_ring_modulo.cpp trial 4/5: best run median 1.163, pooled median 1.055
+  evals/heldout/snippets/h03_ring_modulo.cpp trial 5/5: best run median 0.998, pooled median 0.891
+  evals/heldout/snippets/h04_stoull_parse.cpp trial 1/5: best run median 1.000, pooled median 0.986
+  evals/heldout/snippets/h04_stoull_parse.cpp trial 2/5: best run median 0.948, pooled median 0.981
+  evals/heldout/snippets/h04_stoull_parse.cpp trial 3/5: best run median 0.983, pooled median 0.983
+  evals/heldout/snippets/h04_stoull_parse.cpp trial 4/5: best run median 0.994, pooled median 0.973
+  evals/heldout/snippets/h04_stoull_parse.cpp trial 5/5: best run median 0.999, pooled median 0.974
+  evals/heldout/snippets/h05_clean_running_max.cpp trial 1/5: best run median 1.055, pooled median 0.984
+  evals/heldout/snippets/h05_clean_running_max.cpp trial 2/5: best run median 1.010, pooled median 1.055
+  evals/heldout/snippets/h05_clean_running_max.cpp trial 3/5: best run median 0.882, pooled median 0.969
+  evals/heldout/snippets/h05_clean_running_max.cpp trial 4/5: best run median 0.968, pooled median 1.072
+  evals/heldout/snippets/h05_clean_running_max.cpp trial 5/5: best run median 0.682, pooled median 0.908
+  evals/heldout/snippets/h06_emplace_pairs.cpp trial 1/5: best run median 0.864, pooled median 0.771
+  evals/heldout/snippets/h06_emplace_pairs.cpp trial 2/5: best run median 0.777, pooled median 1.049
+  evals/heldout/snippets/h06_emplace_pairs.cpp trial 3/5: best run median 1.351, pooled median 0.687
+  evals/heldout/snippets/h06_emplace_pairs.cpp trial 4/5: best run median 0.929, pooled median 0.727
+  evals/heldout/snippets/h06_emplace_pairs.cpp trial 5/5: best run median 0.896, pooled median 1.501
+  evals/heldout/snippets/p01_float_vwap.cpp trial 1/5: best run median 0.944, pooled median 0.970
+  evals/heldout/snippets/p01_float_vwap.cpp trial 2/5: best run median 0.872, pooled median 0.989
+  evals/heldout/snippets/p01_float_vwap.cpp trial 3/5: best run median 1.179, pooled median 1.016
+  evals/heldout/snippets/p01_float_vwap.cpp trial 4/5: best run median 1.000, pooled median 1.000
+  evals/heldout/snippets/p01_float_vwap.cpp trial 5/5: best run median 0.980, pooled median 1.001
+  evals/heldout/snippets/p03_count_then_index.cpp trial 1/5: best run median 1.015, pooled median 1.085
+  evals/heldout/snippets/p03_count_then_index.cpp trial 2/5: best run median 1.081, pooled median 1.056
+  evals/heldout/snippets/p03_count_then_index.cpp trial 3/5: best run median 0.891, pooled median 0.799
+  evals/heldout/snippets/p03_count_then_index.cpp trial 4/5: best run median 1.023, pooled median 1.009
+  evals/heldout/snippets/p03_count_then_index.cpp trial 5/5: best run median 1.046, pooled median 0.811
+  evals/heldout/snippets/p04_virtual_pricer.cpp trial 1/5: best run median 1.013, pooled median 0.980
+  evals/heldout/snippets/p04_virtual_pricer.cpp trial 2/5: best run median 1.047, pooled median 1.148
+  evals/heldout/snippets/p04_virtual_pricer.cpp trial 3/5: best run median 1.065, pooled median 1.135
+  evals/heldout/snippets/p04_virtual_pricer.cpp trial 4/5: best run median 1.260, pooled median 1.016
+  evals/heldout/snippets/p04_virtual_pricer.cpp trial 5/5: best run median 1.026, pooled median 1.192
+  evals/heldout/snippets/p08_adjacent_counters.cpp trial 1/5: no time
+  evals/heldout/snippets/p08_adjacent_counters.cpp trial 2/5: no time
+  evals/heldout/snippets/p08_adjacent_counters.cpp trial 3/5: no time
+  evals/heldout/snippets/p08_adjacent_counters.cpp trial 4/5: no time
+  evals/heldout/snippets/p08_adjacent_counters.cpp trial 5/5: no time
+  evals/heldout/snippets/p09_mutex_queue_pipeline.cpp trial 1/5: no time
+  evals/heldout/snippets/p09_mutex_queue_pipeline.cpp trial 2/5: no time
+  evals/heldout/snippets/p09_mutex_queue_pipeline.cpp trial 3/5: no time
+  evals/heldout/snippets/p09_mutex_queue_pipeline.cpp trial 4/5: no time
+  evals/heldout/snippets/p09_mutex_queue_pipeline.cpp trial 5/5: no time
+  evals/heldout/snippets/p12_throwing_validator.cpp trial 1/5: best run median 0.985, pooled median 1.023
+  evals/heldout/snippets/p12_throwing_validator.cpp trial 2/5: best run median 1.036, pooled median 1.008
+  evals/heldout/snippets/p12_throwing_validator.cpp trial 3/5: best run median 0.996, pooled median 0.999
+  evals/heldout/snippets/p12_throwing_validator.cpp trial 4/5: best run median 1.021, pooled median 1.110
+  evals/heldout/snippets/p12_throwing_validator.cpp trial 5/5: best run median 1.186, pooled median 1.162
+  evals/heldout/snippets/p13_strlen_condition.cpp trial 1/5: best run median 1.000, pooled median 1.211
+  evals/heldout/snippets/p13_strlen_condition.cpp trial 2/5: best run median 0.932, pooled median 1.027
+  evals/heldout/snippets/p13_strlen_condition.cpp trial 3/5: best run median 1.075, pooled median 1.255
+  evals/heldout/snippets/p13_strlen_condition.cpp trial 4/5: best run median 0.849, pooled median 0.975
+  evals/heldout/snippets/p13_strlen_condition.cpp trial 5/5: best run median 0.957, pooled median 0.871
+  evals/heldout/snippets/p17_order_struct_scan.cpp trial 1/5: best run median 1.051, pooled median 1.014
+  evals/heldout/snippets/p17_order_struct_scan.cpp trial 2/5: best run median 0.969, pooled median 1.047
+  evals/heldout/snippets/p17_order_struct_scan.cpp trial 3/5: best run median 1.000, pooled median 0.998
+  evals/heldout/snippets/p17_order_struct_scan.cpp trial 4/5: best run median 1.122, pooled median 1.012
+  evals/heldout/snippets/p17_order_struct_scan.cpp trial 5/5: best run median 1.004, pooled median 1.013
+  evals/heldout/snippets/p18_window_by_value.cpp trial 1/5: best run median 0.952, pooled median 1.216
+  evals/heldout/snippets/p18_window_by_value.cpp trial 2/5: best run median 0.951, pooled median 1.045
+  evals/heldout/snippets/p18_window_by_value.cpp trial 3/5: best run median 1.063, pooled median 1.099
+  evals/heldout/snippets/p18_window_by_value.cpp trial 4/5: best run median 0.963, pooled median 0.890
+  evals/heldout/snippets/p18_window_by_value.cpp trial 5/5: best run median 1.515, pooled median 2.080
+  evals/heldout/snippets/p19_string_book_key.cpp trial 1/5: best run median 1.017, pooled median 0.975
+  evals/heldout/snippets/p19_string_book_key.cpp trial 2/5: best run median 0.987, pooled median 0.875
+  evals/heldout/snippets/p19_string_book_key.cpp trial 3/5: best run median 1.072, pooled median 1.101
+  evals/heldout/snippets/p19_string_book_key.cpp trial 4/5: best run median 1.000, pooled median 0.958
+  evals/heldout/snippets/p19_string_book_key.cpp trial 5/5: best run median 0.948, pooled median 0.949
+  evals/heldout/snippets/p20_csv_roundtrip.cpp trial 1/5: best run median 0.970, pooled median 0.915
+  evals/heldout/snippets/p20_csv_roundtrip.cpp trial 2/5: best run median 1.108, pooled median 0.989
+  evals/heldout/snippets/p20_csv_roundtrip.cpp trial 3/5: best run median 1.068, pooled median 1.038
+  evals/heldout/snippets/p20_csv_roundtrip.cpp trial 4/5: best run median 1.016, pooled median 1.003
+  evals/heldout/snippets/p20_csv_roundtrip.cpp trial 5/5: best run median 1.058, pooled median 1.123
+  evals/heldout/snippets/p25_reject_branches.cpp trial 1/5: best run median 1.005, pooled median 1.220
+  evals/heldout/snippets/p25_reject_branches.cpp trial 2/5: best run median 0.911, pooled median 0.989
+  evals/heldout/snippets/p25_reject_branches.cpp trial 3/5: best run median 0.773, pooled median 0.978
+  evals/heldout/snippets/p25_reject_branches.cpp trial 4/5: best run median 0.899, pooled median 1.032
+  evals/heldout/snippets/p25_reject_branches.cpp trial 5/5: best run median 0.994, pooled median 0.681
+  evals/heldout/snippets/p26_u32_index.cpp trial 1/5: best run median 0.578, pooled median 0.964
+  evals/heldout/snippets/p26_u32_index.cpp trial 2/5: best run median 0.948, pooled median 0.974
+  evals/heldout/snippets/p26_u32_index.cpp trial 3/5: best run median 0.979, pooled median 1.086
+  evals/heldout/snippets/p26_u32_index.cpp trial 4/5: best run median 0.981, pooled median 1.020
+  evals/heldout/snippets/p26_u32_index.cpp trial 5/5: best run median 0.912, pooled median 0.955
+  evals/heldout/snippets/p28_big_table_lookup.cpp trial 1/5: best run median 1.170, pooled median 1.269
+  evals/heldout/snippets/p28_big_table_lookup.cpp trial 2/5: best run median 1.067, pooled median 1.055
+  evals/heldout/snippets/p28_big_table_lookup.cpp trial 3/5: best run median 0.975, pooled median 0.906
+  evals/heldout/snippets/p28_big_table_lookup.cpp trial 4/5: best run median 0.979, pooled median 1.054
+  evals/heldout/snippets/p28_big_table_lookup.cpp trial 5/5: best run median 0.979, pooled median 1.010
+  evals/heldout/snippets/p31_noinline_fee.cpp trial 1/5: best run median 1.178, pooled median 1.133
+  evals/heldout/snippets/p31_noinline_fee.cpp trial 2/5: best run median 0.947, pooled median 1.301
+  evals/heldout/snippets/p31_noinline_fee.cpp trial 3/5: best run median 1.038, pooled median 0.998
+  evals/heldout/snippets/p31_noinline_fee.cpp trial 4/5: best run median 1.041, pooled median 1.279
+  evals/heldout/snippets/p31_noinline_fee.cpp trial 5/5: best run median 0.983, pooled median 0.928
+  evals/heldout/snippets/p32_pow2_ring.cpp trial 1/5: best run median 0.993, pooled median 1.036
+  evals/heldout/snippets/p32_pow2_ring.cpp trial 2/5: best run median 0.580, pooled median 0.973
+  evals/heldout/snippets/p32_pow2_ring.cpp trial 3/5: best run median 1.039, pooled median 1.084
+  evals/heldout/snippets/p32_pow2_ring.cpp trial 4/5: best run median 0.790, pooled median 0.928
+  evals/heldout/snippets/p32_pow2_ring.cpp trial 5/5: best run median 1.117, pooled median 1.009
+  evals/heldout/snippets/p33_reserved_fees.cpp trial 1/5: best run median 0.800, pooled median 0.748
+  evals/heldout/snippets/p33_reserved_fees.cpp trial 2/5: best run median 0.909, pooled median 0.859
+  evals/heldout/snippets/p33_reserved_fees.cpp trial 3/5: best run median 1.007, pooled median 0.718
+  evals/heldout/snippets/p33_reserved_fees.cpp trial 4/5: best run median 1.253, pooled median 1.268
+  evals/heldout/snippets/p33_reserved_fees.cpp trial 5/5: best run median 0.883, pooled median 1.009
+  evals/heldout/snippets/p34_sorted_levels_search.cpp trial 1/5: best run median 1.028, pooled median 0.964
+  evals/heldout/snippets/p34_sorted_levels_search.cpp trial 2/5: best run median 0.971, pooled median 0.972
+  evals/heldout/snippets/p34_sorted_levels_search.cpp trial 3/5: best run median 1.020, pooled median 1.022
+  evals/heldout/snippets/p34_sorted_levels_search.cpp trial 4/5: best run median 1.010, pooled median 0.926
+  evals/heldout/snippets/p34_sorted_levels_search.cpp trial 5/5: best run median 1.019, pooled median 1.032
+  evals/heldout/snippets/p37_summary_after_loop.cpp trial 1/5: best run median 0.952, pooled median 0.964
+  evals/heldout/snippets/p37_summary_after_loop.cpp trial 2/5: best run median 1.007, pooled median 1.151
+  evals/heldout/snippets/p37_summary_after_loop.cpp trial 3/5: best run median 1.012, pooled median 0.848
+  evals/heldout/snippets/p37_summary_after_loop.cpp trial 4/5: best run median 0.907, pooled median 0.918
+  evals/heldout/snippets/p37_summary_after_loop.cpp trial 5/5: best run median 1.044, pooled median 0.991
+  evals/heldout/snippets/p38_local_sums_atomic.cpp trial 1/5: no time
+  evals/heldout/snippets/p38_local_sums_atomic.cpp trial 2/5: no time
+  evals/heldout/snippets/p38_local_sums_atomic.cpp trial 3/5: no time
+  evals/heldout/snippets/p38_local_sums_atomic.cpp trial 4/5: no time
+  evals/heldout/snippets/p38_local_sums_atomic.cpp trial 5/5: no time
+  evals/heldout/snippets/p41_cold_error_path.cpp trial 1/5: best run median 1.023, pooled median 1.030
+  evals/heldout/snippets/p41_cold_error_path.cpp trial 2/5: best run median 1.004, pooled median 1.113
+  evals/heldout/snippets/p41_cold_error_path.cpp trial 3/5: best run median 0.890, pooled median 1.233
+  evals/heldout/snippets/p41_cold_error_path.cpp trial 4/5: best run median 0.684, pooled median 0.881
+  evals/heldout/snippets/p41_cold_error_path.cpp trial 5/5: best run median 0.766, pooled median 0.939
+snippet                                  estimator          n     p95     max
+evals/snippets/c01_clean_weighted_sum.cpp best run median    5   1.344   1.344
+evals/snippets/c01_clean_weighted_sum.cpp pooled median      5   1.161   1.161
+evals/snippets/c02_clean_top10.cpp       best run median    5   1.167   1.167
+evals/snippets/c02_clean_top10.cpp       pooled median      5   1.107   1.107
+evals/snippets/c03_clean_histogram.cpp   best run median    5   1.124   1.124
+evals/snippets/c03_clean_histogram.cpp   pooled median      5   1.143   1.143
+evals/snippets/e01_map_orderbook.cpp     best run median    5   1.007   1.007
+evals/snippets/e01_map_orderbook.cpp     pooled median      5   1.003   1.003
+evals/snippets/e02_stringstream_parser.cpp best run median    5   1.029   1.029
+evals/snippets/e02_stringstream_parser.cpp pooled median      5   1.034   1.034
+evals/snippets/e03_missing_reserve.cpp   best run median    5   1.278   1.278
+evals/snippets/e03_missing_reserve.cpp   pooled median      5   2.447   2.447
+evals/snippets/e04_copy_by_value.cpp     best run median    5   1.064   1.064
+evals/snippets/e04_copy_by_value.cpp     pooled median      5   1.218   1.218
+evals/snippets/e05_redundant_work.cpp    best run median    5   1.049   1.049
+evals/snippets/e05_redundant_work.cpp    pooled median      5   1.049   1.049
+evals/snippets/e06_expensive_division.cpp best run median    5   1.188   1.188
+evals/snippets/e06_expensive_division.cpp pooled median      5   1.099   1.099
+evals/snippets/e07_hash_map_misuse.cpp   best run median    5   1.005   1.005
+evals/snippets/e07_hash_map_misuse.cpp   pooled median      5   1.086   1.086
+evals/snippets/e08_exceptions.cpp        best run median    5   1.601   1.601
+evals/snippets/e08_exceptions.cpp        pooled median      5   1.021   1.021
+evals/snippets/e09_std_function.cpp      best run median    5   1.119   1.119
+evals/snippets/e09_std_function.cpp      pooled median      5   1.023   1.023
+evals/snippets/e10_shared_ptr_copy.cpp   best run median    5   1.271   1.271
+evals/snippets/e10_shared_ptr_copy.cpp   pooled median      5   1.019   1.019
+evals/snippets/e11_aos_vs_soa.cpp        best run median    5   1.036   1.036
+evals/snippets/e11_aos_vs_soa.cpp        pooled median      5   1.025   1.025
+evals/snippets/e12_heap_alloc_scratch.cpp best run median    5   1.058   1.058
+evals/snippets/e12_heap_alloc_scratch.cpp pooled median      5   1.072   1.072
+evals/heldout/snippets/h01_string_key.cpp best run median    5   1.007   1.007
+evals/heldout/snippets/h01_string_key.cpp pooled median      5   1.051   1.051
+evals/heldout/snippets/h02_list_fifo.cpp best run median    5   1.271   1.271
+evals/heldout/snippets/h02_list_fifo.cpp pooled median      5   1.060   1.060
+evals/heldout/snippets/h03_ring_modulo.cpp best run median    5   1.210   1.210
+evals/heldout/snippets/h03_ring_modulo.cpp pooled median      5   1.123   1.123
+evals/heldout/snippets/h04_stoull_parse.cpp best run median    5   1.055   1.055
+evals/heldout/snippets/h04_stoull_parse.cpp pooled median      5   1.028   1.028
+evals/heldout/snippets/h05_clean_running_max.cpp best run median    5   1.467   1.467
+evals/heldout/snippets/h05_clean_running_max.cpp pooled median      5   1.102   1.102
+evals/heldout/snippets/h06_emplace_pairs.cpp best run median    5   1.351   1.351
+evals/heldout/snippets/h06_emplace_pairs.cpp pooled median      5   1.501   1.501
+evals/heldout/snippets/p01_float_vwap.cpp best run median    5   1.179   1.179
+evals/heldout/snippets/p01_float_vwap.cpp pooled median      5   1.031   1.031
+evals/heldout/snippets/p03_count_then_index.cpp best run median    5   1.123   1.123
+evals/heldout/snippets/p03_count_then_index.cpp pooled median      5   1.252   1.252
+evals/heldout/snippets/p04_virtual_pricer.cpp best run median    5   1.260   1.260
+evals/heldout/snippets/p04_virtual_pricer.cpp pooled median      5   1.192   1.192
+evals/heldout/snippets/p12_throwing_validator.cpp best run median    5   1.186   1.186
+evals/heldout/snippets/p12_throwing_validator.cpp pooled median      5   1.162   1.162
+evals/heldout/snippets/p13_strlen_condition.cpp best run median    5   1.178   1.178
+evals/heldout/snippets/p13_strlen_condition.cpp pooled median      5   1.255   1.255
+evals/heldout/snippets/p17_order_struct_scan.cpp best run median    5   1.122   1.122
+evals/heldout/snippets/p17_order_struct_scan.cpp pooled median      5   1.047   1.047
+evals/heldout/snippets/p18_window_by_value.cpp best run median    5   1.515   1.515
+evals/heldout/snippets/p18_window_by_value.cpp pooled median      5   2.080   2.080
+evals/heldout/snippets/p19_string_book_key.cpp best run median    5   1.072   1.072
+evals/heldout/snippets/p19_string_book_key.cpp pooled median      5   1.143   1.143
+evals/heldout/snippets/p20_csv_roundtrip.cpp best run median    5   1.108   1.108
+evals/heldout/snippets/p20_csv_roundtrip.cpp pooled median      5   1.123   1.123
+evals/heldout/snippets/p25_reject_branches.cpp best run median    5   1.293   1.293
+evals/heldout/snippets/p25_reject_branches.cpp pooled median      5   1.469   1.469
+evals/heldout/snippets/p26_u32_index.cpp best run median    5   1.729   1.729
+evals/heldout/snippets/p26_u32_index.cpp pooled median      5   1.086   1.086
+evals/heldout/snippets/p28_big_table_lookup.cpp best run median    5   1.170   1.170
+evals/heldout/snippets/p28_big_table_lookup.cpp pooled median      5   1.269   1.269
+evals/heldout/snippets/p31_noinline_fee.cpp best run median    5   1.178   1.178
+evals/heldout/snippets/p31_noinline_fee.cpp pooled median      5   1.301   1.301
+evals/heldout/snippets/p32_pow2_ring.cpp best run median    5   1.723   1.723
+evals/heldout/snippets/p32_pow2_ring.cpp pooled median      5   1.084   1.084
+evals/heldout/snippets/p33_reserved_fees.cpp best run median    5   1.253   1.253
+evals/heldout/snippets/p33_reserved_fees.cpp pooled median      5   1.393   1.393
+evals/heldout/snippets/p34_sorted_levels_search.cpp best run median    5   1.030   1.030
+evals/heldout/snippets/p34_sorted_levels_search.cpp pooled median      5   1.080   1.080
+evals/heldout/snippets/p37_summary_after_loop.cpp best run median    5   1.103   1.103
+evals/heldout/snippets/p37_summary_after_loop.cpp pooled median      5   1.179   1.179
+evals/heldout/snippets/p41_cold_error_path.cpp best run median    5   1.463   1.463
+evals/heldout/snippets/p41_cold_error_path.cpp pooled median      5   1.233   1.233
+ALL                                      best run median  195   1.293   1.729
+ALL                                      pooled median    195   1.338   2.447
+fastest timed call: 10600 ns = 106 ticks of a 100 ns clock (resolution error <= 0.94%)
+current NOISE_BAND = 1.35

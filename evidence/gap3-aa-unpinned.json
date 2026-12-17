@@ -1,0 +1,312 @@
+{
+ "pinned_core": null,
+ "trials": 20,
+ "results": {
+  "examples/map_orderbook.cpp": [
+   {
+    "best run median": 0.9687914780655481,
+    "pooled median": 1.0156056860321385,
+    "min_call_ns": 2406000.0
+   },
+   {
+    "best run median": 0.9983062050731224,
+    "pooled median": 0.8385910265756511,
+    "min_call_ns": 2289100.0
+   },
+   {
+    "best run median": 0.9897537484203696,
+    "pooled median": 1.0103086342621517,
+    "min_call_ns": 2276200.0
+   },
+   {
+    "best run median": 0.9533750335776507,
+    "pooled median": 0.8695109324563006,
+    "min_call_ns": 2404100.0
+   },
+   {
+    "best run median": 1.0219775899351287,
+    "pooled median": 0.9269393990833474,
+    "min_call_ns": 2484600.0
+   },
+   {
+    "best run median": 0.9840073018770586,
+    "pooled median": 0.9672964846505067,
+    "min_call_ns": 2302200.0
+   },
+   {
+    "best run median": 1.030762478554044,
+    "pooled median": 1.0197933201593832,
+    "min_call_ns": 2436000.0
+   },
+   {
+    "best run median": 0.984829478635829,
+    "pooled median": 0.9795397379584788,
+    "min_call_ns": 2362600.0
+   },
+   {
+    "best run median": 0.9878532961201305,
+    "pooled median": 0.8766985066594914,
+    "min_call_ns": 2400200.0
+   },
+   {
+    "best run median": 1.0174375123007282,
+    "pooled median": 1.0176719170188244,
+    "min_call_ns": 2464100.0
+   },
+   {
+    "best run median": 0.9755521115846572,
+    "pooled median": 0.94667349401997,
+    "min_call_ns": 2372200.0
+   },
+   {
+    "best run median": 0.972568962860225,
+    "pooled median": 0.9497544114971803,
+    "min_call_ns": 2408200.0
+   },
+   {
+    "best run median": 0.9718680111429356,
+    "pooled median": 1.0002665042259955,
+    "min_call_ns": 2398800.0
+   },
+   {
+    "best run median": 0.9803642121931908,
+    "pooled median": 0.839611927706934,
+    "min_call_ns": 2294900.0
+   },
+   {
+    "best run median": 0.9841257398189158,
+    "pooled median": 0.9810952005111437,
+    "min_call_ns": 2375200.0
+   },
+   {
+    "best run median": 1.0284280265007026,
+    "pooled median": 1.0544587099026415,
+    "min_call_ns": 2503400.0
+   },
+   {
+    "best run median": 1.0180627156091322,
+    "pooled median": 1.0396235422491986,
+    "min_call_ns": 2569200.0
+   },
+   {
+    "best run median": 0.9790237055520898,
+    "pooled median": 0.9878356494558054,
+    "min_call_ns": 2420100.0
+   },
+   {
+    "best run median": 1.0009280180761781,
+    "pooled median": 1.1322276149348416,
+    "min_call_ns": 2365900.0
+   },
+   {
+    "best run median": 0.9970793255189065,
+    "pooled median": 0.9135119907032433,
+    "min_call_ns": 2403100.0
+   }
+  ],
+  "examples/map_orderbook_fast.cpp": [
+   {
+    "best run median": 0.9975609756097561,
+    "pooled median": 1.0184331797235022,
+    "min_call_ns": 34000.0
+   },
+   {
+    "best run median": 0.9383697813121272,
+    "pooled median": 1.0665399239543727,
+    "min_call_ns": 41900.0
+   },
+   {
+    "best run median": 0.9745958429561201,
+    "pooled median": 1.0404255319148936,
+    "min_call_ns": 35700.0
+   },
+   {
+    "best run median": 1.0,
+    "pooled median": 1.02,
+    "min_call_ns": 37100.0
+   },
+   {
+    "best run median": 1.0045351473922903,
+    "pooled median": 1.0309278350515463,
+    "min_call_ns": 36800.0
+   },
+   {
+    "best run median": 0.9682539682539683,
+    "pooled median": 1.1146025878003696,
+    "min_call_ns": 36800.0
+   },
+   {
+    "best run median": 0.9551886792452831,
+    "pooled median": 0.8137432188065099,
+    "min_call_ns": 34500.0
+   },
+   {
+    "best run median": 0.8212927756653993,
+    "pooled median": 1.03125,
+    "min_call_ns": 36800.0
+   },
+   {
+    "best run median": 0.9904534606205251,
+    "pooled median": 1.1177777777777778,
+    "min_call_ns": 35100.0
+   },
+   {
+    "best run median": 1.0578313253012048,
+    "pooled median": 1.1134453781512605,
+    "min_call_ns": 37800.0
+   },
+   {
+    "best run median": 1.0543735224586288,
+    "pooled median": 0.905811623246493,
+    "min_call_ns": 35400.0
+   },
+   {
+    "best run median": 1.1794258373205742,
+    "pooled median": 1.009671179883946,
+    "min_call_ns": 39100.0
+   },
+   {
+    "best run median": 0.946236559139785,
+    "pooled median": 0.9037328094302554,
+    "min_call_ns": 38000.0
+   },
+   {
+    "best run median": 0.9738717339667459,
+    "pooled median": 0.9180327868852459,
+    "min_call_ns": 35900.0
+   },
+   {
+    "best run median": 0.988009592326139,
+    "pooled median": 0.9107505070993914,
+    "min_call_ns": 34900.0
+   },
+   {
+    "best run median": 1.0023640661938533,
+    "pooled median": 0.7967914438502673,
+    "min_call_ns": 37500.0
+   },
+   {
+    "best run median": 0.9427312775330396,
+    "pooled median": 0.9764453961456103,
+    "min_call_ns": 34800.0
+   },
+   {
+    "best run median": 0.9932432432432432,
+    "pooled median": 1.007920792079208,
+    "min_call_ns": 38800.0
+   },
+   {
+    "best run median": 1.0388349514563107,
+    "pooled median": 1.0021645021645023,
+    "min_call_ns": 36200.0
+   },
+   {
+    "best run median": 0.9880952380952381,
+    "pooled median": 0.9229166666666667,
+    "min_call_ns": 35200.0
+   }
+  ],
+  "examples/stringstream_parser.cpp": [
+   {
+    "best run median": 0.9882065904698275,
+    "pooled median": 0.996519942038625,
+    "min_call_ns": 14962100.0
+   },
+   {
+    "best run median": 1.01295165516744,
+    "pooled median": 1.0073342819874302,
+    "min_call_ns": 15285800.0
+   },
+   {
+    "best run median": 0.9855795058762458,
+    "pooled median": 0.985440334562525,
+    "min_call_ns": 14873500.0
+   },
+   {
+    "best run median": 0.9966564845147293,
+    "pooled median": 1.0032785289806148,
+    "min_call_ns": 14810900.0
+   },
+   {
+    "best run median": 0.9777727007641573,
+    "pooled median": 0.971642166552852,
+    "min_call_ns": 14855000.0
+   },
+   {
+    "best run median": 1.0078722295453848,
+    "pooled median": 0.8642568329179636,
+    "min_call_ns": 15107800.0
+   },
+   {
+    "best run median": 0.9832857479160002,
+    "pooled median": 0.9981410962118068,
+    "min_call_ns": 14838200.0
+   },
+   {
+    "best run median": 0.9981004566210046,
+    "pooled median": 1.1170390490727498,
+    "min_call_ns": 15115000.0
+   },
+   {
+    "best run median": 0.9954353307851354,
+    "pooled median": 1.0231312304941975,
+    "min_call_ns": 14655000.0
+   },
+   {
+    "best run median": 1.0133489922156498,
+    "pooled median": 0.9907833273445922,
+    "min_call_ns": 15352200.0
+   },
+   {
+    "best run median": 1.001755236558018,
+    "pooled median": 1.0046465579027928,
+    "min_call_ns": 14610200.0
+   },
+   {
+    "best run median": 0.9863589950535308,
+    "pooled median": 1.006956142370663,
+    "min_call_ns": 15028900.0
+   },
+   {
+    "best run median": 0.9939793909922426,
+    "pooled median": 0.9929231457251811,
+    "min_call_ns": 14929200.0
+   },
+   {
+    "best run median": 1.0084100128623725,
+    "pooled median": 1.0026513720088257,
+    "min_call_ns": 14855200.0
+   },
+   {
+    "best run median": 0.9844495934514361,
+    "pooled median": 0.9782537518677485,
+    "min_call_ns": 14874400.0
+   },
+   {
+    "best run median": 0.989204933831725,
+    "pooled median": 1.0046815851554738,
+    "min_call_ns": 14613100.0
+   },
+   {
+    "best run median": 1.0007480740110644,
+    "pooled median": 0.8400519704641141,
+    "min_call_ns": 14602200.0
+   },
+   {
+    "best run median": 1.0231996706258109,
+    "pooled median": 1.0209773934134048,
+    "min_call_ns": 14845800.0
+   },
+   {
+    "best run median": 0.9994896861262258,
+    "pooled median": 0.9049016223679669,
+    "min_call_ns": 14356000.0
+   },
+   {
+    "best run median": 1.0960249804839968,
+    "pooled median": 1.161577065240256,
+    "min_call_ns": 14649000.0
+   }
+  ]
+ }
+}
