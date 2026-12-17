@@ -89,6 +89,18 @@ How to read it in the Q&A: the AI's own rewrite didn't win, a sampled one did, a
 
 What the trace doesn't show: why the review's own rewrite lost (`best_of` keeps only the winner's result, see 6.6), and which prompt or model digest made it (production gap 5).
 
+**The demo snippet, run fresh** (`runs/20261217-170359-95a82c/trace.jsonl`, 17 Dec 17:03, output in `evidence/gap2-demo-optimize.txt`): `python agent.py examples/map_orderbook.cpp`.
+
+| Trace line | What it says |
+|---|---|
+| `review` | 1 model finding (`node_container`, line 9) + 1 detector finding (`heap_alloc_in_loop`, line 15). Two model findings dropped by the keyword gate: `heap_alloc_in_loop` on line 10 (no `new`/`malloc` there) and `missing_reserve` on line 14 |
+| `sample` 1-3 | All FAIL, each differently: wrong output on n=1 (39 vs 0); a crash on n=1000 (access violation); wrong output on n=1000 (1041 vs 50342) |
+| `check` round 1 | The review's own rewrite: FAIL on n=1 (original 39, rewrite 0) |
+| `check` round 2 | Fix 1 sends back the same failing code |
+| `decision` | ESCALATE, "The model sent back a rewrite it had already tried", 90.26 s |
+
+How to say it in the Q&A: the 7B model wrote four plausible rewrites and **every one was wrong**. Without the harness, any of them could have been shipped. HotPath caught all four, named the input where each broke, and handed the case to a person instead of accepting it. This is the same ESCALATE result as `evidence/step8-agent-cli.txt`; other runs have ended with ACCEPT (6.4).
+
 ### 2.3 Inside `verify.check`: how a rewrite is judged
 
 This is the part to know best, because it is where "don't trust the AI" becomes code.
@@ -218,7 +230,7 @@ Recall falls about 30 points on code nobody tuned on. The detectors were written
 Held-out rewrites: PASS 73.7%, PASS-and-faster 36.8% (`evidence/gap1-baseline-heldout.txt`). In Optimize, the model often resends the same wrong fix, so the run ESCALATEs (`evidence/step8-agent-cli.txt`).
 
 ### 6.3 Timing is noisy on a laptop
-The same hand-written order-book fix measured 56.16x (`evidence/loop-4-edge-inputs.txt`), 59.32x (`README.md`) and 79.43x (`evidence/slides-speedup.txt`) on different runs. Quote the order-book speed-up as a range across runs, never as a precise number.
+The same hand-written order-book fix measured 56.16x (`evidence/loop-4-edge-inputs.txt`), 62.33x (`README.md`) and 79.43x (`evidence/slides-speedup.txt`) on different runs. Quote the order-book speed-up as a range across runs, never as a precise number.
 
 ### 6.4 The demo isn't fully reproducible
 Even at temperature 0 with a fixed seed, map_orderbook gave ACCEPT 56x in one run and ESCALATE in another (`docs/IMPROVE_LOOP.md`, R8). The likely cause is GPU nondeterminism. Keep the backup recording.

@@ -1,0 +1,8 @@
+> python agent.py examples/map_orderbook.cpp   (2026-12-17 17:02, work/production aee43ac)
+round 1 (the review's rewrite (2 #include put back from the original)):
+   FAIL: different output on input n=1 (original 39, rewrite 0).
+round 2 (fix 1: The original code used a map to store the sizes at each price level, which allowed for dynamic resizing and sorting. The rewrite used a vector to store the sizes, which is faster but requires manual bounds checking and sorting. The issue was that the rewrite did not correctly handle the case where the price was outside the range of the vector, leading to incorrect results. The fix is to add a bounds check to ensure that the price is within the range of the vector before accessing it.):
+   FAIL: different output on input n=1 (original 39, rewrite 0).
+ESCALATE: The model sent back a rewrite it had already tried. A person should look at it.
+90.3 s, 10138 in / 2930 out tokens
+trace: C:\Users\Acer\Digipen\2025\2025 software project\hotpath-cpp-latency-reviewer\runs\20261217-170359-95a82c\trace.jsonl
