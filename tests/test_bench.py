@@ -293,7 +293,7 @@ def harness_output(code):
 def test_full_forged_output_from_a_global_initializer_is_not_a_pass():
     """Printing every expected line (with a tiny TIME) before main() and exiting can't fake a PASS (/code-review #1)."""
     lines = harness_output(SUM)
-    lines[-1] = "TIME|1|" + lines[-1].split("|")[2]
+    lines[-1] = "TIME|" + lines[-1].split("|")[1] + "|" + ",".join(["1"] * verify.REPS)  # real checksum, 1 ns calls
     text = "\\n".join(lines) + "\\n"
     forge = ("#include <cstdio>\n#include <cstdlib>\n" + HEAD +
              f'static int forged = (std::fputs("{text}", stdout), std::fflush(stdout), std::exit(0), 0);\n'
@@ -432,3 +432,40 @@ def test_large_failure_shrinks_by_bisection():
     r = check(SUM, SUM_WRONG_FOR_1500_TO_4096, gen_seed=12345)
     assert r["verdict"] == "FAIL" and r["first_diff"].startswith("gen-"), r["message"]
     assert r["shrunk"]["size"] == 1500 and "..." in r["message"]  # only the first 16 values are shown
+
+
+# ---- gap 3: every timed call is reported, pooled over runs, summarised as median / p90 / max ----
+
+def test_harness_reports_every_timed_call():
+    """The TIME line carries the checksum and exactly REPS call times, all positive."""
+    last = harness_output(SUM)[-1].split("|")
+    assert last[0] == "TIME" and last[1].isdigit()
+    times = [int(t) for t in last[2].split(",")]
+    assert len(times) == verify.REPS and all(t > 0 for t in times)
+
+
+def test_a_time_line_with_too_few_calls_is_tampered():
+    """A TIME line missing one call time doesn't parse, so a forger can't drop the slow calls."""
+    lines = harness_output(SUM)
+    good = verify.parse_run(0, "\n".join(lines) + "\n")
+    assert good[0] == "ran" and len(good[3]) == verify.REPS
+    lines[-1] = lines[-1].rsplit(",", 1)[0]
+    assert verify.parse_run(0, "\n".join(lines) + "\n")[0] == "tampered"
+
+
+def test_percentile_is_nearest_rank():
+    """Nearest rank on 1..20: median 10, p90 18, p100 20; one sample is every percentile."""
+    xs = list(range(20, 0, -1))
+    assert (verify.percentile(xs, 50), verify.percentile(xs, 90), verify.percentile(xs, 100)) == (10, 18, 20)
+    assert verify.percentile([7.0], 50) == verify.percentile([7.0], 90) == 7.0
+
+
+def test_timing_pools_every_call_of_every_run():
+    """A PASS reports median <= p90 <= max over REPS calls per run, for each version, and keeps the per-run medians."""
+    r = check(MAP_COUNT, FLAT_COUNT)
+    assert r["verdict"] == "PASS", r["message"]
+    for key in ("original", "rewrite"):
+        t = r["timing"][key]
+        assert t["calls"] == verify.REPS * len(r[key]["times"]) == len(r[key]["samples"])
+        assert t["median_ns"] <= t["p90_ns"] <= t["max_ns"]
+    assert r["timing"]["original"]["median_ns"] > r["timing"]["rewrite"]["median_ns"]

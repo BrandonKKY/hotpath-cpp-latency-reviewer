@@ -1,6 +1,6 @@
 // bench/template.cpp: the fixed harness verify.py links with each version (original or rewrite) of run().
-// It runs run() on the same seeded inputs, prints one result line per input, then the median time and a
-// checksum of every timed result. verify.py accepts only exactly these lines (anything else = tampered).
+// It runs run() on the same seeded inputs, prints one result line per input, then a checksum of every timed
+// result and each timed call's time. verify.py accepts only exactly these lines (anything else = tampered).
 // Built with -DTIME_N=... -DREPS=... from verify.py; bench.hpp comes from patterns/ (-I patterns).
 #include <algorithm>
 #include <cstdint>
@@ -146,12 +146,15 @@ int main(int argc, char** argv) {
     for (uint32_t seed = 5; seed < 5 + 1 + REPS; ++seed) timed.push_back(random_input(TIME_N, 0, MAX_VALUE, seed));
     size_t call = 0;
     uint64_t checksum = 0;
-    double ns = median_ns([&] {
+    const std::vector<double> ns = sample_ns([&] {
         uint64_t r = run(timed[call++ % timed.size()]);  // % only guards the index; each input is used once
         checksum = checksum * 31 + r;
         do_not_optimize(r);
     }, REPS);
-    std::fprintf(results, "TIME|%.0f|%llu\n", ns, static_cast<unsigned long long>(checksum));
+    // TIME|checksum|t1,...,tREPS: every timed call's nanoseconds, so verify.py can pool them for median and tail.
+    std::fprintf(results, "TIME|%llu|", static_cast<unsigned long long>(checksum));
+    for (size_t i = 0; i < ns.size(); ++i) std::fprintf(results, "%s%.0f", i ? "," : "", ns[i]);
+    std::fprintf(results, "\n");
     std::fflush(results);
     return 0;
 }

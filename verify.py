@@ -2,6 +2,7 @@
 
 import functools
 import json
+import math
 import os
 import random
 import re
@@ -261,11 +262,11 @@ def expected_lines():
     lines = []
     for name in CASE_NAMES:
         lines += [re.escape(f"START|{name}"), re.escape(f"CASE|{name}|") + r"(\d+)"]
-    return lines + [r"TIME\|(\d+)\|(\d+)"]
+    return lines + [r"TIME\|(\d+)\|(\d+(?:,\d+){%d})" % (REPS - 1)]  # checksum, then exactly REPS call times
 
 
 def parse_run(rc, out):
-    """Check one run's output line by line; return (status, detail, cases, ns, checksum)."""
+    """Check one run's output line by line; return (status, detail, cases, call times in ns, checksum)."""
     lines, cases = out.splitlines(), {}
     for i, pattern in enumerate(expected_lines()):
         if i >= len(lines):  # ended early
@@ -282,7 +283,19 @@ def parse_run(rc, out):
     if len(lines) != len(expected_lines()) or rc != 0:
         return "tampered", "Extra output or a non-zero exit after the last result line.", {}, None, None
     m = re.fullmatch(expected_lines()[-1], lines[-1])
-    return "ran", "", cases, float(m.group(1)), m.group(2)
+    return "ran", "", cases, [float(t) for t in m.group(2).split(",")], m.group(1)
+
+
+def percentile(samples, q):
+    """Return the nearest-rank q-th percentile (0-100) of a non-empty list of numbers."""
+    ordered = sorted(samples)
+    return ordered[max(0, math.ceil(q / 100 * len(ordered)) - 1)]
+
+
+def timing_summary(samples):
+    """Summarise pooled call times: count, median, p90 and max in ns (p99 needs ~100+ calls, so it isn't claimed)."""
+    return {"calls": len(samples), "median_ns": percentile(samples, 50), "p90_ns": percentile(samples, 90),
+            "max_ns": max(samples)}
 
 
 def build_version(code, folder, template_obj, run_symbol, timeout):
@@ -423,7 +436,8 @@ def check(original, rewrite, timeout=COMPILE_TIMEOUT_S, run_timeout=RUN_TIMEOUT_
     start = time.perf_counter()
     result = {"original": {"status": "no_code", "errors": ""}, "rewrite": {"status": "no_code", "errors": ""},
               "verdict": None, "first_diff": None, "original_ns": None, "rewrite_ns": None, "speedup": None,
-              "within_noise": None, "message": "", "seconds": 0.0, "shrunk": None}
+              "within_noise": None, "message": "", "seconds": 0.0, "shrunk": None,
+              "timing": None}
     if shutil.which(GXX) is None:
         result["message"] = f"{GXX} wasn't found on PATH. Install g++ (WinLibs on Windows) and restart the app."
         return result
@@ -473,7 +487,7 @@ def bench_in(root, original, rewrite, result, timeout, run_timeout):
         if result[key]["status"] == "built":
             status, detail, cases, ns, checksum, seconds = run_once(folders[key], run_timeout / 2)
             result[key].update(status=status, errors=detail, cases=list(cases.items()),
-                               times=[ns] if ns is not None else [])
+                               times=[percentile(ns, 50)] if ns else [], samples=list(ns or []))
             first[key] = (cases, checksum, seconds)
     if orig["status"] != "ran":
         return f"Nothing to compare: the original {orig['status']} ({orig['errors']})"
@@ -516,11 +530,13 @@ def bench_in(root, original, rewrite, result, timeout, run_timeout):
             if dict(cases) != first[key][0] or checksum != first[key][1]:
                 result.update(verdict="FAIL", first_diff="timing run")
                 return f"FAIL: the {key}'s output changed between runs (uninitialised memory or a timer?)."
-            result[key]["times"].append(ns)
+            result[key]["times"].append(percentile(ns, 50))  # this run's median
+            result[key]["samples"] += ns  # every call, pooled over the runs
         else:
             rounds += 1
     message += incomplete
     result["original_ns"], result["rewrite_ns"] = min(orig["times"]), min(new["times"])
+    result["timing"] = {key: timing_summary(result[key]["samples"]) for key in ("original", "rewrite")}
     if min(result["original_ns"], result["rewrite_ns"]) < MIN_TIMED_NS:
         return message + " Too fast to time (under 10 us per call), so no speed-up is claimed."
     result["speedup"] = result["original_ns"] / result["rewrite_ns"]
@@ -663,7 +679,9 @@ if __name__ == "__main__":
         r = check(*sources)
         for key, path in (("original", sys.argv[2]), ("rewrite", sys.argv[3])):
             v = r[key]
-            ns = f", best median {min(v['times']) / 1e6:.3f} ms" if v.get("times") else ""
+            t = (r["timing"] or {}).get(key)
+            ns = (f", median {t['median_ns'] / 1e6:.3f} ms, p90 {t['p90_ns'] / 1e6:.3f} ms, max {t['max_ns'] / 1e6:.3f} ms"
+                  f" over {t['calls']} calls" if t else "")
             print(f"{key:8} {path}: {v['status']}{ns}")
             if v["errors"]:
                 print("   " + v["errors"].replace("\n", "\n   "))

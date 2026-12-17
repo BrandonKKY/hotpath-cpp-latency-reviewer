@@ -12,9 +12,9 @@
 template <class T>
 inline void do_not_optimize(T const& value) { asm volatile("" : : "r,m"(value) : "memory"); }
 
-// Runs f() `reps` times and returns the median wall time in nanoseconds.
+// Runs f() once untimed (warm-up), then `reps` timed times; returns each call's wall time in nanoseconds, in order.
 template <class F>
-double median_ns(F&& f, int reps = 15) {
+std::vector<double> sample_ns(F&& f, int reps = 15) {
     std::vector<double> t;
     t.reserve(reps);
     f();  // one untimed warm-up run
@@ -24,6 +24,13 @@ double median_ns(F&& f, int reps = 15) {
         auto b = std::chrono::steady_clock::now();
         t.push_back(std::chrono::duration<double, std::nano>(b - a).count());
     }
+    return t;
+}
+
+// Runs f() `reps` times and returns the median wall time in nanoseconds.
+template <class F>
+double median_ns(F&& f, int reps = 15) {
+    std::vector<double> t = sample_ns(f, reps);
     std::nth_element(t.begin(), t.begin() + reps / 2, t.end());
     return t[reps / 2];
 }
