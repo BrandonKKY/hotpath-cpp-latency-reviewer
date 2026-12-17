@@ -336,7 +336,19 @@
       "caveat": "Some logs (risk, compliance) must be durable; async logging must still guarantee they are written.",
       "benchmark": null,
       "category": "strings_io",
-      "source": "hotpath"
+      "source": "hotpath",
+      "gate": {
+        "near": [
+          "cout",
+          "cerr",
+          "clog",
+          "print",
+          "puts",
+          "endl",
+          "log",
+          "perror"
+        ]
+      }
     },
     {
       "id": "exceptions_on_hot_path",

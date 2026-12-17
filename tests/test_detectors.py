@@ -168,3 +168,43 @@ def test_division_by_a_variable_including_compound_forms(statement, found):
     code = (HEAD + "  uint64_t t = 0, h = 1, bytes = 64, bucket_count = input.size() + 1, divisor = 3;\n"
             "  for (auto v : input) {\n    " + statement + "\n  }\n  return t + h;\n}\n")
     assert (("expensive_division", 4) in ids(code)) == found
+
+
+def found_in(body, pattern, prelude=""):
+    """Return the lines where pattern is reported for prelude + a run() with this body."""
+    code = prelude + HEAD + "  uint64_t total = 0;\n" + body + "  return total;\n}\n"
+    return {line for pid, line in ids(code) if pid == pattern}
+
+
+@pytest.mark.parametrize("body, line", [
+    ("  for (auto v : input) {\n    std::cout << v << '\\n';\n  }\n", 4),                 # cout per element
+    ("  for (auto v : input) std::printf(\"%llu\\n\", (unsigned long long)v);\n", 3),   # printf on the header line
+    ("  for (auto v : input) {\n    total += v;\n    std::cerr << total << std::endl;\n  }\n", 5),  # cerr + endl
+])
+def test_logging_in_a_loop_is_found(body, line):
+    """std::cout / printf / std::cerr run once per element: the logging_on_hot_path line is reported."""
+    assert found_in(body, "logging_on_hot_path") == {line}
+
+
+@pytest.mark.parametrize("body", [
+    "  std::printf(\"%zu items\\n\", input.size());\n  for (auto v : input) total += v;\n",   # once, outside the loop
+    "  for (auto v : input) {\n    // std::cout << v;\n    total += v;\n  }\n",              # in a comment
+    "  for (auto v : input) {\n    total += v; const char* s = \"printf(x) std::cout\";\n  }\n",  # in a string
+    "  for (auto v : input) total += my_printf_counter(v) + logger.printf_count;\n",          # similar names
+    "  for (auto v : input) {\n    if (v == 0) {\n      std::fprintf(stderr, \"zero\\n\");\n      return 0;\n    }\n  }\n",  # exits: once
+    "  for (auto v : input) {\n    if (v == 0) [[unlikely]] std::cerr << \"zero\";\n    total += v;\n  }\n",  # marked cold
+    "  for (auto v : input) total += std::snprintf(nullptr, 0, \"%d\", int(v));\n",           # formatting, no output
+])
+def test_logging_look_alikes_are_not_found(body):
+    """Adversarial: a log outside the loop, in a comment or string, a similar name, or on an exit/cold path."""
+    assert found_in(body, "logging_on_hot_path") == set()
+
+
+@pytest.mark.parametrize("body, pattern", [
+    ("  for (auto v : input) {\n    std::cout << v << '\\n';\n  }\n", "logging_on_hot_path"),
+])
+def test_new_rules_pass_the_reviewers_evidence_and_keyword_checks(body, pattern):
+    """Each newer rule's finding survives drop_reason (grounded quote, its catalog gate), so the review keeps it."""
+    from reviewer import detector_findings
+    code = HEAD + "  uint64_t total = 0;\n" + body + "  return total;\n}\n"
+    assert pattern in {f["pattern_id"] for f in detector_findings(code, [])}

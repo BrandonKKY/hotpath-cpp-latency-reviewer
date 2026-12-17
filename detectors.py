@@ -19,6 +19,13 @@ BY_VALUE = re.compile(r"[(,]\s*(?:const\s+)?std::(?:vector|string)\b(?:\s*<.*?>)
 # so `x / static_cast<uint64_t>(n)` is missed, a known gap.
 COMPILE_TIME = {"sizeof", "alignof", "static_cast"}
 
+# A bare name: not part of a longer identifier, not a member (`.x` / `->x`) and not another namespace's (`foo::x`).
+BARE = r"(?<![\w.:>])(?:std::)?"
+LOGGING = re.compile(r"\bstd::(?:cout|cerr|clog|endl|print|println)\b|" + BARE + r"(?:printf|fprintf|puts|fputs|perror)\s*\(|"
+                     r"(?<![\w.:>])(?:cout|cerr|clog)\s*<<")
+COLD_MARK = re.compile(r"\[\[unlikely\]\]|__builtin_expect|\bunlikely\s*\(")
+EXITS = re.compile(r"\b(?:return|break|throw|abort|exit|std::terminate)\b")
+
 
 def strip_non_code(code):
     """Blank out comments and string/char literals (line breaks kept), so text inside them never counts as code."""
@@ -115,6 +122,14 @@ def run_lines(lines):
     return body
 
 
+def cold(codes, n, in_loop):
+    """Return True if line n runs at most once or rarely: it or the line before is marked unlikely, or it exits the loop."""
+    before = codes[n - 2] if n >= 2 else ""
+    after = codes[n] if n < len(codes) and n + 1 in in_loop else ""  # the next statement of the same loop body
+    return bool(COLD_MARK.search(codes[n - 1]) or COLD_MARK.search(before)
+                or EXITS.search(codes[n - 1]) or EXITS.search(after))
+
+
 def vector_names(text):
     """Return names of std::vector variables declared without a size, e.g. `std::vector<int> out;`."""
     return set(re.findall(r"std::vector<[^;()]*>\s+(\w+)\s*(?:;|\{\s*\})", text))
@@ -169,6 +184,8 @@ def detect(code):
             add("text_parsing", n)
         if re.search(r"std::to_string\s*\(", c):
             add("string_building", n)
+        if LOGGING.search(c) and not cold(codes, n, in_loop):
+            add("logging_on_hot_path", n)  # output per element; an error path that exits or is marked cold is skipped
     return found
 
 
