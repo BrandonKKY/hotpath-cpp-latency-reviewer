@@ -119,6 +119,14 @@ def format_rounds(r):
     return "\n".join(lines)
 
 
+def shown_path(path):
+    """Return path relative to the current folder, or as given if it is on another drive (relpath raises there)."""
+    try:
+        return os.path.relpath(path)
+    except ValueError:
+        return path
+
+
 def run_optimize(code, ask_fn=ollama_ask, check_fn=check):
     """Run the optimize loop; return the review outputs, the round log and the last check's outputs for the page."""
     try:
@@ -141,7 +149,7 @@ def run_optimize(code, ask_fn=ollama_ask, check_fn=check):
     if r["review"]["includes_added"]:
         info += f"; put back {len(r['review']['includes_added'])} #include line(s) the review's rewrite dropped"
     if trace_path:
-        info += f"; trace: `{os.path.relpath(trace_path)}`"
+        info += f"; trace: `{shown_path(trace_path)}`"
     return summary, rows, dropped, rewrite, info, format_rounds(r), verdict, bench, run_out
 
 

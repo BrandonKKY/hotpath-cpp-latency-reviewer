@@ -37,3 +37,16 @@ def test_unwritable_runs_folder_still_returns_the_result(monkeypatch, tmp_path):
     monkeypatch.setattr(runlog, "RUNS_DIR", str(blocker))
     out = run_optimize(CODE, ask_fn=fake_ask, check_fn=fake_check)
     assert out[0].startswith("**Status:**") and "trace:" not in out[4]
+
+
+def test_trace_on_another_drive_is_shown_in_full(monkeypatch):
+    """On Windows relpath raises ValueError across drives; the page shows the full path instead of crashing."""
+    import app
+
+    def other_drive(path):
+        """Behave like relpath with the cwd on D: and the trace on C:."""
+        raise ValueError("path is on mount 'C:', start on mount 'D:'")
+
+    monkeypatch.setattr(app.os.path, "relpath", other_drive)
+    out = run_optimize(CODE, ask_fn=fake_ask, check_fn=fake_check)
+    assert "trace: `" in out[4] and os.path.join("runs", "") in out[4]
