@@ -1,0 +1,328 @@
+HOTPATH - PRESENTATION SCRIPT AND DEMO
+Fri 18 Dec 2026, 3pm. 10 minutes of slides and demo, then 5 minutes of Q&A.
+Deck: Canva, 5 slides. Upload to Moodle before 9am.
+
+Timing:  slides 1-3 about 3 min  |  demo about 4 min  |  slides 4-5 about 2 min
+
+Say it in your own words. The lines are a guide, not something to read out.
+
+
+====================================================================
+BEFORE YOU START (30 minutes before)
+====================================================================
+
+[ ] Ollama is running:  ollama list   (shows qwen2.5-coder:7b)
+[ ] Warm the model up once:  ollama run qwen2.5-coder:7b "hi"   (the first call is slow)
+[ ] In the repo folder:  python app.py   then open http://127.0.0.1:7860
+[ ] Do one warm-up: click "Demo: map order book", then "Review"
+[ ] Open evals\snippets\e08_exceptions.cpp in Notepad, ready to copy (for demo step 2)
+[ ] Keep a second terminal open in the repo folder (for the backup)
+[ ] Close other heavy apps (the model and the timings both need the CPU)
+[ ] Zoom the browser to about 125% so the room can read the table
+
+
+====================================================================
+SLIDE 1 - TITLE  (about 20 s)
+====================================================================
+
+Hi, I'm Brandon. My project is HotPath, a reviewer for low-latency C++.
+The idea fits in one line: the AI suggests, and the compiler and a test harness decide.
+I'll show you why I built it that way, how it works, and then run it live.
+
+
+====================================================================
+SLIDE 2 - THE PROBLEM  (about 60 s)
+====================================================================
+
+I'm starting as a quant developer, and in trading the code that handles every market
+update has to be fast. That code tends to be slow for the same handful of reasons:
+a std::map where a flat array would do, memory allocated inside the loop, a branch the
+CPU can't predict.
+
+So the people I built it for are junior quant devs and students writing order books or
+market-data handlers, who want a second pair of eyes before a senior reviews their code.
+
+AI is a good fit, because these patterns are well known and a model can spot them in
+seconds. But here's what surprised me. Early on, I asked the model to rewrite two of my
+demo functions. Both rewrites compiled and looked perfectly reasonable. One returned zero
+for every input. The other crashed. You'd never catch that by reading it.
+
+So HotPath doesn't trust the AI on its own. It uses the AI for ideas, and checks every idea.
+
+
+====================================================================
+SLIDE 3 - HOW IT WORKS  (about 90 s)
+====================================================================
+
+Here's the pipeline, left to right.
+
+One: you paste a single hot function, in the web page or on the command line.
+
+Two: a local 7-billion-parameter model, qwen2.5-coder, reviews it. It can only pick
+problems from a catalog of 30 known patterns, and it has to answer in strict JSON.
+If the JSON is broken, it gets retried.
+
+Three: grounding. Every finding has to quote the real line it's about. If the quote
+isn't in the code, the finding is thrown away. On top of that, 16 fixed rules check for
+the common patterns, so a problem the model misses still shows up.
+
+Four, the important one: verify. g++ builds the original and the rewrite, runs both on
+the same 110 inputs, 10 edge cases and 100 random ones, checks they give the same answer,
+runs them under memory and undefined-behaviour sanitizers, and times them.
+
+Five: a verdict, PASS or FAIL. In optimize mode, a failure goes back to the model with
+the exact input that broke it, up to three tries, and then it stops or tells you a person
+should look at it.
+
+Almost every piece comes from the course: the system prompt, structured output,
+grounding, evals, running a local model with Ollama, MCP tools and the agent loop.
+And it all runs locally, so your code never leaves your machine.
+
+Let me show you.
+
+
+====================================================================
+LIVE DEMO  (about 4 min, 3 steps)
+====================================================================
+
+The story of the demo:  one AI fix CAUGHT, one AI fix TRUSTED, one bad input HANDLED.
+
+--------------------------------------------------------------------
+DEMO STEP 1 - ORDER BOOK: THE AI'S FIX GETS CAUGHT  (about 1.5 min)
+--------------------------------------------------------------------
+
+DO:  click "Demo: map order book", then click "Review".
+
+WHILE IT LOADS (about 17 s), SAY:
+  This is a toy order book. It uses a std::map and allocates memory for every order.
+  I'm sending it to the local AI now, and nothing leaves this laptop.
+
+THEN GO DOWN THE RIGHT-HAND SIDE, TOP TO BOTTOM:
+
+1. FINDINGS TABLE (2 rows: line 9 node_container, line 15 heap_alloc_in_loop (rule))
+   SAY: Two problems, each quoting its exact line. The std::map is from the AI.
+        The "new" in the loop, marked (rule), is from one of my fixed checks.
+
+2. DROPPED LIST (3 lines, "keyword gate: none of new, malloc...")
+   SAY: The AI also claimed three problems that aren't real, like a heap allocation on
+        a line with no "new" in it. HotPath checked them against the code and dropped them.
+
+3. REWRITTEN CODE
+   SAY: Here's the AI's fix: a flat array instead of the map. Looks reasonable.
+
+4. VERDICT: "AI expected: high impact ... FAIL: different output on input n=1
+   (original 39, rewrite 0)"
+   SAY (slowly): But it's wrong. On a single order, the original returns 39 and the AI's
+        version returns 0. The AI read "the 10 best price levels" and assumed there are
+        only 10 levels, but there are 512. It compiled, it looked right, and without
+        this check you'd have shipped it. The harness caught it in 4 seconds.
+
+5. (optional) RUN ON THE SAME INPUTS table: Original 64659, Rewrite 0
+   SAY: Same on the big input: the AI's version loses almost every order.
+
+CLOSE THE STEP:
+  So you can't trust the AI on its own. But when it does get it right...
+
+IF THE AI'S FIX PASSES THIS TIME (unlikely, it failed every run I tried):
+  SAY: This time it got it right, and it was checked on 110 inputs.  Then go to step 2.
+
+DON'T: click Optimize live (it takes over 2 minutes and ends with ESCALATE),
+       or re-run Review hoping for a PASS.
+
+--------------------------------------------------------------------
+DEMO STEP 2 - EXCEPTIONS: THE AI'S FIX GETS TRUSTED  (about 1.5 min)
+--------------------------------------------------------------------
+
+DO:  select all the text in the code box, delete it, paste e08_exceptions.cpp
+     (from Notepad), then click "Review".
+
+WHILE IT LOADS (about 10-17 s), SAY:
+  Now a second snippet. It validates orders: if an order's size is zero, it throws an
+  exception to reject it. About one order in 64 gets rejected.
+
+THEN, TOP TO BOTTOM:
+
+1. FINDINGS (1 row: line 8, exceptions_on_hot_path (rule))
+   SAY: It found the exception on the hot path, on the line that throws.
+        Throwing and catching costs a lot every time an order is rejected.
+
+2. (optional) DROPPED (1 line: "its quoted evidence isn't on that line")
+   SAY: The AI spotted the same problem but quoted the wrong line, so grounding
+        dropped its version. The fixed rule had already caught it on the right line.
+
+3. REWRITTEN CODE
+   SAY: The AI's fix: no exception. A rejected order just returns a marker value
+        instead of throwing.
+
+4. VERDICT: "AI expected: medium impact ... measured: about 40x faster ... PASS: same
+   output on all 10 fixed and 100 generated inputs ... ASan/UBSan: clean."
+   SAY (slowly): And this time it's right. Same answer on all 110 inputs, no memory
+        errors, and about 40 times faster. That's an AI fix you can trust, because it
+        was checked, not because the AI said so.
+
+5. RUN ON THE SAME INPUTS: Original about 1.2 ms, Rewrite about 0.03 ms
+   SAY: Same output on the big input, 1.2 milliseconds down to 0.03.
+
+CLOSE THE STEP:
+  So the same AI gave one wrong fix and one right fix, and HotPath told them apart.
+
+NOTE: the speed-up varies a little each run (I saw 42x to 48x). Say "about 40 times".
+
+--------------------------------------------------------------------
+DEMO STEP 3 - BROKEN CODE: BAD INPUT HANDLED  (about 30 s)
+--------------------------------------------------------------------
+
+DO:  click "Demo: broken code", then click "Review".
+
+THEN:
+
+1. SUMMARY: "Status: not_cpp, 0 finding(s). Please paste valid C++ code."
+   SAY: The AI refuses to review it instead of making something up.
+        That's one of the guardrails in the system prompt.
+
+2. VERDICT: "Nothing to compare: the original didn't build (compile_error)."
+   SAY: And HotPath doesn't pretend: there's nothing to compare, because it doesn't compile.
+
+3. G++ / RUN OUTPUT box: "snippet.cpp:7:40: error: expected ';' before 'return'"
+   SAY: Here's the real compiler error, with the exact line and column: a missing
+        semicolon on line 7. The app shows the compiler's message instead of crashing.
+
+CLOSE THE DEMO:
+  So: one fix caught, one fix trusted, one broken input handled.
+  The AI suggests; the compiler and the harness decide.
+
+(Go back to the slides.)
+
+--------------------------------------------------------------------
+IF SOMETHING GOES WRONG
+--------------------------------------------------------------------
+
+Ollama is slow or hangs:
+  In the second terminal, run the recorded backup (no model needed, about 35 s):
+    $env:HOTPATH_REPLAY="cassettes/demo"; python agent.py examples/map_orderbook.cpp
+  SAY: This replays a recorded model answer. The compile and the tests run live.
+  It shows the same story: the fix fails on n=1, the model retries, and it escalates.
+
+The web page won't load:
+  Run the same thing on the command line:  python agent.py examples/map_orderbook.cpp
+
+Running out of time:
+  Skip step 3. Steps 1 and 2 cover the two inputs the brief requires.
+
+
+====================================================================
+SLIDE 4 - RESULTS  (about 45 s)
+====================================================================
+
+So how good is it? I measured it on 27 snippets I kept out of tuning.
+
+Precision is 70%: when it flags something, it's usually the right pattern on the right
+line. Recall is 67%: it finds about two in three of the labelled problems. These are
+small samples, so I show the 95% intervals as well. They're wide, and I'd rather show
+that than hide it.
+
+The number in orange is the honest one. Only 37% of the AI's rewrites were both correct
+and faster. 74% were correct. That gap is exactly what you just saw in the demo: the
+harness catches the rest before you ever see them as a "fix".
+
+And speed-ups depend on the input. My own fix for that order book is 64 times faster on
+random input, but 18 times on input shaped like market data, where prices cluster near
+the mid. Same fix; random prices just make std::map look worse than it is. So HotPath
+says which input a speed-up was measured on.
+
+How it was built: one small tested commit at a time, then "production gaps", six of
+eight done so far, each kept only if the eval didn't get worse. There are 500 tests, and
+CI runs on every push. The two left are a sandbox and support for any function signature.
+
+
+====================================================================
+SLIDE 5 - WHAT I LEARNED  (about 45 s)
+====================================================================
+
+The biggest lesson: don't try to make the AI more convincing, make it checkable.
+
+The hard part was that the model's rewrites looked right and often weren't. My first
+instinct was to prompt harder. What actually worked was building a harness that checks them.
+
+What I'd do differently: write the blind test set first. My 15 tuning snippets said 87%
+recall. When I wrote fresh snippets, it was 57%. The numbers you tune on flatter you.
+
+Next: a proper sandbox for pasted code, support for any function signature, and
+per-message p99 latency, which is the number a trading desk actually watches.
+
+Thank you. Happy to take questions.
+
+
+====================================================================
+Q&A - SHORT ANSWERS
+====================================================================
+
+Why a local 7B model and not GPT or Claude?
+  Firm code shouldn't leave the machine, and it's free to run. The model is weaker,
+  which is exactly why every suggestion is checked.
+
+How do you know the AI's rewrite is correct?
+  I don't trust it. Both versions run on the same 110 inputs and must give the same
+  output, under memory and undefined-behaviour sanitizers. If they differ, it shrinks the
+  failing input to the smallest case and shows it.
+
+Isn't 110 inputs too few to prove it's correct?
+  Yes, it's testing, not a proof. It catches the common failures: wrong answer, crash,
+  out-of-bounds. Formal equivalence checking would be the next level.
+
+What do you do when the AI is wrong, like the order book?
+  The findings are still right: it told you where the problem is. Optimize sends the
+  failure back to the AI up to three times; on the order book it repeats the same
+  mistake, so it escalates to a person instead of giving you a broken fix. Then you
+  write the fix yourself and HotPath checks it: mine is about 60x faster and passes all
+  110 inputs.  (To show it:  python verify.py --bench examples/map_orderbook.cpp examples/map_orderbook_fast.cpp)
+
+Could you prompt the AI better so it gets the order book right?
+  I tried, the night before: I rewrote the comment to say there are 512 price levels.
+  It still failed three out of three times, just with different bugs. That's why I
+  check the output instead of trusting a better prompt.
+
+How do you stop the AI from making things up?
+  Three checks: it can only pick from a 30-pattern catalog, every finding must quote a
+  line that really exists, and a keyword gate drops findings whose line doesn't contain
+  the pattern. You saw three findings dropped in the demo.
+
+Why is precision only 70%?
+  It's measured on snippets I didn't tune on, so it's the honest number. Tuning
+  snippets said 81%. The interval is wide, 48 to 85%, because the sample is small.
+
+How do you know "faster" is real and not noise?
+  I timed identical code against itself to measure the noise: it can look up to 2.56x
+  different. So HotPath only says "faster" when every rewrite run beats every original
+  run, which happens by chance less than 1% of the time.
+
+Is 60x realistic?
+  On random input, yes. On market-shaped input it's about 18x. Still a big win, but it
+  shows why you quote a speed-up with the input it was measured on.
+  (To show it:  $env:HOTPATH_TIME_INPUT="market"; python verify.py --bench examples/map_orderbook.cpp examples/map_orderbook_fast.cpp
+   then:  Remove-Item Env:HOTPATH_TIME_INPUT)
+
+Where's tail latency, p90 or p99?
+  The command-line benchmark prints median, p90 and max over 75 calls. Per-message p99
+  needs the harness to time each message separately, which is next on the list.
+
+What did you use from the course?
+  The ICCO system prompt, structured JSON output with retry, grounding against a
+  catalog, evals with a held-out set, Ollama for a local model, verify-everything
+  testing, an MCP server, and the agent loop with ACCEPT / STOP / ESCALATE.
+
+Did you try RAG?
+  Yes. I measured it and it didn't help on this task, so I took it out. The pattern
+  knowledge is served through an MCP tool instead.
+
+What can't it do?
+  One fixed function signature for now, one function at a time, timings per batch
+  rather than per message, and pasted code isn't fully sandboxed yet.
+
+Would a real trading firm use this?
+  As a pre-review assistant for juniors, that's the target. Not as a replacement for a
+  senior reviewer, and not until the sandbox and per-message latency work are done.
+
+How did you use AI to build it?
+  Claude Code wrote most of the code under my review. I set the rules: one change per
+  commit, every change backed by a test or an eval, and I approved each step.
