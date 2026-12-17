@@ -57,6 +57,25 @@ def test_signed_overflow_with_the_same_output_fails(sanitizers_on):
     assert r["speedup"] is None  # a failed rewrite isn't timed
 
 
+# Overflow only when most neighbours are equal (market-shaped timed input), never on uniform or the 110 checks
+BURSTY = ("    size_t same = 0;\n    for (size_t i = 1; i < input.size(); ++i) same += input[i] == input[i - 1];\n"
+          "    volatile int32_t top = 2147483647;\n")
+U32_BURST = HEAD + BURSTY + ("    uint32_t acc = static_cast<uint32_t>(top);\n"
+                             "    if (input.size() == 65536 && same > input.size() / 2) acc += 1;\n    return acc;\n}\n")
+I32_BURST = HEAD + BURSTY + ("    int32_t acc = top;\n"
+                             "    if (input.size() == 65536 && same > input.size() / 2) acc += 1;\n"
+                             "    return static_cast<uint32_t>(acc);\n}\n")
+
+
+@needs_sanitizers
+def test_sanitizers_run_on_the_market_input_the_rewrite_was_judged_on(sanitizers_on, monkeypatch):
+    """With HOTPATH_TIME_INPUT=market the sanitizer build times the same market input, so its UB is caught there too."""
+    monkeypatch.setenv("HOTPATH_TIME_INPUT", "market")
+    r = check(U32_BURST, I32_BURST)
+    assert r["verdict"] == "FAIL" and r["first_diff"] == "sanitizers", r["message"]
+    assert "signed integer overflow" in r["message"]
+
+
 @needs_sanitizers
 def test_read_past_the_end_with_the_same_output_fails(sanitizers_on):
     """A heap read one past the end doesn't change the answer, so only ASan catches it."""

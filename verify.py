@@ -542,7 +542,7 @@ def bench_in(root, original, rewrite, result, timeout, run_timeout):
     if o_sum != n_sum:
         result.update(verdict="FAIL", first_diff="timed inputs")
         return "FAIL: different output on the timed inputs (same size, other seeds), e.g. a cached answer."
-    result["sanitizers"] = sanitize(original, rewrite, result["gen_seed"])  # same output isn't enough: UB can match by luck
+    result["sanitizers"] = sanitize(original, rewrite, result["gen_seed"], shape=result["time_input"])  # same output isn't enough: UB can match by luck
     fail, sanitizer_note = sanitize_verdict(result["sanitizers"])
     if fail:
         result.update(verdict="FAIL", first_diff="sanitizers")
@@ -616,13 +616,15 @@ def sanitize_version(code, folder, template_obj, run_symbol, timeout):
     return {"status": "clean" if status == "ran" else status, "report": detail}
 
 
-def sanitize_here(original, rewrite, gen_seed=1, timeout=SANITIZE_TIMEOUT_S):
-    """Run the sanitizer stage with this machine's g++ (Linux); return {"status": "ran", "original", "rewrite"}."""
+def sanitize_here(original, rewrite, gen_seed=1, timeout=SANITIZE_TIMEOUT_S, shape="uniform"):
+    """Run the sanitizer stage with this machine's g++ (Linux) on the given timed input; return {"status": "ran", ...}."""
     global CXX_FLAGS
     CXX_FLAGS = SANITIZE_CXX_FLAGS  # this process does only the sanitizer stage (it is started for it)
     deadline = time.perf_counter() + timeout
     with tempfile.TemporaryDirectory(prefix="hotpath_san_") as root:
-        template_obj, run_symbol, error = build_harness(root, timeout, ["-DHOTPATH_SANITIZE", f"-DGEN_SEED={int(gen_seed)}"])
+        market = ["-DTIME_MARKET"] if shape == "market" else []  # the same timed input the main run was judged on
+        template_obj, run_symbol, error = build_harness(root, timeout, ["-DHOTPATH_SANITIZE", f"-DGEN_SEED={int(gen_seed)}",
+                                                                        *market])
         if error:
             return {"status": "skipped", "reason": error}
         out = {"status": "ran"}
@@ -640,8 +642,8 @@ def to_wsl_path(path):
     return f"/mnt/{path[0].lower()}{path[2:]}" if re.match(r"^[A-Za-z]:/", path) else path
 
 
-def sanitize(original, rewrite, gen_seed=1, timeout=SANITIZE_TIMEOUT_S):
-    """Run the sanitizer stage (in WSL on Windows); return its result, or {"status": "skipped", "reason"}; never raises."""
+def sanitize(original, rewrite, gen_seed=1, timeout=SANITIZE_TIMEOUT_S, shape="uniform"):
+    """Run the sanitizer stage (in WSL on Windows) on the given timed input; return its result or a skip; never raises."""
     if not SANITIZE:
         return {"status": "skipped", "reason": "turned off (HOTPATH_SANITIZE=0)"}
     if os.name == "nt":
@@ -658,7 +660,7 @@ def sanitize(original, rewrite, gen_seed=1, timeout=SANITIZE_TIMEOUT_S):
                 with open(paths[-1], "w", encoding="utf-8", errors="replace", newline="\n") as f:
                     f.write(code)
             args = [to_wsl_path(p) for p in paths] if os.name == "nt" else paths
-            rc, out, err = run_cmd([*prefix, script, "--sanitize-json", *args, str(int(gen_seed))], tmp, timeout)
+            rc, out, err = run_cmd([*prefix, script, "--sanitize-json", *args, str(int(gen_seed)), shape], tmp, timeout)
     except subprocess.TimeoutExpired:
         return {"status": "skipped", "reason": f"the sanitizer stage took longer than {timeout} s"}
     except OSError as e:
@@ -690,13 +692,13 @@ def sanitize_verdict(san):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) == 5 and sys.argv[1] == "--sanitize-json":  # started by sanitize(): one JSON line out
+    if len(sys.argv) == 6 and sys.argv[1] == "--sanitize-json":  # started by sanitize(): one JSON line out
         try:
             sources = []
             for p in sys.argv[2:4]:
                 with open(p, encoding="utf-8") as f:
                     sources.append(f.read())
-            print(json.dumps(sanitize_here(*sources, gen_seed=int(sys.argv[4]))))
+            print(json.dumps(sanitize_here(*sources, gen_seed=int(sys.argv[4]), shape=sys.argv[5])))
         except Exception as e:  # sanitize() reads only the last line; this must always be JSON
             print(json.dumps({"status": "skipped", "reason": f"{type(e).__name__}: {e}"}))
         sys.exit(0)
