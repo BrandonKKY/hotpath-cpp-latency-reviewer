@@ -44,9 +44,13 @@ static uint64_t run_case(FILE* results, const char* name, const std::vector<uint
 
 int main() {
     // Keep the real stdout for our lines only; whatever the snippet prints goes to the null device,
-    // so it can't forge or garble a CASE line.
+    // so it can't forge or garble a CASE line. A sanitizer build (-DHOTPATH_SANITIZE) keeps stderr, where
+    // ASan/UBSan write their reports; printing a fake report there can only fail the snippet's own version.
     FILE* results = FDOPEN(DUP(1), "w");
-    if (!results || !std::freopen(NULL_DEVICE, "w", stdout) || !std::freopen(NULL_DEVICE, "w", stderr)) return 3;
+    if (!results || !std::freopen(NULL_DEVICE, "w", stdout)) return 3;
+#ifndef HOTPATH_SANITIZE
+    if (!std::freopen(NULL_DEVICE, "w", stderr)) return 3;
+#endif
 
     struct Case { const char* name; size_t n; uint32_t seed; };
     const Case cases[] = {{"n=0", 0, 1}, {"n=1", 1, 1}, {"n=7", 7, 2}, {"n=1000", 1000, 3}};

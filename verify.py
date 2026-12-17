@@ -1,6 +1,7 @@
 """Check C++ with g++. Step 6: does it compile? (Linking, equivalence and timing come in step 7.)"""
 
 import functools
+import json
 import os
 import re
 import shutil
@@ -49,9 +50,9 @@ def kill_tree(proc):
         pass  # a child still holds the pipes: stop waiting rather than hang the page
 
 
-def run_cmd(cmd, cwd, timeout):
+def run_cmd(cmd, cwd, timeout, env=None):
     """Run a program in cwd and return (exit code, stdout, stderr); raises TimeoutExpired after killing its tree."""
-    proc = subprocess.Popen(cmd, cwd=cwd, stdin=subprocess.DEVNULL,  # #include "CON" can't read our console
+    proc = subprocess.Popen(cmd, cwd=cwd, env=env, stdin=subprocess.DEVNULL,  # #include "CON" can't read our console
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                             encoding="utf-8", errors="replace",  # g++ echoes source lines; the cp1252 default crashes on some UTF-8
                             start_new_session=(os.name != "nt"))
@@ -181,7 +182,11 @@ ALLOWED_C = set("""memcpy memmove memset memcmp memchr strlen strcmp strncmp str
     atan2 sinh cosh tanh floor floorf ceil ceilf round roundf lround llround trunc fmod fmodf fabs hypot cbrt frexp
     ldexp modf""".split())
 ALLOWED_RE = re.compile(r"^__mingw_v?(?:s|sn|f)?(?:printf|scanf)$|^__mingw_strto[dfl]d?$|"
-                        r"^__(?:u?(?:div|mod)ti3|(?:popcount|clz|ctz|parity|ffs)[dt]i2|bswap[sd]i2|mul[ot]i[34])$")
+                        r"^__(?:u?(?:div|mod)ti3|(?:popcount|clz|ctz|parity|ffs)[dt]i2|bswap[sd]i2|mul[ot]i[34])$|"
+                        # Linux (the sanitizer build in WSL): sanitizer report hooks, glibc's C23 strto* names, and
+                        # two symbols g++ references itself (seen on all 42 eval snippets, 17 Dec)
+                        r"^__(?:asan|ubsan)_\w+$|^__isoc23_(?:strto\w+|sscanf)$|^_GLOBAL_OFFSET_TABLE_$|"
+                        r"^__libc_single_threaded$")
 DENIED_STD = ("basic_filebuf", "__basic_file", "fstream", "std::filesystem", "std::thread", "std::jthread")
 CRASH_CODES = {0xC0000005: "access violation (bad pointer or index out of range)", 0xC00000FD: "stack overflow",
                0xC0000094: "integer divide by zero", 0xC0000409: "abort() (UCRT fast-fail): usually an uncaught C++ exception (e.g. std::stoi on text that isn't a "
@@ -400,8 +405,13 @@ def bench_in(root, original, rewrite, result, timeout, run_timeout):
     if o_sum != n_sum:
         result.update(verdict="FAIL", first_diff="timed inputs")
         return "FAIL: different output on the timed inputs (same size, other seeds), e.g. a cached answer."
+    result["sanitizers"] = sanitize(original, rewrite)  # same output isn't enough: UB can match by luck
+    fail, sanitizer_note = sanitize_verdict(result["sanitizers"])
+    if fail:
+        result.update(verdict="FAIL", first_diff="sanitizers")
+        return fail
     result["verdict"] = "PASS"
-    message = f"PASS: same output on all {len(CASE_NAMES)} inputs and the timed inputs."
+    message = f"PASS: same output on all {len(CASE_NAMES)} inputs and the timed inputs." + sanitizer_note
     budget_end = time.perf_counter() + run_timeout / 2
     rounds, incomplete = 1, ""
     while rounds < BENCH_ROUNDS and not incomplete and time.perf_counter() + o_sec + n_sec < budget_end:
@@ -425,7 +435,130 @@ def bench_in(root, original, rewrite, result, timeout, run_timeout):
     return message + (f" Timed over {rounds} alternating run(s)." if rounds < BENCH_ROUNDS else "")
 
 
+# ---- Sanitizer stage: the same checks and harness, built with ASan + UBSan by Linux g++ (WSL on Windows) ----
+# MinGW g++ has no ASan/UBSan runtime (cannot find -lasan, 17 Dec), so this runs verify.py itself under WSL's
+# python3: the header check, the call allow-list and objcopy all run again on the Linux build, so code that takes
+# an `#ifdef __linux__` branch is checked like any other.
+SANITIZE = os.environ.get("HOTPATH_SANITIZE", "1") != "0"  # "0" turns the stage off (it then says so)
+WSL_DISTRO = os.environ.get("HOTPATH_WSL_DISTRO", "Ubuntu")
+SANITIZE_TIMEOUT_S = 120  # whole stage: WSL start, 2 sanitizer builds (~3.5 s each) and 2 runs
+SANITIZE_CXX_FLAGS = ["-O1", "-g", "-fno-working-directory", "-std=c++20", "-pthread", "-fmax-errors=10", "-fsanitize=address,undefined",
+                      "-fno-sanitize-recover=all", "-fno-omit-frame-pointer"]
+SANITIZER_ENV = {"ASAN_OPTIONS": "detect_leaks=0:exitcode=86",  # leaks don't change output; reported elsewhere
+                 "UBSAN_OPTIONS": "halt_on_error=1:print_stacktrace=1"}
+SANITIZER_REPORT = re.compile(r"runtime error: .*|ERROR: AddressSanitizer: .*")
+
+
+def sanitizer_report(stderr):
+    """Return the sanitizer's first report line with the snippet line it points at, or "" if there is none."""
+    m = SANITIZER_REPORT.search(stderr)
+    if not m:
+        return ""
+    line = re.search(r"snippet\.(?:cpp|ii):(\d+)", stderr[max(0, m.start() - 200):])
+    first = m.group(0).split(" on address ")[0].split(" at pc ")[0].strip()  # addresses differ every run
+    return first + (f" (snippet line {line.group(1)})" if line else "")
+
+
+def sanitize_version(code, folder, template_obj, run_symbol, timeout):
+    """Build and run one version with the sanitizers; return {"status", "report"} (status "clean" if no report)."""
+    built = build_version(code, folder, template_obj, run_symbol, timeout)
+    if built["status"] != "built":
+        return {"status": built["status"], "report": trim_lines(built["errors"], 3)}
+    try:
+        rc, out, err = run_cmd([os.path.join(folder, "bench.exe")], folder, timeout, env={**bench_env(), **SANITIZER_ENV})
+    except subprocess.TimeoutExpired:
+        return {"status": "timeout", "report": f"didn't finish within {timeout:.0f} s in the sanitizer build"}
+    report = sanitizer_report(err)
+    if report:
+        return {"status": "sanitizer_error", "report": report}
+    status, detail, *_ = parse_run(rc, out)
+    return {"status": "clean" if status == "ran" else status, "report": detail}
+
+
+def sanitize_here(original, rewrite, timeout=SANITIZE_TIMEOUT_S):
+    """Run the sanitizer stage with this machine's g++ (Linux); return {"status": "ran", "original", "rewrite"}."""
+    global CXX_FLAGS
+    CXX_FLAGS = SANITIZE_CXX_FLAGS  # this process does only the sanitizer stage (it is started for it)
+    deadline = time.perf_counter() + timeout
+    with tempfile.TemporaryDirectory(prefix="hotpath_san_") as root:
+        template_obj, run_symbol, error = build_harness(root, timeout, ["-DHOTPATH_SANITIZE"])
+        if error:
+            return {"status": "skipped", "reason": error}
+        out = {"status": "ran"}
+        for key, code in (("original", original), ("rewrite", rewrite)):
+            folder = os.path.join(root, key)
+            os.mkdir(folder)
+            out[key] = sanitize_version(code, folder, template_obj, run_symbol,
+                                        max(1.0, (deadline - time.perf_counter()) / 2))
+        return out
+
+
+def to_wsl_path(path):
+    """Turn a Windows path like C:\\a b\\x.cpp into the WSL path /mnt/c/a b/x.cpp."""
+    path = os.path.abspath(path).replace("\\", "/")
+    return f"/mnt/{path[0].lower()}{path[2:]}" if re.match(r"^[A-Za-z]:/", path) else path
+
+
+def sanitize(original, rewrite, timeout=SANITIZE_TIMEOUT_S):
+    """Run the sanitizer stage (in WSL on Windows); return its result, or {"status": "skipped", "reason"}; never raises."""
+    if not SANITIZE:
+        return {"status": "skipped", "reason": "turned off (HOTPATH_SANITIZE=0)"}
+    if os.name == "nt":
+        if shutil.which("wsl") is None:
+            return {"status": "skipped", "reason": "WSL isn't installed (MinGW g++ has no ASan/UBSan)"}
+        prefix, script = ["wsl", "-d", WSL_DISTRO, "--", "python3"], to_wsl_path(os.path.join(ROOT, "verify.py"))
+    else:
+        prefix, script = [sys.executable], os.path.join(ROOT, "verify.py")
+    try:
+        with tempfile.TemporaryDirectory(prefix="hotpath_san_", ignore_cleanup_errors=True) as tmp:
+            paths = []
+            for key, code in (("original", original), ("rewrite", rewrite)):
+                paths.append(os.path.join(tmp, key + ".cpp"))
+                with open(paths[-1], "w", encoding="utf-8", errors="replace", newline="\n") as f:
+                    f.write(code)
+            args = [to_wsl_path(p) for p in paths] if os.name == "nt" else paths
+            rc, out, err = run_cmd([*prefix, script, "--sanitize-json", *args], tmp, timeout)
+    except subprocess.TimeoutExpired:
+        return {"status": "skipped", "reason": f"the sanitizer stage took longer than {timeout} s"}
+    except OSError as e:
+        return {"status": "skipped", "reason": f"couldn't start it: {e}"}
+    try:
+        result = json.loads(out.strip().splitlines()[-1])
+        if result.get("status") in ("ran", "skipped"):
+            return result
+    except (ValueError, IndexError, AttributeError):
+        pass
+    why = (err or out).replace("\x00", "").strip().splitlines()  # wsl.exe prints its own errors in UTF-16
+    return {"status": "skipped", "reason": f"{WSL_DISTRO} in WSL didn't run it ({why[0][:160] if why else f'exit {rc}'})"}
+
+
+def sanitize_verdict(san):
+    """Turn a sanitizer result into (fail message or "", note to append): only the rewrite's bugs fail it."""
+    if san["status"] != "ran":
+        return "", f" Sanitizers not run: {san['reason']}."
+    o, r = san["original"], san["rewrite"]
+    if r["status"] == "sanitizer_error":
+        return f"FAIL: ASan/UBSan found a bug in the rewrite: {r['report']}", ""
+    if r["status"] in ("crashed", "timeout", "tampered", "refused"):
+        return f"FAIL: the rewrite {r['status']} in the sanitizer build (Linux g++): {r['report']}", ""
+    note = " ASan/UBSan: clean." if r["status"] == "clean" else \
+        f" Sanitizers couldn't check the rewrite ({r['status']} with Linux g++: {r['report'].splitlines()[0][:120]})."
+    if o["status"] == "sanitizer_error":
+        note += f" The original has a bug the rewrite doesn't: {o['report']}"
+    return "", note
+
+
 if __name__ == "__main__":
+    if len(sys.argv) == 4 and sys.argv[1] == "--sanitize-json":  # started by sanitize(): one JSON line out
+        try:
+            sources = []
+            for p in sys.argv[2:]:
+                with open(p, encoding="utf-8") as f:
+                    sources.append(f.read())
+            print(json.dumps(sanitize_here(*sources)))
+        except Exception as e:  # sanitize() reads only the last line; this must always be JSON
+            print(json.dumps({"status": "skipped", "reason": f"{type(e).__name__}: {e}"}))
+        sys.exit(0)
     if len(sys.argv) == 4 and sys.argv[1] == "--bench":
         try:
             sources = []
