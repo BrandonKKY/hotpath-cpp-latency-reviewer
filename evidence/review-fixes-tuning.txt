@@ -1,0 +1,49 @@
+> python evals/run.py --model qwen2.5-coder:7b --set tuning   (2026-12-17 14:07, after the 9 code-review fixes, code at c2cf5ea)
+set: tuning
+model qwen2.5-coder:7b: 15 snippets (12 with issues, 3 clean). A finding is right if its id is labelled and its line is within 1 of the labelled line.
+
+Per snippet:
+  c01_clean_weighted_sum        13.6 s  no findings | rewrite same 1.04x
+  c02_clean_top10                6.3 s  no findings | rewrite same 1.02x
+  c03_clean_histogram            6.0 s  no findings | rewrite same 0.99x
+  e01_map_orderbook             16.9 s  TP node_container@9, TP heap_alloc_in_loop@15 | dropped: 3 by keyword gate | rewrite fail (wrong output on n=1)
+  e02_stringstream_parser       12.4 s  TP string_building@11, TP text_parsing@12, ALLOWED heap_alloc_in_loop@11 | rewrite fail (crashed)
+  e03_missing_reserve            6.1 s  TP missing_reserve@8 | rewrite fail (wrong output on n=7)
+  e04_copy_by_value              7.2 s  TP copy_by_value@5 | rewrite faster 39.50x
+  e05_redundant_work             7.8 s  FN redundant_work_in_loop | dropped: 1 by keyword gate | rewrite faster 5.69x
+  e06_expensive_division         6.6 s  TP expensive_division@9 | rewrite same 0.79x
+  e07_hash_map_misuse            9.7 s  TP hash_map_misuse@7 | rewrite faster 12.25x
+  e08_exceptions                 9.5 s  TP exceptions_on_hot_path@8 | dropped: 1 by evidence | rewrite faster 35.61x
+  e09_std_function               7.4 s  TP std_function_overhead@7 | rewrite fail (wrong output on n=1)
+  e10_shared_ptr_copy           14.7 s  FP missing_reserve@16, FP shared_ptr_copy@17, TP shared_ptr_copy@20, ALLOWED heap_alloc_in_loop@17 | rewrite faster 3.92x
+  e11_aos_vs_soa                10.8 s  FP heap_alloc_in_loop@10, FN aos_vs_soa | rewrite faster 1.42x
+  e12_heap_alloc_scratch         7.1 s  TP heap_alloc_in_loop@9, TP missing_reserve@10 | rewrite faster 3.99x
+
+Per pattern:
+  pattern                     TP  FP  FN  precision  recall
+  aos_vs_soa                   0   0   1         -    0.0%
+  copy_by_value                1   0   0     100.0%  100.0%
+  exceptions_on_hot_path       1   0   0     100.0%  100.0%
+  expensive_division           1   0   0     100.0%  100.0%
+  hash_map_misuse              1   0   0     100.0%  100.0%
+  heap_alloc_in_loop           2   1   0      66.7%  100.0%
+  missing_reserve              2   1   0      66.7%  100.0%
+  node_container               1   0   0     100.0%  100.0%
+  redundant_work_in_loop       0   0   1         -    0.0%
+  shared_ptr_copy              1   1   0      50.0%  100.0%
+  std_function_overhead        1   0   0     100.0%  100.0%
+  string_building              1   0   0     100.0%  100.0%
+  text_parsing                 1   0   0     100.0%  100.0%
+  ALL                         13   3   2      81.2%   86.7%
+
+Clean snippets: 0 finding(s), all false positives.
+
+Rewrites on the 12 snippets with issues: 7 faster, 1 same, 0 slower, 4 fail, 0 error, 0 none
+  PASS:  66.7%   PASS and faster (beyond the 1.35x noise band):  58.3%   geometric mean speed-up of those: 8.04x
+  Why rewrites failed: 1 crashed, 3 wrong output
+    e01_map_orderbook: FAIL: different output on input n=1 (original 39, rewrite 0).
+    e02_stringstream_parser: FAIL: rewrite crashed on input n=1: abort() (UCRT fast-fail): usually an uncaught C++ exception (e.g. std::stoi on text that isn't a number), or a stack buffer 
+    e03_missing_reserve: FAIL: different output on input n=7 (original 1211336128, rewrite 3389375142).
+    e09_std_function: FAIL: different output on input n=1 (original 48480, rewrite 574995808).
+
+Seconds per review: mean 9.5, max 16.9
