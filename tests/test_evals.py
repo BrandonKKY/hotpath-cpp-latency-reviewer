@@ -243,6 +243,23 @@ def test_every_heldout_snippet_compiles(case):
     assert compile_code(case["code"])["ok"]
 
 
+LOCKBOX_DIR = os.path.join(ROOT, "evals", "lockbox")
+LOCKBOX = load_cases(os.path.join(LOCKBOX_DIR, "snippets"), os.path.join(LOCKBOX_DIR, "labels.json"))
+
+
+def test_lockbox_has_20_snippets_with_clean_ones_and_no_names_shared_with_other_sets():
+    """The lockbox is its own set: 20 snippets, some clean, and none also in the tuning or held-out set."""
+    assert len(LOCKBOX) == 20 and sum(not c["expect"] for c in LOCKBOX) >= 5
+    names = {c["name"] for c in LOCKBOX}
+    assert not names & {c["name"] for c in HELDOUT} and not names & {c["name"] for c in load_cases()}
+
+
+@pytest.mark.parametrize("case", LOCKBOX, ids=lambda c: c["name"])
+def test_every_lockbox_snippet_compiles(case):
+    """A lockbox snippet is only ever compiled here, never reviewed, so the final run is blind."""
+    assert compile_code(case["code"])["ok"]
+
+
 def test_main_scores_the_heldout_set_when_asked(capsys, monkeypatch):
     """--set heldout runs the held-out snippets and says which set the numbers are for."""
     monkeypatch.setattr(providers, "OLLAMA_MODEL", providers.OLLAMA_MODEL)

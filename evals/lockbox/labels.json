@@ -1,0 +1,203 @@
+{
+  "_comment": "LOCKBOX: never review, tune or score these until all 8 production gaps are done; run once with --final. 41 snippets written and labelled by Claude on 17 Dec BEFORE any model or detector ran on them (only compile and a self-vs-self harness check); 10 offered to Brandon as a spot-check, approved without changes. Split by seeded shuffle (seed 20261217, stratified clean/issue): 21 here, 20 in evals/lockbox.",
+  "p02_set_levels": {
+    "expect": {
+      "node_container": [
+        "std::set<uint64_t> levels;"
+      ]
+    },
+    "allow": {
+      "heap_alloc_in_loop": [
+        "if (v & 0x1000) levels.insert(px);"
+      ]
+    }
+  },
+  "p05_function_handler": {
+    "expect": {
+      "std_function_overhead": [
+        "std::function<uint64_t(uint64_t)> handler",
+        "total += handler(v);"
+      ]
+    },
+    "allow": {}
+  },
+  "p06_shared_config_loop": {
+    "expect": {
+      "shared_ptr_copy": [
+        "for (auto cfg : configs)"
+      ]
+    },
+    "allow": {
+      "copy_by_value": [
+        "for (auto cfg : configs)"
+      ],
+      "missing_reserve": [
+        "configs.push_back(std::make_shared"
+      ],
+      "heap_alloc_in_loop": [
+        "configs.push_back(std::make_shared"
+      ]
+    }
+  },
+  "p07_mutex_counter": {
+    "expect": {
+      "lock_free_atomic": [
+        "std::lock_guard<std::mutex> lock(m);"
+      ]
+    },
+    "allow": {
+      "syscall_on_hot_path": [
+        "std::thread a(work, 0, half);"
+      ],
+      "false_sharing": [
+        "total += input[i] & 0xFF;"
+      ]
+    }
+  },
+  "p10_clock_per_message": {
+    "expect": {
+      "syscall_on_hot_path": [
+        "auto now = std::chrono::system_clock::now();"
+      ]
+    },
+    "allow": {}
+  },
+  "p11_stderr_large_tick": {
+    "expect": {
+      "logging_on_hot_path": [
+        "std::fprintf(stderr"
+      ]
+    },
+    "allow": {
+      "slowpath_removal": [
+        "std::fprintf(stderr"
+      ]
+    }
+  },
+  "p15_lot_division": {
+    "expect": {
+      "expensive_division": [
+        "total += v / lot;"
+      ]
+    },
+    "allow": {}
+  },
+  "p21_make_shared_fill": {
+    "expect": {
+      "heap_alloc_in_loop": [
+        "auto fill = std::make_shared<Fill>(v);"
+      ]
+    },
+    "allow": {
+      "shared_ptr_copy": [
+        "auto fill = std::make_shared<Fill>(v);"
+      ]
+    }
+  },
+  "p22_digit_scratch": {
+    "expect": {
+      "heap_alloc_in_loop": [
+        "std::vector<uint64_t> digits;"
+      ]
+    },
+    "allow": {
+      "missing_reserve": [
+        "digits.push_back(x % 10);"
+      ]
+    }
+  },
+  "p23_filter_no_reserve": {
+    "expect": {
+      "missing_reserve": [
+        "kept.push_back(v);"
+      ]
+    },
+    "allow": {}
+  },
+  "p24_expensive_check_first": {
+    "expect": {
+      "short_circuit": [
+        "if (score(v) > 16 && (v & 7) == 0)"
+      ]
+    },
+    "allow": {}
+  },
+  "p27_double_reduction": {
+    "expect": {
+      "loop_unrolling": [
+        "acc += static_cast<double>"
+      ]
+    },
+    "allow": {
+      "simd": [
+        "acc += static_cast<double>"
+      ]
+    }
+  },
+  "p29_pow10_rebuilt": {
+    "expect": {
+      "constexpr": [
+        "uint64_t pow10[20];",
+        "pow10[i] = pow10[i - 1] * 10;"
+      ],
+      "expensive_division": [
+        "total += v / pow10[v % 20];"
+      ]
+    },
+    "allow": {}
+  },
+  "p30_inline_error_text": {
+    "expect": {
+      "slowpath_removal": [
+        "if ((v & 0xFF) == 0) {",
+        "std::string err = "
+      ]
+    },
+    "allow": {
+      "string_building": [
+        "std::string err = "
+      ],
+      "heap_alloc_in_loop": [
+        "std::string err = "
+      ]
+    }
+  },
+  "p35_const_ref_window": {
+    "expect": {},
+    "allow": {}
+  },
+  "p36_shared_config_by_ref": {
+    "expect": {},
+    "allow": {
+      "missing_reserve": [
+        "configs.push_back(std::make_shared"
+      ],
+      "heap_alloc_in_loop": [
+        "configs.push_back(std::make_shared"
+      ]
+    }
+  },
+  "p39_integer_sum": {
+    "expect": {},
+    "allow": {}
+  },
+  "p40_hoisted_bias": {
+    "expect": {},
+    "allow": {}
+  },
+  "p42_reserved_try_emplace": {
+    "expect": {},
+    "allow": {
+      "hash_map_misuse": [
+        "std::unordered_map<uint64_t, uint64_t> counts;"
+      ],
+      "node_container": [
+        "std::unordered_map<uint64_t, uint64_t> counts;"
+      ]
+    }
+  },
+  "p43_cheap_check_first": {
+    "expect": {},
+    "allow": {}
+  }
+}

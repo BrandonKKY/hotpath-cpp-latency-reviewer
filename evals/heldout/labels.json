@@ -20,5 +20,27 @@
   "h06_emplace_pairs": {
     "expect": {"missing_reserve": ["pairs.emplace_back(i, input[i])"]},
     "allow": {}
-  }
+  },
+  "_comment_p": "41 snippets written and labelled by Claude on 17 Dec BEFORE any model or detector ran on them (only compile and a self-vs-self harness check); 10 offered to Brandon as a spot-check, approved without changes. Split by seeded shuffle (seed 20261217, stratified clean/issue): 21 here, 20 in evals/lockbox.",
+  "p01_float_vwap": {"expect": {"float_double_mixing": ["sum += px * 0.01;"]}, "allow": {}},
+  "p03_count_then_index": {"expect": {"hash_map_misuse": ["if (counts.count(k)) counts[k] += 1;"]}, "allow": {"hash_map_misuse": ["std::unordered_map<uint64_t, uint64_t> counts;"], "node_container": ["std::unordered_map<uint64_t, uint64_t> counts;"]}},
+  "p04_virtual_pricer": {"expect": {"compile_time_dispatch": ["total += pricers[v & 1]->price(v);", "struct Pricer {"]}, "allow": {}},
+  "p08_adjacent_counters": {"expect": {"false_sharing": ["uint64_t counts[2] = {0, 0};", "counts[t] += input[i] >> 3;"]}, "allow": {"syscall_on_hot_path": ["std::thread a(work, 0, 0, half);"]}},
+  "p09_mutex_queue_pipeline": {"expect": {"spsc_ring_buffer": ["std::queue<uint64_t> q;"]}, "allow": {"lock_free_atomic": ["std::lock_guard<std::mutex> guard(m);"], "heap_alloc_in_loop": ["q.push(v);"], "syscall_on_hot_path": ["std::thread consumer("]}},
+  "p12_throwing_validator": {"expect": {"exceptions_on_hot_path": ["throw std::invalid_argument", "catch (const std::invalid_argument&)"]}, "allow": {"slowpath_removal": ["throw std::invalid_argument"]}},
+  "p13_strlen_condition": {"expect": {"redundant_work_in_loop": ["i < std::strlen(venue)"]}, "allow": {}},
+  "p17_order_struct_scan": {"expect": {"aos_vs_soa": ["for (const Order& o : orders) total += o.qty;", "struct Order {"]}, "allow": {}},
+  "p18_window_by_value": {"expect": {"copy_by_value": ["static uint64_t sum_window(std::vector<uint64_t> w)"], "heap_alloc_in_loop": ["std::vector<uint64_t> window("]}, "allow": {"copy_by_value": ["total += sum_window(window);"]}},
+  "p19_string_book_key": {"expect": {"string_building": ["std::string key = kSym"]}, "allow": {"heap_alloc_in_loop": ["std::string key = kSym"], "hash_map_misuse": ["book[key] += v >> 8;"]}},
+  "p20_csv_roundtrip": {"expect": {"text_parsing": ["std::istringstream ss(csv);", "while (std::getline(ss, field, ','))"]}, "allow": {"string_building": ["csv += std::to_string(v & 0xFFFF);"], "heap_alloc_in_loop": ["csv += std::to_string(v & 0xFFFF);"]}},
+  "p25_reject_branches": {"expect": {"branch_reduction": ["if (px == 0) continue;", "if (qty < 8) continue;", "if (side == 3) continue;"]}, "allow": {}},
+  "p26_u32_index": {"expect": {"signed_vs_unsigned": ["for (uint32_t i = 0; i < n; i += 2)"]}, "allow": {}},
+  "p28_big_table_lookup": {"expect": {"prefetching": ["total += table[(v * 0x9E3779B97F4A7C15ull) >> 42];"]}, "allow": {"cache_warming": ["total += table[(v * 0x9E3779B97F4A7C15ull) >> 42];", "static uint64_t table[1u << 22];"]}},
+  "p31_noinline_fee": {"expect": {"inlining": ["__attribute__((noinline)) static uint64_t fee_bps", "total += fee_bps(v & 0xFFFFF);"]}, "allow": {}},
+  "p32_pow2_ring": {"expect": {}, "allow": {}},
+  "p33_reserved_fees": {"expect": {}, "allow": {}},
+  "p34_sorted_levels_search": {"expect": {}, "allow": {}},
+  "p37_summary_after_loop": {"expect": {}, "allow": {}},
+  "p38_local_sums_atomic": {"expect": {}, "allow": {"syscall_on_hot_path": ["std::thread a(work, 0, half);"]}},
+  "p41_cold_error_path": {"expect": {}, "allow": {}}
 }
