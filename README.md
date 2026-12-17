@@ -142,9 +142,11 @@ uint64_t run(const std::vector<uint64_t>& input);
 4. **Windows only so far.** The run checks were built and measured with MinGW g++ on Windows 11.
    Timings on a laptop are noisy, so a speed-up under 1.35x is reported as "within noise".
 5. **Findings are weaker on code nobody tuned on.** On the 15 tuning snippets precision is 81.2% and
-   recall 86.7%; on 27 held-out snippets (21 labelled blind) they are 66.7% [44-84] and 57.1% [37-76],
-   95% Wilson intervals (`evidence/gap1-baseline-heldout.txt`). A further 20-snippet lockbox is sealed
-   by hash and scored only once, at the end (`python evals/run.py --set lockbox --final`).
+   recall 86.7%; on 27 held-out snippets (21 labelled blind) they were 66.7% [44-84] and 57.1% [37-76],
+   95% Wilson intervals (`evidence/gap1-baseline-heldout.txt`), and are 70.0% [48-85] and 66.7% [45-83]
+   with the 5 newer detectors (`evidence/gap8-heldout.txt`). Those detectors were kept by their held-out
+   score, so held-out is now a validation set, not a blind one. The only blind number left is a 20-snippet
+   lockbox, sealed by hash and scored once, at the end (`python evals/run.py --set lockbox --final`).
 6. **Ollama only.** The Gemini fallback in the plan isn't built yet, so if Ollama is down the review
    fails with a clear message (the compile check still runs).
 

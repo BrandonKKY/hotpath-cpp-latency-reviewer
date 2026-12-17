@@ -223,8 +223,9 @@ The capstone loop reached tuning precision 81.2% and recall 86.7% (`docs/IMPROVE
 |---|---|---|---|
 | tuning (15) | 81.2% [57-93] | 86.7% [62-96] | `evidence/gap1-baseline-tuning.txt` |
 | held-out (27 = the 6 capstone ones + 21 new) | 66.7% [44-84] | 57.1% [37-76] | `evidence/gap1-baseline-heldout.txt` |
+| held-out, after gap 8's 5 new detectors | 70.0% [48-85] | 66.7% [45-83] | `evidence/gap8-heldout.txt` |
 
-Recall falls about 30 points on code nobody tuned on. The detectors were written knowing the tuning snippets, so the tuning number overstates what a new user would see. The intervals are wide because the sets are small.
+Recall falls about 30 points on code nobody tuned on. Gap 8 recovered some of it, but its detectors were kept by their held-out score, so from then on held-out is a validation set, not a blind one; only the sealed lockbox still gives a blind number. The detectors were written knowing the tuning snippets, so the tuning number overstates what a new user would see. The intervals are wide because the sets are small.
 
 ### 6.2 The 7B model's rewrites are often wrong
 Held-out rewrites: PASS 73.7%, PASS-and-faster 36.8% (`evidence/gap1-baseline-heldout.txt`). In Optimize, the model often resends the same wrong fix, so the run ESCALATEs (`evidence/step8-agent-cli.txt`).
@@ -419,7 +420,7 @@ They fail differently. Detectors are fixed text rules: precise and repeatable, b
 </details>
 
 <details><summary>13. Precision 81%: is that good?</summary>
-It is on the tuning set, which I improved against, so it's optimistic. On 21 new snippets labelled blind, precision was 66.7% [44-84] and recall 57.1% [37-76]. The intervals are wide because the sets are small, so the honest claim is "roughly two-thirds of findings are right on new code".
+It is on the tuning set, which I improved against, so it's optimistic. On 21 new snippets labelled blind, precision was 66.7% [44-84] and recall 57.1% [37-76]. The intervals are wide because the sets are small, so the honest claim is "roughly two-thirds of findings are right on new code". Gap 8's detectors raised that set to 70.0% and 66.7%, but they were kept by that score, so the blind number now has to come from the lockbox.
 </details>
 
 <details><summary>14. Why temperature 0 and a seed?</summary>
