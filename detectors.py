@@ -86,17 +86,22 @@ def loop_lines(lines):
 
 
 def run_lines(lines):
-    """Return the 1-based line numbers of run()'s body (the hot function the harness calls)."""
+    """Return the 1-based line numbers of run()'s body: from its definition (top level, not a `;` declaration) to its `}`."""
     body, depth, started = set(), 0, False
     for n, raw in enumerate(lines, start=1):
         code = code_only(raw)
-        if not started and re.search(r"\brun\s*\(", code):
-            started = True
+        head = re.search(r"\brun\s*\(", code)
+        if not started and head and depth == 0:  # top level: a definition or a declaration, never a call
+            end, _ = paren_end(code, head.end() - 1)
+            started = end is None or not code[end:].strip().startswith(";")  # `run(...);` only declares it
         if started:
             body.add(n)
-            depth += code.count("{") - code.count("}")
-            if depth <= 0 and "}" in code:
-                break
+        before = depth
+        depth += code.count("{") - code.count("}")
+        if started and before > 0 and depth <= 0:
+            break
+        if started and "{" in code and depth <= 0:
+            break  # a one-line definition
     return body
 
 

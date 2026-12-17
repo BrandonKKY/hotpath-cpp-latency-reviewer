@@ -122,3 +122,20 @@ def test_reviewer_runs_detector_findings_through_the_evidence_and_keyword_checks
     code = HEAD + "  std::vector<uint64_t> out;\n  for (auto v : input) out.push_back(v % input.size());\n  return 0;\n}\n"
     found = detector_findings(code, [])
     assert found and all(drop_reason(f, code) == "" for f in found)
+
+
+def test_run_lines_start_at_the_definition_not_a_forward_declaration():
+    """With run() declared on line 1, the helper (lines 2-4) is outside run() and its throw is found."""
+    from detectors import run_lines
+    code = ("uint64_t run(const std::vector<uint64_t>& input);\n"
+            "static uint64_t checked(uint64_t v) {\n  if (v == 0) throw std::invalid_argument(\"zero\");\n"
+            "  return v;\n}\n" + HEAD + "  uint64_t t = 0;\n  for (auto v : input) t += checked(v);\n  return t;\n}\n")
+    assert run_lines(code.splitlines()) == set(range(6, 11))
+    assert ("exceptions_on_hot_path", 3) in ids(code)
+
+
+def test_run_lines_handle_a_brace_on_the_next_line():
+    """`run(...)` then `{` on its own line: the body runs to the matching `}`."""
+    from detectors import run_lines
+    lines = ["uint64_t run(const std::vector<uint64_t>& input)", "{", "  return 0;", "}", "int after() { return 1; }"]
+    assert run_lines(lines) == {1, 2, 3, 4}
