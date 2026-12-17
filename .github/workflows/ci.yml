@@ -7,10 +7,11 @@ on:
 
 jobs:
   tests:
-    # Windows + MinGW UCRT g++, not ubuntu: verify.py's sandbox allow-list and its tests were built against
-    # MinGW/UCRT (see docs/OPERATIONS.md, "CI"). On Ubuntu 24.04 the stringstream demo imports glibc names
-    # (__errno_location, __isoc23_strtol) that the allow-list would refuse.
+    # Windows + MinGW UCRT g++, the toolchain the suite was built and run on (see docs/OPERATIONS.md, "CI").
+    # The allow-list also knows the glibc names since gap 2, but the full suite has never run on Linux.
     runs-on: windows-latest
+    env:
+      HOTPATH_SANITIZE: "0"  # the runner has no WSL distro for the ASan/UBSan stage; its tests skip themselves
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4

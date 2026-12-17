@@ -63,11 +63,11 @@ Run it from the repository root both times: file paths are stored relative to th
 
 `.github/workflows/ci.yml` runs on push and pull_request:
 
-- **tests**: `windows-latest`, Python 3.12, g++ from MSYS2 UCRT64, `python -m pytest -q`. Windows, not
-  ubuntu, because the rewrite sandbox (`verify.py`) and its tests were built against MinGW/UCRT: its allow-list
-  of outside calls knows MinGW names (`_errno`, `__acrt_iob_func`, `__mingw_*`), and on Ubuntu 24.04 (g++ 13.3,
-  glibc 2.39) `examples/stringstream_parser.cpp` imports `__errno_location` and `__isoc23_strtol`, which it
-  would refuse. A Linux job comes with the WSL/Linux sandbox work.
+- **tests**: `windows-latest`, Python 3.12, g++ from MSYS2 UCRT64, `HOTPATH_SANITIZE=0`, `python -m pytest -q`.
+  Windows because that is the toolchain the suite was built and run on (MinGW g++, UCRT). The allow-list has
+  known the glibc names (`__errno_location`, `__isoc23_strtol`) since gap 2, but the full suite has never run on
+  Linux, so a Linux job waits for that run. The runner has no WSL distro, so the ASan/UBSan stage is off there
+  and its tests skip; run it locally (README setup step 9).
 - **detector evals**: `python evals/run.py --set tuning|heldout --detectors-only --json ...`, then
   `python evals/compare.py --strict evals/baselines/detectors-SET.json ...`. The fixed checks are deterministic,
   so one lost issue or one new false positive against the committed baseline fails the job (exit 2). After a
