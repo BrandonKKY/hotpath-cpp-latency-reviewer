@@ -15,6 +15,7 @@ sys.path.insert(0, ROOT)  # so `python evals/run.py` can import the app's module
 
 import providers  # noqa: E402
 import verify  # noqa: E402
+import versions  # noqa: E402
 from providers import ProviderError, ollama_ask  # noqa: E402
 from agent import best_of  # noqa: E402
 from detectors import as_findings, detect  # noqa: E402
@@ -329,11 +330,11 @@ def format_report(rows, model, rewrites):
     return "\n".join(out)
 
 
-def save_rows(path, rows, set_name, model):
-    """Write the rows with the set and model to path as JSON; return False (after one clear line) if it can't."""
+def save_rows(path, rows, set_name, model, pins=None):
+    """Write the rows with the set, model and version pins to path as JSON; return False (after one clear line) if it can't."""
     try:
         with open(path, "w", encoding="utf-8") as f:
-            json.dump({"set": set_name, "model": model, "rows": rows}, f, indent=1)
+            json.dump({"set": set_name, "model": model, "versions": pins or {}, "rows": rows}, f, indent=1)
         return True
     except (OSError, TypeError) as e:
         print(f"Error: couldn't save the rows to {path} ({e}).")
@@ -399,7 +400,8 @@ def main(argv=None, ask_fn=ollama_ask, check_fn=verify.check):
         print(f"  done {case['name']} ({rows[-1]['seconds']:.1f} s)", file=sys.stderr, flush=True)
     report = f"set: {args.set}\n" + format_report(rows, model, rewrites)
     print(report)
-    if args.json and not save_rows(args.json, rows, args.set, model):
+    pins = versions.collect(model)
+    if args.json and not save_rows(args.json, rows, args.set, model, pins):
         return 1
     if args.set == "lockbox":
         path = os.path.join(EVIDENCE_DIR, f"lockbox-{git_commit()}.txt")

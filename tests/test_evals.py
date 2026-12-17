@@ -410,3 +410,15 @@ def test_detectors_only_refuses_the_lockbox_before_reading_it(capsys, monkeypatc
         raise AssertionError("the model was called on the lockbox")
     assert main(["--set", "lockbox", "--detectors-only", "--final"], ask_fn=ask_fn) == 1
     assert "--detectors-only runs on tuning or heldout" in capsys.readouterr().out
+
+
+def test_json_header_pins_the_versions(tmp_path, monkeypatch):
+    """--json saves model, digest, prompt and catalog hashes, g++, commit and replay next to the rows."""
+    monkeypatch.setattr(run_module, "evaluate_case", lambda case, *a: scored_row(case["name"], []))
+    path = tmp_path / "rows.json"
+    assert main(["--no-rewrites", "--only", "c01_clean_weighted_sum", "--json", str(path)]) == 0
+    v = load_rows(path)["versions"]
+    assert set(v) == {"model", "model_digest", "system_prompt_sha", "fix_system_prompt_sha", "catalog_sha", "gxx",
+                      "git_commit", "replay"}
+    assert v["model"] == providers.OLLAMA_MODEL and v["replay"] is False
+
