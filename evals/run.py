@@ -17,7 +17,8 @@ import providers  # noqa: E402
 import verify  # noqa: E402
 from providers import ProviderError, ollama_ask  # noqa: E402
 from agent import best_of  # noqa: E402
-from reviewer import review_code  # noqa: E402
+from detectors import as_findings, detect  # noqa: E402
+from reviewer import drop_reason, review_code  # noqa: E402
 from schema import CATALOG_IDS  # noqa: E402
 
 SNIPPETS_DIR = os.path.join(ROOT, "evals", "snippets")
@@ -178,6 +179,18 @@ def evaluate_case(case, ask_fn, check_fn, rewrites):
         if row["rewrite"] == "fail":
             row["fail_kind"] = failure_kind(result)
     return row
+
+
+def evaluate_detectors(case):
+    """Score the detector findings alone on one snippet (no model call, no rewrite); return its row for the report."""
+    start = time.perf_counter()
+    candidates = as_findings(detect(case["code"]))
+    reasons = [drop_reason(f, case["code"]) for f in candidates]  # the same gates the model's findings pass
+    kept = [f for f, why in zip(candidates, reasons) if not why]
+    return {"name": case["name"], "issues": bool(case["expect"]), "error": "", "marks": score_findings(case, kept),
+            "dropped": ["keyword gate" if why.startswith("keyword gate") else "evidence" for why in reasons if why],
+            "rewrite": "none", "speedup": None, "fail_kind": "", "check_message": "",
+            "seconds": time.perf_counter() - start}
 
 
 def tally(rows):
@@ -346,8 +359,13 @@ def main(argv=None, ask_fn=ollama_ask, check_fn=verify.check):
     parser.add_argument("--json", metavar="PATH", help="also save the rows (per snippet marks) as JSON, for evals/compare.py")
     parser.add_argument("--final", action="store_true",
                         help="required for --set lockbox: the one final, blind run (report saved to evidence/)")
+    parser.add_argument("--detectors-only", action="store_true",
+                        help="score the deterministic detectors alone: no model call, no rewrite checks")
     args = parser.parse_args(argv)
     providers.OLLAMA_MODEL = args.model  # ollama_ask reads this global on every call
+    if args.set == "lockbox" and args.detectors_only:
+        print("Error: the lockbox is scored once, by the full reviewer; --detectors-only runs on tuning or heldout.")
+        return 1
     if args.set == "lockbox":
         if not args.final:
             print("Error: the lockbox is scored once, after all the work is done. Use --set tuning or heldout; "
@@ -370,13 +388,18 @@ def main(argv=None, ask_fn=ollama_ask, check_fn=verify.check):
         if not cases:
             print("Error: --only matched no snippet. Names are the files in evals/snippets without .cpp.")
             return 1
+    rewrites = not (args.no_rewrites or args.detectors_only)
+    model = "detectors-only" if args.detectors_only else args.model
     rows = []
     for case in cases:
-        rows.append(evaluate_case(case, ask_fn, check_fn, not args.no_rewrites))
+        if args.detectors_only:
+            rows.append(evaluate_detectors(case))
+            continue
+        rows.append(evaluate_case(case, ask_fn, check_fn, rewrites))
         print(f"  done {case['name']} ({rows[-1]['seconds']:.1f} s)", file=sys.stderr, flush=True)
-    report = f"set: {args.set}\n" + format_report(rows, args.model, not args.no_rewrites)
+    report = f"set: {args.set}\n" + format_report(rows, model, rewrites)
     print(report)
-    if args.json and not save_rows(args.json, rows, args.set, args.model):
+    if args.json and not save_rows(args.json, rows, args.set, model):
         return 1
     if args.set == "lockbox":
         path = os.path.join(EVIDENCE_DIR, f"lockbox-{git_commit()}.txt")
