@@ -1,0 +1,559 @@
+{
+ "set": "heldout",
+ "model": "qwen2.5-coder:7b",
+ "versions": {
+  "model": "qwen2.5-coder:7b",
+  "model_digest": "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364",
+  "system_prompt_sha": "1a00e729ccb7",
+  "fix_system_prompt_sha": "d125b3b7e164",
+  "catalog_sha": "890b5eb72ad4",
+  "gxx": "g++ (MinGW-W64 x86_64-ucrt-posix-seh, built by Brecht Sanders, r3) 16.2.0",
+  "git_commit": "e5b96e9",
+  "replay": false
+ },
+ "rows": [
+  {
+   "name": "h01_string_key",
+   "issues": true,
+   "error": "",
+   "dropped": [],
+   "marks": [
+    [
+     "string_building",
+     "tp",
+     9
+    ],
+    [
+     "heap_alloc_in_loop",
+     "allowed",
+     9
+    ]
+   ],
+   "rewrite": "fail",
+   "speedup": null,
+   "fail_kind": "compile_error",
+   "check_message": "FAIL: the rewrite does not build: snippet.cpp: In function 'uint64_t run(const std::vector<long long unsigned int>&)':\nsnippet.cpp:11:36: error: 'strlen' is not a member of 'std'; did you mean 'mbrlen'?\n   11 |         uint64_t key_length = std::strlen(buffer);\n      |                                    ^~~~~~\n      |                                    mbrlen",
+   "seconds": 8.819297500012908,
+   "rewrites_checked": 4
+  },
+  {
+   "name": "h02_list_fifo",
+   "issues": true,
+   "error": "",
+   "dropped": [],
+   "marks": [
+    [
+     "node_container",
+     "tp",
+     7
+    ]
+   ],
+   "rewrite": "same",
+   "speedup": 1.0094931863420609,
+   "fail_kind": "",
+   "check_message": "PASS: same output on all 10 fixed and 100 generated inputs (seed 632025226) and the timed inputs. ASan/UBSan: clean.",
+   "seconds": 6.4877852000063285,
+   "rewrites_checked": 2
+  },
+  {
+   "name": "h03_ring_modulo",
+   "issues": true,
+   "error": "",
+   "dropped": [],
+   "marks": [
+    [
+     "expensive_division",
+     "tp",
+     10
+    ]
+   ],
+   "rewrite": "same",
+   "speedup": 1.162063953488372,
+   "fail_kind": "",
+   "check_message": "PASS: same output on all 10 fixed and 100 generated inputs (seed 842558155) and the timed inputs. ASan/UBSan: clean.",
+   "seconds": 6.567785899969749,
+   "rewrites_checked": 2
+  },
+  {
+   "name": "h04_stoull_parse",
+   "issues": true,
+   "error": "",
+   "dropped": [],
+   "marks": [
+    [
+     "string_building",
+     "tp",
+     9
+    ],
+    [
+     "text_parsing",
+     "tp",
+     11
+    ],
+    [
+     "heap_alloc_in_loop",
+     "allowed",
+     9
+    ]
+   ],
+   "rewrite": "faster",
+   "speedup": 148.68307692307692,
+   "fail_kind": "",
+   "check_message": "PASS: same output on all 10 fixed and 100 generated inputs (seed 3171813087) and the timed inputs. ASan/UBSan: clean.",
+   "seconds": 10.889341100002639,
+   "rewrites_checked": 2
+  },
+  {
+   "name": "h05_clean_running_max",
+   "issues": false,
+   "error": "",
+   "dropped": [],
+   "marks": [],
+   "rewrite": "same",
+   "speedup": 0.9279279279279279,
+   "fail_kind": "",
+   "check_message": "PASS: same output on all 10 fixed and 100 generated inputs (seed 187468209) and the timed inputs. ASan/UBSan: clean.",
+   "seconds": 5.413394000031985,
+   "rewrites_checked": 1
+  },
+  {
+   "name": "h06_emplace_pairs",
+   "issues": true,
+   "error": "",
+   "dropped": [],
+   "marks": [
+    [
+     "missing_reserve",
+     "tp",
+     8
+    ]
+   ],
+   "rewrite": "faster",
+   "speedup": 9.490230905861457,
+   "fail_kind": "",
+   "check_message": "PASS: same output on all 10 fixed and 100 generated inputs (seed 1556330008) and the timed inputs. ASan/UBSan: clean.",
+   "seconds": 5.801364699960686,
+   "rewrites_checked": 1
+  },
+  {
+   "name": "p01_float_vwap",
+   "issues": true,
+   "error": "",
+   "dropped": [],
+   "marks": [
+    [
+     "float_double_mixing",
+     "fp",
+     6
+    ],
+    [
+     "float_double_mixing",
+     "tp",
+     9
+    ]
+   ],
+   "rewrite": "fail",
+   "speedup": null,
+   "fail_kind": "wrong output on all-equal",
+   "check_message": "FAIL: different output on input all-equal (original 525006, rewrite 525010).",
+   "seconds": 7.347841100010555,
+   "rewrites_checked": 2
+  },
+  {
+   "name": "p03_count_then_index",
+   "issues": true,
+   "error": "",
+   "dropped": [],
+   "marks": [
+    [
+     "hash_map_misuse",
+     "allowed",
+     7
+    ],
+    [
+     "hash_map_misuse",
+     "fn",
+     null
+    ]
+   ],
+   "rewrite": "faster",
+   "speedup": 1.53551912568306,
+   "fail_kind": "",
+   "check_message": "PASS: same output on all 10 fixed and 100 generated inputs (seed 3227962270) and the timed inputs. ASan/UBSan: clean.",
+   "seconds": 6.74669159995392,
+   "rewrites_checked": 1
+  },
+  {
+   "name": "p04_virtual_pricer",
+   "issues": true,
+   "error": "",
+   "dropped": [
+    "keyword gate"
+   ],
+   "marks": [
+    [
+     "compile_time_dispatch",
+     "tp",
+     20
+    ]
+   ],
+   "rewrite": "same",
+   "speedup": 0.9771395076201641,
+   "fail_kind": "",
+   "check_message": "PASS: same output on all 10 fixed and 100 generated inputs (seed 1164060389) and the timed inputs. ASan/UBSan: clean.",
+   "seconds": 10.899894799978938,
+   "rewrites_checked": 4
+  },
+  {
+   "name": "p08_adjacent_counters",
+   "issues": true,
+   "error": "",
+   "dropped": [],
+   "marks": [
+    [
+     "false_sharing",
+     "fn",
+     null
+    ]
+   ],
+   "rewrite": "error",
+   "speedup": null,
+   "fail_kind": "",
+   "check_message": "Nothing to compare: the original didn't build (refused).",
+   "seconds": 7.146422400022857,
+   "rewrites_checked": 1
+  },
+  {
+   "name": "p09_mutex_queue_pipeline",
+   "issues": true,
+   "error": "",
+   "dropped": [],
+   "marks": [
+    [
+     "spsc_ring_buffer",
+     "tp",
+     9
+    ]
+   ],
+   "rewrite": "error",
+   "speedup": null,
+   "fail_kind": "",
+   "check_message": "Nothing to compare: the original didn't build (refused).",
+   "seconds": 12.608412999950815,
+   "rewrites_checked": 1
+  },
+  {
+   "name": "p12_throwing_validator",
+   "issues": true,
+   "error": "",
+   "dropped": [],
+   "marks": [
+    [
+     "exceptions_on_hot_path",
+     "tp",
+     15
+    ]
+   ],
+   "rewrite": "faster",
+   "speedup": 171.63502575423107,
+   "fail_kind": "",
+   "check_message": "PASS: same output on all 10 fixed and 100 generated inputs (seed 3626358595) and the timed inputs. ASan/UBSan: clean.",
+   "seconds": 8.97106349997921,
+   "rewrites_checked": 1
+  },
+  {
+   "name": "p13_strlen_condition",
+   "issues": false,
+   "error": "",
+   "dropped": [],
+   "marks": [],
+   "rewrite": "fail",
+   "speedup": null,
+   "fail_kind": "wrong output on n=1",
+   "check_message": "FAIL: different output on input n=1 (original 511, rewrite 420).",
+   "seconds": 6.041056700050831,
+   "rewrites_checked": 4
+  },
+  {
+   "name": "p17_order_struct_scan",
+   "issues": true,
+   "error": "",
+   "dropped": [],
+   "marks": [
+    [
+     "aos_vs_soa",
+     "fn",
+     null
+    ]
+   ],
+   "rewrite": "faster",
+   "speedup": 36.755639097744364,
+   "fail_kind": "",
+   "check_message": "PASS: same output on all 10 fixed and 100 generated inputs (seed 3212629093) and the timed inputs. ASan/UBSan: clean.",
+   "seconds": 7.74883569998201,
+   "rewrites_checked": 1
+  },
+  {
+   "name": "p18_window_by_value",
+   "issues": true,
+   "error": "",
+   "dropped": [],
+   "marks": [
+    [
+     "heap_alloc_in_loop",
+     "tp",
+     14
+    ],
+    [
+     "copy_by_value",
+     "tp",
+     4
+    ]
+   ],
+   "rewrite": "faster",
+   "speedup": 20.020746887966805,
+   "fail_kind": "",
+   "check_message": "PASS: same output on all 10 fixed and 100 generated inputs (seed 1084956958) and the timed inputs. ASan/UBSan: clean.",
+   "seconds": 9.605482600047253,
+   "rewrites_checked": 2
+  },
+  {
+   "name": "p19_string_book_key",
+   "issues": true,
+   "error": "",
+   "dropped": [],
+   "marks": [
+    [
+     "string_building",
+     "tp",
+     11
+    ],
+    [
+     "hash_map_misuse",
+     "allowed",
+     12
+    ],
+    [
+     "hash_map_misuse",
+     "fp",
+     9
+    ],
+    [
+     "heap_alloc_in_loop",
+     "allowed",
+     11
+    ]
+   ],
+   "rewrite": "fail",
+   "speedup": null,
+   "fail_kind": "wrong output on n=0",
+   "check_message": "FAIL: different output on input n=0 (original 0, rewrite 16).",
+   "seconds": 11.217074000043795,
+   "rewrites_checked": 4
+  },
+  {
+   "name": "p20_csv_roundtrip",
+   "issues": true,
+   "error": "",
+   "dropped": [
+    "evidence"
+   ],
+   "marks": [
+    [
+     "string_building",
+     "fp",
+     12
+    ],
+    [
+     "string_building",
+     "allowed",
+     10
+    ],
+    [
+     "text_parsing",
+     "tp",
+     16
+    ]
+   ],
+   "rewrite": "faster",
+   "speedup": 186.82203389830508,
+   "fail_kind": "",
+   "check_message": "PASS: same output on all 10 fixed and 100 generated inputs (seed 827867705) and the timed inputs. ASan/UBSan: clean.",
+   "seconds": 9.2646020000102,
+   "rewrites_checked": 1
+  },
+  {
+   "name": "p25_reject_branches",
+   "issues": true,
+   "error": "",
+   "dropped": [],
+   "marks": [
+    [
+     "branch_reduction",
+     "fn",
+     null
+    ]
+   ],
+   "rewrite": "same",
+   "speedup": 0.810918774966711,
+   "fail_kind": "",
+   "check_message": "PASS: same output on all 10 fixed and 100 generated inputs (seed 4187904742) and the timed inputs. ASan/UBSan: clean.",
+   "seconds": 6.490139700006694,
+   "rewrites_checked": 1
+  },
+  {
+   "name": "p26_u32_index",
+   "issues": true,
+   "error": "",
+   "dropped": [],
+   "marks": [
+    [
+     "signed_vs_unsigned",
+     "fn",
+     null
+    ]
+   ],
+   "rewrite": "same",
+   "speedup": 0.9630872483221476,
+   "fail_kind": "",
+   "check_message": "PASS: same output on all 10 fixed and 100 generated inputs (seed 3087990500) and the timed inputs. ASan/UBSan: clean.",
+   "seconds": 5.260921899985988,
+   "rewrites_checked": 2
+  },
+  {
+   "name": "p28_big_table_lookup",
+   "issues": true,
+   "error": "",
+   "dropped": [],
+   "marks": [
+    [
+     "prefetching",
+     "fn",
+     null
+    ]
+   ],
+   "rewrite": "same",
+   "speedup": 1.0015365703749233,
+   "fail_kind": "",
+   "check_message": "PASS: same output on all 10 fixed and 100 generated inputs (seed 565304451) and the timed inputs. ASan/UBSan: clean.",
+   "seconds": 7.5946475000237115,
+   "rewrites_checked": 1
+  },
+  {
+   "name": "p31_noinline_fee",
+   "issues": true,
+   "error": "",
+   "dropped": [],
+   "marks": [
+    [
+     "inlining",
+     "fn",
+     null
+    ]
+   ],
+   "rewrite": "same",
+   "speedup": 1.037037037037037,
+   "fail_kind": "",
+   "check_message": "PASS: same output on all 10 fixed and 100 generated inputs (seed 2249399921) and the timed inputs. ASan/UBSan: clean.",
+   "seconds": 5.752395300019998,
+   "rewrites_checked": 1
+  },
+  {
+   "name": "p32_pow2_ring",
+   "issues": false,
+   "error": "",
+   "dropped": [],
+   "marks": [],
+   "rewrite": "same",
+   "speedup": 1.0171919770773639,
+   "fail_kind": "",
+   "check_message": "PASS: same output on all 10 fixed and 100 generated inputs (seed 730819579) and the timed inputs. ASan/UBSan: clean.",
+   "seconds": 6.76747229998,
+   "rewrites_checked": 1
+  },
+  {
+   "name": "p33_reserved_fees",
+   "issues": false,
+   "error": "",
+   "dropped": [],
+   "marks": [],
+   "rewrite": "faster",
+   "speedup": 1.7570422535211268,
+   "fail_kind": "",
+   "check_message": "PASS: same output on all 10 fixed and 100 generated inputs (seed 3520409530) and the timed inputs. ASan/UBSan: clean.",
+   "seconds": 5.038656699995045,
+   "rewrites_checked": 3
+  },
+  {
+   "name": "p34_sorted_levels_search",
+   "issues": false,
+   "error": "",
+   "dropped": [
+    "keyword gate"
+   ],
+   "marks": [
+    [
+     "heap_alloc_in_loop",
+     "fp",
+     6
+    ],
+    [
+     "prefetching",
+     "fp",
+     11
+    ]
+   ],
+   "rewrite": "same",
+   "speedup": 0.9258155377964103,
+   "fail_kind": "",
+   "check_message": "PASS: same output on all 10 fixed and 100 generated inputs (seed 3016518295) and the timed inputs. ASan/UBSan: clean.",
+   "seconds": 15.06528789998265,
+   "rewrites_checked": 4
+  },
+  {
+   "name": "p37_summary_after_loop",
+   "issues": false,
+   "error": "",
+   "dropped": [],
+   "marks": [
+    [
+     "string_building",
+     "fp",
+     9
+    ]
+   ],
+   "rewrite": "same",
+   "speedup": 0.927170868347339,
+   "fail_kind": "",
+   "check_message": "PASS: same output on all 10 fixed and 100 generated inputs (seed 1651989172) and the timed inputs. ASan/UBSan: clean.",
+   "seconds": 9.006545000011101,
+   "rewrites_checked": 4
+  },
+  {
+   "name": "p38_local_sums_atomic",
+   "issues": false,
+   "error": "",
+   "dropped": [],
+   "marks": [],
+   "rewrite": "error",
+   "speedup": null,
+   "fail_kind": "",
+   "check_message": "Nothing to compare: the original didn't build (refused).",
+   "seconds": 8.280145700031426,
+   "rewrites_checked": 1
+  },
+  {
+   "name": "p41_cold_error_path",
+   "issues": false,
+   "error": "",
+   "dropped": [],
+   "marks": [],
+   "rewrite": "same",
+   "speedup": 1.0452830188679245,
+   "fail_kind": "",
+   "check_message": "PASS: same output on all 10 fixed and 100 generated inputs (seed 3160136841) and the timed inputs. ASan/UBSan: clean.",
+   "seconds": 7.521254999970552,
+   "rewrites_checked": 1
+  }
+ ]
+}

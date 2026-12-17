@@ -1,0 +1,22 @@
+== tuning
+set tuning, paired by snippet:
+  expected issues: 0 newly found, 0 newly missed (exact McNemar p = 1.000)
+  false positives: 0 gone, 0 new (exact McNemar p = 1.000)
+  guard (newly missed <= 1 and new FP <= 1): holds
+    e01_map_orderbook: FAIL: different output on input n=1 (original 39, rewrite 0).
+    e02_stringstream_parser: FAIL: rewrite crashed on input n=1: abort() (UCRT fast-fail): usually an uncaught C++ exception (e.g. std::stoi on text that isn't a number), or a stack buffer 
+    e03_missing_reserve: FAIL: different output on input n=7 (original 1211336128, rewrite 3389375142).
+    e09_std_function: FAIL: different output on input n=1 (original 48480, rewrite 574995808).
+    e03_missing_reserve: FAIL: different output on input n=7 (original 1211336128, rewrite 3389375142).
+    e09_std_function: FAIL: different output on input n=1 (original 48480, rewrite 574995808).
+== heldout
+set heldout, paired by snippet:
+  expected issues: 0 newly found, 0 newly missed (exact McNemar p = 1.000)
+  false positives: 0 gone, 0 new (exact McNemar p = 1.000)
+  guard (newly missed <= 1 and new FP <= 1): holds
+  PASS:  73.7%   PASS and faster (every rewrite run beat every original run):  36.8%   geometric mean speed-up of those: 33.87x
+  Why rewrites failed: 1 compile_error, 2 wrong output
+    p01_float_vwap: FAIL: different output on input all-equal (original 525006, rewrite 525010).
+    p19_string_book_key: FAIL: different output on input n=0 (original 0, rewrite 16).
+    p01_float_vwap: FAIL: different output on input all-equal (original 525006, rewrite 525010).
+    p19_string_book_key: FAIL: the rewrite refused in the sanitizer build (Linux g++): Not run: the code calls __sprintf_chk. Only computation is allowed (no shell, files, environment, 
