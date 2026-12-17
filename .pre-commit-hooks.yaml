@@ -1,0 +1,9 @@
+# HotPath's pre-commit hook: deterministic detectors only (no model), so it is fast and gives the same answer every run.
+# language: system runs the Python on PATH from the repository root; it needs requirements.txt installed.
+# See docs/OPERATIONS.md for how to add it and how to keep a baseline of accepted findings.
+- id: hotpath-check
+  name: HotPath latency detectors
+  description: Flag hot-path latency patterns (std::map, allocation in loops, ...) in staged C++ files.
+  entry: python hotpath_cli.py check
+  language: system
+  types: [c++]
