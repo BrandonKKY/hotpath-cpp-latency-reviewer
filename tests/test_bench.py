@@ -496,6 +496,37 @@ def test_a_pinned_check_still_passes_and_records_the_core(monkeypatch):
     assert "-DPIN_CORE=0" in seen[0]  # the timed harness really was built with the pin
 
 
+@pytest.mark.parametrize("value, expected", [("", "uniform"), ("market", "market"), (" Market ", "market"),
+                                             ("uniform", "uniform"), ("real", "uniform")])
+def test_time_input_is_market_only_when_asked(monkeypatch, value, expected):
+    """HOTPATH_TIME_INPUT=market picks the market-shaped timed input; anything else keeps uniform random."""
+    monkeypatch.setenv("HOTPATH_TIME_INPUT", value)
+    assert verify.time_input() == expected
+
+
+REPEATS = """#include <cstdint>
+#include <vector>
+uint64_t run(const std::vector<uint64_t>& input) {
+    uint64_t same = 0;
+    for (size_t i = 1; i < input.size(); ++i) same += input[i] == input[i - 1];
+    return same;
+}
+"""
+
+
+@pytest.mark.parametrize("shape", ["uniform", "market"])
+def test_timed_input_has_the_shape_asked_for(monkeypatch, shape):
+    """Market input comes in bursts (most neighbours equal); uniform input almost never repeats a neighbour."""
+    monkeypatch.setenv("HOTPATH_TIME_INPUT", shape)
+    r = check(REPEATS, REPEATS)
+    assert r["verdict"] == "PASS" and r["time_input"] == shape, r["message"]
+    repeats = int(dict(r["original"]["cases"])[f"n={verify.TIME_N}"])
+    if shape == "market":
+        assert repeats > verify.TIME_N // 2
+    else:
+        assert repeats < 10
+
+
 @pytest.mark.parametrize("orig, new, expected", [
     ([10, 11, 12, 13, 14], [5, 6, 7, 8, 9], "faster"),     # every rewrite run beats every original run
     ([5, 6, 7, 8, 9], [10, 11, 12, 13, 14], "slower"),

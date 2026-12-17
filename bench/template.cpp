@@ -98,6 +98,32 @@ static std::vector<uint64_t> gen_input(uint64_t k, int* profile_out) {
     return v;
 }
 
+// Synthetic market-data-shaped input (made up, not a recorded feed): values sit within 4 of a centre that drifts
+// by up to 16 per burst, each burst repeats one value 1-16 times, and 1 burst in 64 jumps the centre anywhere.
+static std::vector<uint64_t> market_input(size_t n, uint64_t seed) {
+    uint64_t state = seed * 0x9E3779B97F4A7C15ULL + 7;
+    uint64_t centre = mix(state) & MAX_VALUE;
+    std::vector<uint64_t> v(n);
+    size_t i = 0;
+    while (i < n) {
+        const uint64_t r = mix(state);
+        if (r % 64 == 0) centre = mix(state) & MAX_VALUE;              // rare jump, like a gap in the price
+        else centre = (centre + (r >> 8) % 33 - 16) & MAX_VALUE;       // small drift, -16..+16
+        const uint64_t level = (centre + (r >> 40) % 9 - 4) & MAX_VALUE;  // a level near the centre
+        for (uint64_t b = 0, burst = 1 + (r >> 20) % 16; b < burst && i < n; ++b) v[i++] = level;
+    }
+    return v;
+}
+
+// The input for the n=TIME_N case and the timed calls: uniform random, or market-shaped with -DTIME_MARKET.
+static std::vector<uint64_t> timed_input(uint32_t seed) {
+#ifdef TIME_MARKET
+    return market_input(TIME_N, seed);
+#else
+    return random_input(TIME_N, 0, MAX_VALUE, seed);
+#endif
+}
+
 // Runs run() on one input and prints START before and CASE after, so a crash shows which input caused it.
 static uint64_t run_case(FILE* results, const char* name, const std::vector<uint64_t>& input) {
     std::fprintf(results, "START|%s\n", name);
@@ -164,9 +190,9 @@ int main(int argc, char** argv) {
     // address or content never sees a repeat, so it can't fake a speed-up.
     char name[32];
     std::snprintf(name, sizeof name, "n=%d", TIME_N);
-    run_case(results, name, random_input(TIME_N, 0, MAX_VALUE, 4));
+    run_case(results, name, timed_input(4));
     std::vector<std::vector<uint64_t>> timed;
-    for (uint32_t seed = 5; seed < 5 + 1 + REPS; ++seed) timed.push_back(random_input(TIME_N, 0, MAX_VALUE, seed));
+    for (uint32_t seed = 5; seed < 5 + 1 + REPS; ++seed) timed.push_back(timed_input(seed));
     size_t call = 0;
     uint64_t checksum = 0;
     const std::vector<double> ns = sample_ns([&] {

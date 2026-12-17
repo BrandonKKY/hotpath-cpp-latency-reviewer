@@ -440,7 +440,7 @@ def check(original, rewrite, timeout=COMPILE_TIMEOUT_S, run_timeout=RUN_TIMEOUT_
     result = {"original": {"status": "no_code", "errors": ""}, "rewrite": {"status": "no_code", "errors": ""},
               "verdict": None, "first_diff": None, "original_ns": None, "rewrite_ns": None, "speedup": None,
               "within_noise": None, "message": "", "seconds": 0.0, "shrunk": None,
-              "timing": None, "pinned_core": None, "direction": None}
+              "timing": None, "pinned_core": None, "time_input": None, "direction": None}
     if shutil.which(GXX) is None:
         result["message"] = f"{GXX} wasn't found on PATH. Install g++ (WinLibs on Windows) and restart the app."
         return result
@@ -491,11 +491,18 @@ def pin_core():
     return int(value)
 
 
+def time_input():
+    """Return which input the timed calls use: "market" when HOTPATH_TIME_INPUT=market, else "uniform"."""
+    return "market" if os.environ.get("HOTPATH_TIME_INPUT", "").strip().lower() == "market" else "uniform"
+
+
 def bench_in(root, original, rewrite, result, timeout, run_timeout):
     """Do the work of check() inside the temp folder root, filling result; return the summary message."""
     result["pinned_core"] = pin_core()
     pin = [f"-DPIN_CORE={result['pinned_core']}"] if result["pinned_core"] is not None else []
-    template_obj, run_symbol, error = build_harness(root, timeout, [f"-DGEN_SEED={result['gen_seed']}", *pin])
+    result["time_input"] = time_input()
+    market = ["-DTIME_MARKET"] if result["time_input"] == "market" else []
+    template_obj, run_symbol, error = build_harness(root, timeout, [f"-DGEN_SEED={result['gen_seed']}", *pin, *market])
     if error:
         return error
     folders = {}
