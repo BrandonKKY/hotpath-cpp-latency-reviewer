@@ -437,7 +437,7 @@ def check(original, rewrite, timeout=COMPILE_TIMEOUT_S, run_timeout=RUN_TIMEOUT_
     result = {"original": {"status": "no_code", "errors": ""}, "rewrite": {"status": "no_code", "errors": ""},
               "verdict": None, "first_diff": None, "original_ns": None, "rewrite_ns": None, "speedup": None,
               "within_noise": None, "message": "", "seconds": 0.0, "shrunk": None,
-              "timing": None}
+              "timing": None, "pinned_core": None}
     if shutil.which(GXX) is None:
         result["message"] = f"{GXX} wasn't found on PATH. Install g++ (WinLibs on Windows) and restart the app."
         return result
@@ -469,9 +469,19 @@ def build_harness(root, timeout, defines=()):
     return template_obj, run_symbol, ""
 
 
+def pin_core():
+    """Return the CPU core HOTPATH_PIN_CORE asks timed runs to be pinned to, or None if unset or not a core here."""
+    value = os.environ.get("HOTPATH_PIN_CORE", "").strip()
+    if not value.isdigit() or int(value) >= (os.cpu_count() or 1):
+        return None
+    return int(value)
+
+
 def bench_in(root, original, rewrite, result, timeout, run_timeout):
     """Do the work of check() inside the temp folder root, filling result; return the summary message."""
-    template_obj, run_symbol, error = build_harness(root, timeout, [f"-DGEN_SEED={result['gen_seed']}"])
+    result["pinned_core"] = pin_core()
+    pin = [f"-DPIN_CORE={result['pinned_core']}"] if result["pinned_core"] is not None else []
+    template_obj, run_symbol, error = build_harness(root, timeout, [f"-DGEN_SEED={result['gen_seed']}", *pin])
     if error:
         return error
     folders = {}

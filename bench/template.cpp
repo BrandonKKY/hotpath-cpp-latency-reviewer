@@ -13,14 +13,34 @@
 
 #ifdef _WIN32
 #include <io.h>
+#ifndef NOMINMAX  // windows.h must not define min/max macros (bench.hpp uses std::max); libstdc++ may set it
+#define NOMINMAX
+#endif
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
 #define DUP _dup
 #define FDOPEN _fdopen
 static const char* NULL_DEVICE = "NUL";
 #else
+#include <sched.h>
 #include <unistd.h>
 #define DUP dup
 #define FDOPEN fdopen
 static const char* NULL_DEVICE = "/dev/null";
+#endif
+
+#ifdef PIN_CORE
+// Pins this thread to one CPU core (-DPIN_CORE=N from verify.py) so the timed calls don't migrate; true if it worked.
+static bool pin_to_core(int core) {
+#ifdef _WIN32
+    return SetThreadAffinityMask(GetCurrentThread(), DWORD_PTR(1) << core) != 0;
+#else
+    cpu_set_t set;
+    CPU_ZERO(&set);
+    CPU_SET(core, &set);
+    return sched_setaffinity(0, sizeof set, &set) == 0;
+#endif
+}
 #endif
 
 #ifndef TIME_N
@@ -92,6 +112,9 @@ int main(int argc, char** argv) {
     // Keep the real stdout for our lines only; whatever the snippet prints goes to the null device,
     // so it can't forge or garble a CASE line. A sanitizer build (-DHOTPATH_SANITIZE) keeps stderr, where
     // ASan/UBSan write their reports; printing a fake report there can only fail the snippet's own version.
+#ifdef PIN_CORE
+    pin_to_core(PIN_CORE);  // best effort: if the OS refuses, timing is just unpinned (verify.py never claims more)
+#endif
     FILE* results = FDOPEN(DUP(1), "w");
     if (!results || !std::freopen(NULL_DEVICE, "w", stdout)) return 3;
 #ifndef HOTPATH_SANITIZE

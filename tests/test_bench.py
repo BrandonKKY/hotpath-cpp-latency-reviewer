@@ -469,3 +469,28 @@ def test_timing_pools_every_call_of_every_run():
         assert t["calls"] == verify.REPS * len(r[key]["times"]) == len(r[key]["samples"])
         assert t["median_ns"] <= t["p90_ns"] <= t["max_ns"]
     assert r["timing"]["original"]["median_ns"] > r["timing"]["rewrite"]["median_ns"]
+
+
+@pytest.mark.parametrize("value, expected", [("", None), ("0", 0), (" 1 ", 1), ("-1", None), ("x", None),
+                                             ("100000", None)])
+def test_pin_core_accepts_only_a_core_this_machine_has(monkeypatch, value, expected):
+    """HOTPATH_PIN_CORE must be a core number below os.cpu_count(); anything else means unpinned."""
+    monkeypatch.setenv("HOTPATH_PIN_CORE", value)
+    assert verify.pin_core() == expected
+
+
+def test_a_pinned_check_still_passes_and_records_the_core(monkeypatch):
+    """With HOTPATH_PIN_CORE=0 the harness builds with the pin, gives the same verdict, and the result names the core."""
+    monkeypatch.setenv("HOTPATH_PIN_CORE", "0")
+    real, seen = verify.build_harness, []
+
+    def spy(root, timeout, defines=()):
+        """Record the harness defines, then build for real."""
+        seen.append(list(defines))
+        return real(root, timeout, defines)
+
+    monkeypatch.setattr(verify, "build_harness", spy)
+    r = check(MAP_COUNT, FLAT_COUNT)
+    assert r["verdict"] == "PASS", r["message"]
+    assert r["pinned_core"] == 0 and r["speedup"] > 1.5
+    assert "-DPIN_CORE=0" in seen[0]  # the timed harness really was built with the pin
