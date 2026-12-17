@@ -15,6 +15,11 @@ DECL = (r"std::(?:vector|string|map|set|list|multimap|multiset|unordered_map|uno
 BY_VALUE = re.compile(r"[(,]\s*(?:const\s+)?std::(?:vector|string)\b(?:\s*<.*?>)?\s+\w+\s*[,)]")
 
 
+# Divisors skipped: sizeof/alignof fold to a shift or mask; static_cast is usually to double (float division),
+# so `x / static_cast<uint64_t>(n)` is missed, a known gap.
+COMPILE_TIME = {"sizeof", "alignof", "static_cast"}
+
+
 def strip_non_code(code):
     """Blank out comments and string/char literals (line breaks kept), so text inside them never counts as code."""
     out, i, n = [], 0, len(code)
@@ -157,9 +162,9 @@ def detect(code):
             add("missing_reserve", n)
         if re.search(r"\bnew\s+\w|std::make_(?:shared|unique)\s*<|" + DECL, c):
             add("heap_alloc_in_loop", n)
-        divisors = re.findall(r"[%/]\s*([A-Za-z_]\w*)\b", c)
-        if any(d not in constants for d in divisors):
-            add("expensive_division", n)  # x % n or x / n with a variable n (not a literal or a constant)
+        divisors = re.findall(r"[%/]=?\s*([A-Za-z_]\w*)\b", c)  # x % n, x / n, x %= n, x /= n
+        if any(d not in constants and d not in COMPILE_TIME for d in divisors):
+            add("expensive_division", n)  # a variable divisor (not a literal, a constant or sizeof)
         if re.search(r"std::(?:stringstream|istringstream|stoi|stol|stoul|stoull|stod|stof)\b|\b(?:atoi|atof|sscanf)\s*\(", c):
             add("text_parsing", n)
         if re.search(r"std::to_string\s*\(", c):

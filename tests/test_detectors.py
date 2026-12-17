@@ -155,3 +155,16 @@ def test_copy_by_value_in_any_parameter_position(signature, found):
 def test_run_with_a_space_before_the_paren_is_not_a_copy():
     """`run (std::vector<uint64_t> input)` is the harness's entry point, written with a space: not reported."""
     assert "copy_by_value" not in {pid for pid, _ in ids("uint64_t run (std::vector<uint64_t> input) { return 0; }\n")}
+
+
+@pytest.mark.parametrize("statement, found", [
+    ("h %= bucket_count;", True),                    # compound modulo by a variable
+    ("h /= divisor;", True),                         # compound division by a variable
+    ("t += bytes / sizeof(uint64_t);", False),       # folds to a shift
+    ("t += bytes % alignof(uint64_t);", False),      # folds to a mask
+])
+def test_division_by_a_variable_including_compound_forms(statement, found):
+    """The reviewer's probes: %= and /= by a variable count; sizeof/alignof divisors don't."""
+    code = (HEAD + "  uint64_t t = 0, h = 1, bytes = 64, bucket_count = input.size() + 1, divisor = 3;\n"
+            "  for (auto v : input) {\n    " + statement + "\n  }\n  return t + h;\n}\n")
+    assert (("expensive_division", 4) in ids(code)) == found
