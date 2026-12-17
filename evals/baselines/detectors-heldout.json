@@ -1,0 +1,484 @@
+{
+ "set": "heldout",
+ "model": "detectors-only",
+ "rows": [
+  {
+   "name": "h01_string_key",
+   "issues": true,
+   "error": "",
+   "marks": [
+    [
+     "heap_alloc_in_loop",
+     "allowed",
+     9
+    ],
+    [
+     "string_building",
+     "tp",
+     9
+    ]
+   ],
+   "dropped": [],
+   "rewrite": "none",
+   "speedup": null,
+   "fail_kind": "",
+   "check_message": "",
+   "seconds": 0.0013373999972827733
+  },
+  {
+   "name": "h02_list_fifo",
+   "issues": true,
+   "error": "",
+   "marks": [
+    [
+     "node_container",
+     "tp",
+     7
+    ]
+   ],
+   "dropped": [],
+   "rewrite": "none",
+   "speedup": null,
+   "fail_kind": "",
+   "check_message": "",
+   "seconds": 0.00028119998751208186
+  },
+  {
+   "name": "h03_ring_modulo",
+   "issues": true,
+   "error": "",
+   "marks": [
+    [
+     "expensive_division",
+     "tp",
+     10
+    ]
+   ],
+   "dropped": [],
+   "rewrite": "none",
+   "speedup": null,
+   "fail_kind": "",
+   "check_message": "",
+   "seconds": 0.0002544000162743032
+  },
+  {
+   "name": "h04_stoull_parse",
+   "issues": true,
+   "error": "",
+   "marks": [
+    [
+     "heap_alloc_in_loop",
+     "allowed",
+     9
+    ],
+    [
+     "string_building",
+     "tp",
+     9
+    ],
+    [
+     "text_parsing",
+     "tp",
+     11
+    ]
+   ],
+   "dropped": [],
+   "rewrite": "none",
+   "speedup": null,
+   "fail_kind": "",
+   "check_message": "",
+   "seconds": 0.0002606000052765012
+  },
+  {
+   "name": "h05_clean_running_max",
+   "issues": false,
+   "error": "",
+   "marks": [],
+   "dropped": [],
+   "rewrite": "none",
+   "speedup": null,
+   "fail_kind": "",
+   "check_message": "",
+   "seconds": 0.0001441999920643866
+  },
+  {
+   "name": "h06_emplace_pairs",
+   "issues": true,
+   "error": "",
+   "marks": [
+    [
+     "missing_reserve",
+     "tp",
+     8
+    ]
+   ],
+   "dropped": [],
+   "rewrite": "none",
+   "speedup": null,
+   "fail_kind": "",
+   "check_message": "",
+   "seconds": 0.00021719996584579349
+  },
+  {
+   "name": "p01_float_vwap",
+   "issues": true,
+   "error": "",
+   "marks": [
+    [
+     "float_double_mixing",
+     "tp",
+     9
+    ]
+   ],
+   "dropped": [],
+   "rewrite": "none",
+   "speedup": null,
+   "fail_kind": "",
+   "check_message": "",
+   "seconds": 0.0002009000163525343
+  },
+  {
+   "name": "p03_count_then_index",
+   "issues": true,
+   "error": "",
+   "marks": [
+    [
+     "hash_map_misuse",
+     "allowed",
+     7
+    ],
+    [
+     "hash_map_misuse",
+     "fn",
+     null
+    ]
+   ],
+   "dropped": [],
+   "rewrite": "none",
+   "speedup": null,
+   "fail_kind": "",
+   "check_message": "",
+   "seconds": 0.00026459997752681375
+  },
+  {
+   "name": "p04_virtual_pricer",
+   "issues": true,
+   "error": "",
+   "marks": [
+    [
+     "compile_time_dispatch",
+     "tp",
+     20
+    ]
+   ],
+   "dropped": [],
+   "rewrite": "none",
+   "speedup": null,
+   "fail_kind": "",
+   "check_message": "",
+   "seconds": 0.00042450003093108535
+  },
+  {
+   "name": "p08_adjacent_counters",
+   "issues": true,
+   "error": "",
+   "marks": [
+    [
+     "false_sharing",
+     "fn",
+     null
+    ]
+   ],
+   "dropped": [],
+   "rewrite": "none",
+   "speedup": null,
+   "fail_kind": "",
+   "check_message": "",
+   "seconds": 0.00021379999816417694
+  },
+  {
+   "name": "p09_mutex_queue_pipeline",
+   "issues": true,
+   "error": "",
+   "marks": [
+    [
+     "spsc_ring_buffer",
+     "fn",
+     null
+    ]
+   ],
+   "dropped": [],
+   "rewrite": "none",
+   "speedup": null,
+   "fail_kind": "",
+   "check_message": "",
+   "seconds": 0.0003499999875202775
+  },
+  {
+   "name": "p12_throwing_validator",
+   "issues": true,
+   "error": "",
+   "marks": [
+    [
+     "exceptions_on_hot_path",
+     "tp",
+     6
+    ]
+   ],
+   "dropped": [],
+   "rewrite": "none",
+   "speedup": null,
+   "fail_kind": "",
+   "check_message": "",
+   "seconds": 0.00026790000265464187
+  },
+  {
+   "name": "p13_strlen_condition",
+   "issues": false,
+   "error": "",
+   "marks": [],
+   "dropped": [],
+   "rewrite": "none",
+   "speedup": null,
+   "fail_kind": "",
+   "check_message": "",
+   "seconds": 0.00018580001778900623
+  },
+  {
+   "name": "p17_order_struct_scan",
+   "issues": true,
+   "error": "",
+   "marks": [
+    [
+     "aos_vs_soa",
+     "fn",
+     null
+    ]
+   ],
+   "dropped": [],
+   "rewrite": "none",
+   "speedup": null,
+   "fail_kind": "",
+   "check_message": "",
+   "seconds": 0.0003281999961473048
+  },
+  {
+   "name": "p18_window_by_value",
+   "issues": true,
+   "error": "",
+   "marks": [
+    [
+     "copy_by_value",
+     "tp",
+     4
+    ],
+    [
+     "heap_alloc_in_loop",
+     "tp",
+     14
+    ]
+   ],
+   "dropped": [],
+   "rewrite": "none",
+   "speedup": null,
+   "fail_kind": "",
+   "check_message": "",
+   "seconds": 0.00026980001712217927
+  },
+  {
+   "name": "p19_string_book_key",
+   "issues": true,
+   "error": "",
+   "marks": [
+    [
+     "hash_map_misuse",
+     "fp",
+     9
+    ],
+    [
+     "heap_alloc_in_loop",
+     "allowed",
+     11
+    ],
+    [
+     "string_building",
+     "tp",
+     11
+    ]
+   ],
+   "dropped": [],
+   "rewrite": "none",
+   "speedup": null,
+   "fail_kind": "",
+   "check_message": "",
+   "seconds": 0.00027059996500611305
+  },
+  {
+   "name": "p20_csv_roundtrip",
+   "issues": true,
+   "error": "",
+   "marks": [
+    [
+     "string_building",
+     "allowed",
+     10
+    ],
+    [
+     "text_parsing",
+     "tp",
+     16
+    ]
+   ],
+   "dropped": [],
+   "rewrite": "none",
+   "speedup": null,
+   "fail_kind": "",
+   "check_message": "",
+   "seconds": 0.0002476000227034092
+  },
+  {
+   "name": "p25_reject_branches",
+   "issues": true,
+   "error": "",
+   "marks": [
+    [
+     "branch_reduction",
+     "fn",
+     null
+    ]
+   ],
+   "dropped": [],
+   "rewrite": "none",
+   "speedup": null,
+   "fail_kind": "",
+   "check_message": "",
+   "seconds": 0.00022990000434219837
+  },
+  {
+   "name": "p26_u32_index",
+   "issues": true,
+   "error": "",
+   "marks": [
+    [
+     "signed_vs_unsigned",
+     "fn",
+     null
+    ]
+   ],
+   "dropped": [],
+   "rewrite": "none",
+   "speedup": null,
+   "fail_kind": "",
+   "check_message": "",
+   "seconds": 0.0002492000348865986
+  },
+  {
+   "name": "p28_big_table_lookup",
+   "issues": true,
+   "error": "",
+   "marks": [
+    [
+     "prefetching",
+     "fn",
+     null
+    ]
+   ],
+   "dropped": [],
+   "rewrite": "none",
+   "speedup": null,
+   "fail_kind": "",
+   "check_message": "",
+   "seconds": 0.00024580000899732113
+  },
+  {
+   "name": "p31_noinline_fee",
+   "issues": true,
+   "error": "",
+   "marks": [
+    [
+     "inlining",
+     "fn",
+     null
+    ]
+   ],
+   "dropped": [],
+   "rewrite": "none",
+   "speedup": null,
+   "fail_kind": "",
+   "check_message": "",
+   "seconds": 0.00014429999282583594
+  },
+  {
+   "name": "p32_pow2_ring",
+   "issues": false,
+   "error": "",
+   "marks": [],
+   "dropped": [],
+   "rewrite": "none",
+   "speedup": null,
+   "fail_kind": "",
+   "check_message": "",
+   "seconds": 0.00018589996034279466
+  },
+  {
+   "name": "p33_reserved_fees",
+   "issues": false,
+   "error": "",
+   "marks": [],
+   "dropped": [],
+   "rewrite": "none",
+   "speedup": null,
+   "fail_kind": "",
+   "check_message": "",
+   "seconds": 0.00016659998800605536
+  },
+  {
+   "name": "p34_sorted_levels_search",
+   "issues": false,
+   "error": "",
+   "marks": [],
+   "dropped": [],
+   "rewrite": "none",
+   "speedup": null,
+   "fail_kind": "",
+   "check_message": "",
+   "seconds": 0.0002346000401303172
+  },
+  {
+   "name": "p37_summary_after_loop",
+   "issues": false,
+   "error": "",
+   "marks": [],
+   "dropped": [],
+   "rewrite": "none",
+   "speedup": null,
+   "fail_kind": "",
+   "check_message": "",
+   "seconds": 0.00012699997751042247
+  },
+  {
+   "name": "p38_local_sums_atomic",
+   "issues": false,
+   "error": "",
+   "marks": [],
+   "dropped": [],
+   "rewrite": "none",
+   "speedup": null,
+   "fail_kind": "",
+   "check_message": "",
+   "seconds": 0.00022839999292045832
+  },
+  {
+   "name": "p41_cold_error_path",
+   "issues": false,
+   "error": "",
+   "marks": [],
+   "dropped": [],
+   "rewrite": "none",
+   "speedup": null,
+   "fail_kind": "",
+   "check_message": "",
+   "seconds": 0.00024500000290572643
+  }
+ ]
+}

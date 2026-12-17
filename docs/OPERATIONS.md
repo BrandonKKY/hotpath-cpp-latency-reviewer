@@ -68,8 +68,9 @@ Run it from the repository root both times: file paths are stored relative to th
   of outside calls knows MinGW names (`_errno`, `__acrt_iob_func`, `__mingw_*`), and on Ubuntu 24.04 (g++ 13.3,
   glibc 2.39) `examples/stringstream_parser.cpp` imports `__errno_location` and `__isoc23_strtol`, which it
   would refuse. A Linux job comes with the WSL/Linux sandbox work.
-- **detector evals**: `python evals/run.py --set tuning --detectors-only` and `--set heldout --detectors-only`.
-  **This job needs the gap 8 branch (which adds `--detectors-only`) merged first**; until then it is switched
-  off with `if: false` in the workflow. Remove that line after the merge.
+- **detector evals**: `python evals/run.py --set tuning|heldout --detectors-only --json ...`, then
+  `python evals/compare.py --strict evals/baselines/detectors-SET.json ...`. The fixed checks are deterministic,
+  so one lost issue or one new false positive against the committed baseline fails the job (exit 2). After a
+  detector change that passes the keep rule, refresh the baseline in the same commit.
 
 CI has not run on GitHub yet: it starts when the branch is pushed.

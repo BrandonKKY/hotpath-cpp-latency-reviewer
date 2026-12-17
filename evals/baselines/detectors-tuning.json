@@ -1,0 +1,283 @@
+{
+ "set": "tuning",
+ "model": "detectors-only",
+ "rows": [
+  {
+   "name": "c01_clean_weighted_sum",
+   "issues": false,
+   "error": "",
+   "marks": [],
+   "dropped": [],
+   "rewrite": "none",
+   "speedup": null,
+   "fail_kind": "",
+   "check_message": "",
+   "seconds": 0.001229099987540394
+  },
+  {
+   "name": "c02_clean_top10",
+   "issues": false,
+   "error": "",
+   "marks": [],
+   "dropped": [],
+   "rewrite": "none",
+   "speedup": null,
+   "fail_kind": "",
+   "check_message": "",
+   "seconds": 0.00021580001339316368
+  },
+  {
+   "name": "c03_clean_histogram",
+   "issues": false,
+   "error": "",
+   "marks": [],
+   "dropped": [],
+   "rewrite": "none",
+   "speedup": null,
+   "fail_kind": "",
+   "check_message": "",
+   "seconds": 0.00017150002531707287
+  },
+  {
+   "name": "e01_map_orderbook",
+   "issues": true,
+   "error": "",
+   "marks": [
+    [
+     "node_container",
+     "tp",
+     9
+    ],
+    [
+     "heap_alloc_in_loop",
+     "tp",
+     15
+    ]
+   ],
+   "dropped": [],
+   "rewrite": "none",
+   "speedup": null,
+   "fail_kind": "",
+   "check_message": "",
+   "seconds": 0.0005605000187642872
+  },
+  {
+   "name": "e02_stringstream_parser",
+   "issues": true,
+   "error": "",
+   "marks": [
+    [
+     "heap_alloc_in_loop",
+     "allowed",
+     11
+    ],
+    [
+     "string_building",
+     "tp",
+     11
+    ],
+    [
+     "text_parsing",
+     "tp",
+     12
+    ]
+   ],
+   "dropped": [],
+   "rewrite": "none",
+   "speedup": null,
+   "fail_kind": "",
+   "check_message": "",
+   "seconds": 0.0004626999725587666
+  },
+  {
+   "name": "e03_missing_reserve",
+   "issues": true,
+   "error": "",
+   "marks": [
+    [
+     "missing_reserve",
+     "tp",
+     8
+    ]
+   ],
+   "dropped": [],
+   "rewrite": "none",
+   "speedup": null,
+   "fail_kind": "",
+   "check_message": "",
+   "seconds": 0.0001970999874174595
+  },
+  {
+   "name": "e04_copy_by_value",
+   "issues": true,
+   "error": "",
+   "marks": [
+    [
+     "copy_by_value",
+     "tp",
+     5
+    ]
+   ],
+   "dropped": [],
+   "rewrite": "none",
+   "speedup": null,
+   "fail_kind": "",
+   "check_message": "",
+   "seconds": 0.0002649999805726111
+  },
+  {
+   "name": "e05_redundant_work",
+   "issues": true,
+   "error": "",
+   "marks": [
+    [
+     "redundant_work_in_loop",
+     "fn",
+     null
+    ]
+   ],
+   "dropped": [],
+   "rewrite": "none",
+   "speedup": null,
+   "fail_kind": "",
+   "check_message": "",
+   "seconds": 0.00019729998894035816
+  },
+  {
+   "name": "e06_expensive_division",
+   "issues": true,
+   "error": "",
+   "marks": [
+    [
+     "expensive_division",
+     "tp",
+     9
+    ]
+   ],
+   "dropped": [],
+   "rewrite": "none",
+   "speedup": null,
+   "fail_kind": "",
+   "check_message": "",
+   "seconds": 0.00020350003615021706
+  },
+  {
+   "name": "e07_hash_map_misuse",
+   "issues": true,
+   "error": "",
+   "marks": [
+    [
+     "hash_map_misuse",
+     "tp",
+     7
+    ]
+   ],
+   "dropped": [],
+   "rewrite": "none",
+   "speedup": null,
+   "fail_kind": "",
+   "check_message": "",
+   "seconds": 0.00027269998099654913
+  },
+  {
+   "name": "e08_exceptions",
+   "issues": true,
+   "error": "",
+   "marks": [
+    [
+     "exceptions_on_hot_path",
+     "tp",
+     8
+    ]
+   ],
+   "dropped": [],
+   "rewrite": "none",
+   "speedup": null,
+   "fail_kind": "",
+   "check_message": "",
+   "seconds": 0.0002647999790497124
+  },
+  {
+   "name": "e09_std_function",
+   "issues": true,
+   "error": "",
+   "marks": [
+    [
+     "std_function_overhead",
+     "tp",
+     7
+    ]
+   ],
+   "dropped": [],
+   "rewrite": "none",
+   "speedup": null,
+   "fail_kind": "",
+   "check_message": "",
+   "seconds": 0.00021670002024620771
+  },
+  {
+   "name": "e10_shared_ptr_copy",
+   "issues": true,
+   "error": "",
+   "marks": [
+    [
+     "shared_ptr_copy",
+     "tp",
+     11
+    ],
+    [
+     "heap_alloc_in_loop",
+     "allowed",
+     17
+    ]
+   ],
+   "dropped": [],
+   "rewrite": "none",
+   "speedup": null,
+   "fail_kind": "",
+   "check_message": "",
+   "seconds": 0.00030700000934302807
+  },
+  {
+   "name": "e11_aos_vs_soa",
+   "issues": true,
+   "error": "",
+   "marks": [
+    [
+     "aos_vs_soa",
+     "fn",
+     null
+    ]
+   ],
+   "dropped": [],
+   "rewrite": "none",
+   "speedup": null,
+   "fail_kind": "",
+   "check_message": "",
+   "seconds": 0.000305499997921288
+  },
+  {
+   "name": "e12_heap_alloc_scratch",
+   "issues": true,
+   "error": "",
+   "marks": [
+    [
+     "heap_alloc_in_loop",
+     "tp",
+     9
+    ],
+    [
+     "missing_reserve",
+     "tp",
+     10
+    ]
+   ],
+   "dropped": [],
+   "rewrite": "none",
+   "speedup": null,
+   "fail_kind": "",
+   "check_message": "",
+   "seconds": 0.0002550000208429992
+  }
+ ]
+}

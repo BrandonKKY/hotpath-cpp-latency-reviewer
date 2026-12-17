@@ -37,9 +37,9 @@ jobs:
         run: python -m pytest -q
 
   detector-evals:
-    # SWITCHED OFF until the gap 8 branch is merged: it adds the --detectors-only flag to evals/run.py.
-    # Without it these commands fail with "unrecognized arguments". Delete the `if: false` line after the merge.
-    if: false
+    # The fixed checks are deterministic, so any lost issue or new false positive against the committed baseline
+    # is a real regression: compare.py --strict exits 2 and fails the job. After a kept detector change, refresh
+    # the baseline with: python evals/run.py --set SET --detectors-only --json evals/baselines/detectors-SET.json
     runs-on: ubuntu-latest  # detectors are pure Python: no g++ and no model needed
     timeout-minutes: 10
     steps:
@@ -49,7 +49,11 @@ jobs:
           python-version: "3.12"
       - name: Install requirements
         run: python -m pip install -r requirements.txt
-      - name: Detector-only evals, tuning set
-        run: python evals/run.py --set tuning --detectors-only
-      - name: Detector-only evals, heldout set
-        run: python evals/run.py --set heldout --detectors-only
+      - name: Detector-only evals, tuning set, against the baseline
+        run: |
+          python evals/run.py --set tuning --detectors-only --json detectors-tuning.json
+          python evals/compare.py --strict evals/baselines/detectors-tuning.json detectors-tuning.json
+      - name: Detector-only evals, heldout set, against the baseline
+        run: |
+          python evals/run.py --set heldout --detectors-only --json detectors-heldout.json
+          python evals/compare.py --strict evals/baselines/detectors-heldout.json detectors-heldout.json
