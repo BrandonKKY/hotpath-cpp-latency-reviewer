@@ -21,7 +21,12 @@
       "caveat": "Code size grows with each instantiation; only worth it where the set of types is known at build time.",
       "benchmark": "patterns/p02_*.cpp",
       "category": "dispatch",
-      "source": "paper"
+      "source": "paper",
+      "gate": {
+        "anywhere": [
+          "virtual"
+        ]
+      }
     },
     {
       "id": "constexpr",

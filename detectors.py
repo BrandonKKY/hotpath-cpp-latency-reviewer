@@ -178,6 +178,23 @@ def loop_text(codes, n):
 U32_COUNTER = re.compile(r"\bfor\s*\(\s*(?:unsigned(?:\s+int)?|(?:std::)?uint32_t)\s+(\w+)\s*=")
 
 
+def declarations(codes, name):
+    """Return the lines that declare name: a type, `*` or `&` right before it (`Shape* p = ...`, `auto& s : xs`)."""
+    shape = re.compile(rf"(?:[\w>]\s+|[*&]\s*)\b{re.escape(name)}\s*[=:;(){{,\[]")
+    return [c for c in codes if shape.search(c)]
+
+
+def devirtualised(codes, receiver, finals):
+    """Return True if g++ can see the receiver's real type: it points at a known object or its type is final."""
+    decls = declarations(codes, receiver)
+    for d in list(decls):
+        each = re.search(rf"\b{re.escape(receiver)}\s*:\s*(\w+)", d)  # range-for: also look at the container
+        if each:
+            decls += declarations(codes, each.group(1))
+    return any(re.search(rf"\b{re.escape(receiver)}\s*=\s*&", d) for d in decls) or \
+        any(re.search(rf"\b{f}\b", d) for d in decls for f in finals)
+
+
 def vector_names(text):
     """Return names of std::vector variables declared without a size, e.g. `std::vector<int> out;`."""
     return set(re.findall(r"std::vector<[^;()]*>\s+(\w+)\s*(?:;|\{\s*\})", text))
@@ -203,6 +220,8 @@ def detect(code):
     in_run = run_lines(codes)
     vectors = vector_names(text)
     floats = float_names(text)
+    virtuals = set(re.findall(r"\bvirtual\b[^;{(]*?(?<!~)\b(\w+)\s*\(", text))  # not the destructor
+    finals = set(re.findall(r"\b(?:struct|class)\s+(\w+)\s+final\b", text))
     for n, c in enumerate(codes, start=1):
         loop = n in in_loop
         # node_container: std::map / std::set / std::list (not the unordered ones)
@@ -247,6 +266,9 @@ def detect(code):
         if any(re.search(rf"\b{re.escape(f)}\b", c) for f in floats) and \
                 any(inexact_in_float(x) for x in DOUBLE_LITERAL.findall(c)):
             add("float_double_mixing", n)  # exact literals (0.5, 2.0) skipped: g++ -O2 keeps `x * 0.5` in float
+        for receiver, method in re.findall(r"(\w+)(?:\s*\[[^\]]*\])?\s*->\s*(\w+)\s*\(", c):
+            if method in virtuals and not devirtualised(codes, receiver, finals):
+                add("compile_time_dispatch", n)  # an indirect call per element through a base pointer
     return found
 
 

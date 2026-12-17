@@ -205,11 +205,12 @@ def test_logging_look_alikes_are_not_found(body):
     ("  for (auto v : input) total += v + static_cast<uint64_t>(time(nullptr));\n", "syscall_on_hot_path"),
     ("  for (float p : prices) {\n    float q = p * 1.1;\n    total += static_cast<uint64_t>(q);\n  }\n", "float_double_mixing"),
     ("  for (unsigned i = 0; i < input.size(); ++i) total += input[i];\n", "signed_vs_unsigned"),
+    ("  for (auto& s : shapes) total += s->area(3);\n", "compile_time_dispatch"),
 ])
 def test_new_rules_pass_the_reviewers_evidence_and_keyword_checks(body, pattern):
     """Each newer rule's finding survives drop_reason (grounded quote, its catalog gate), so the review keeps it."""
     from reviewer import detector_findings
-    code = FLOATS + HEAD + "  uint64_t total = 0;\n" + body + "  return total;\n}\n"
+    code = FLOATS + SHAPES + HEAD + "  uint64_t total = 0;\n" + body + "  return total;\n}\n"
     assert pattern in {f["pattern_id"] for f in detector_findings(code, [])}
 
 
@@ -287,3 +288,33 @@ def test_32_bit_unsigned_index_that_blocks_widening_is_found(body, line):
 def test_unsigned_index_look_alikes_are_not_found(body):
     """Adversarial: 64-bit or int counters, unsigned vs unsigned, a comment, a similar name, another loop's stride."""
     assert found_in(body, "signed_vs_unsigned") == set()
+
+
+SHAPES = ("struct Shape {\n  virtual ~Shape() = default;\n  virtual uint64_t area(uint64_t x) const = 0;\n};\n"
+          "struct Sq : Shape { uint64_t area(uint64_t x) const override { return x * x; } };\n"
+          "struct Tri final : Shape { uint64_t area(uint64_t x) const override { return x / 2; } };\n"
+          "struct Plain { uint64_t size(uint64_t x) const { return x; } };\n"
+          "static std::vector<std::unique_ptr<Shape>> shapes;\nstatic std::vector<Tri*> tris;\n")  # 9 lines
+
+
+@pytest.mark.parametrize("body, line", [
+    ("  for (auto& s : shapes) total += s->area(3);\n", 12),                                 # via unique_ptr<Base>
+    ("  for (size_t i = 0; i < shapes.size(); ++i) {\n    total += shapes[i]->area(input[i]);\n  }\n", 13),  # indexed
+])
+def test_virtual_call_through_a_base_pointer_in_a_loop_is_found(body, line):
+    """A virtual call per element through a base pointer stays an indirect call at -O2: reported."""
+    assert found_in(body, "compile_time_dispatch", prelude=SHAPES) == {line}
+
+
+@pytest.mark.parametrize("body", [
+    "  total += shapes.empty() ? 0 : shapes[0]->area(1);\n  for (auto v : input) total += v;\n",  # once, outside
+    "  for (auto v : input) {\n    total += v; // shapes[0]->area(v)\n  }\n",                    # in a comment
+    "  Sq sq;\n  for (auto v : input) total += sq.area(v);\n",                                 # an object: devirtualised
+    "  Sq sq;\n  Shape* p = &sq;\n  for (auto v : input) total += p->area(v);\n",              # known object: devirtualised
+    "  for (auto* t : tris) total += t->area(5);\n",                                           # final class: devirtualised
+    "  Plain pl;\n  const Plain* pp = &pl;\n  for (auto v : input) total += pp->size(v) + input.size();\n",  # not virtual
+    "  for (auto& s : shapes) total += s->area_cached + my_area(s.get());\n",                 # similar names, no call
+])
+def test_virtual_call_look_alikes_are_not_found(body):
+    """Adversarial: a call outside the loop, in a comment, on an object or a final type g++ devirtualises, non-virtual."""
+    assert found_in(body, "compile_time_dispatch", prelude=SHAPES + "uint64_t my_area(Shape*);\n") == set()
