@@ -192,3 +192,29 @@ def test_optimize_replayed_twice_gives_the_same_findings_and_decision(tmp_path):
     play = cassettes.wrap(must_not_call, str(tmp_path), "replay", model="fake", digest_fn=no_ollama)
     assert summary(agent.optimize(code, ask_fn=play, check_fn=stub_check)) == first
     assert summary(agent.optimize(code, ask_fn=play, check_fn=stub_check)) == first
+
+
+def test_concurrent_recordings_never_fail_or_lose_a_model(tmp_path):
+    """Review and Optimize can record at the same time: no save fails, and models.json keeps every model."""
+    import json
+    import threading
+
+    errors = []
+
+    def record_many(model):
+        """Record 40 calls for one model name."""
+        ask, _ = counting_ask()
+        rec = cassettes.wrap(ask, str(tmp_path), "record", model=model, digest_fn=lambda m: f"sha256:{m}")
+        try:
+            for n in range(40):
+                rec(f"{model}-{n}", **CALL)
+        except Exception as e:  # any save error is the bug
+            errors.append(e)
+    threads = [threading.Thread(target=record_many, args=(f"m{i}",)) for i in range(6)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert errors == []
+    models = json.loads((tmp_path / cassettes.MODELS_FILE).read_text(encoding="utf-8"))
+    assert models == {f"m{i}": f"sha256:m{i}" for i in range(6)}

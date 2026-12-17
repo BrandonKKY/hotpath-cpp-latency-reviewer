@@ -3,6 +3,8 @@
 import hashlib
 import json
 import os
+import tempfile
+import threading
 
 import requests
 
@@ -10,6 +12,7 @@ import providers
 from providers import ProviderError
 
 MODELS_FILE = "models.json"  # <folder>/models.json maps model name -> digest, so replay works with Ollama off
+_models_lock = threading.Lock()  # Review and Optimize run on separate Gradio threads; models.json is shared
 _digests = {}  # model name -> digest, cached once found; a failed lookup is retried on the next call
 
 
@@ -59,10 +62,14 @@ def write_json(path, data):
     """Write data as JSON via a temp file and a rename, so a crash never leaves half a cassette; raise ProviderError if it can't."""
     try:
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        tmp = path + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(data, f, indent=1, sort_keys=True)
-        os.replace(tmp, path)
+        fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), suffix=".tmp")  # unique, so two writers never share it
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                json.dump(data, f, indent=1, sort_keys=True)
+            os.replace(tmp, path)
+        finally:
+            if os.path.exists(tmp):
+                os.remove(tmp)  # only left behind if the dump or the rename failed
     except (OSError, TypeError) as e:
         raise ProviderError(f"Couldn't save the cassette {path} ({e}).") from e
 
@@ -116,11 +123,12 @@ def wrap(ask_fn, folder, mode, model=None, digest_fn=model_digest):
                                       "prompt_head": prompt[:200]},
                           "reply": reply})
         models_path = os.path.join(folder, MODELS_FILE)
-        models = read_json(models_path) if os.path.exists(models_path) else {}
-        if not isinstance(models, dict):
-            models = {}
-        if models.get(name) != digest:
-            write_json(models_path, {**models, name: digest})
+        with _models_lock:  # read-change-write; without the lock two threads drop each other's entry or clash on Windows
+            models = read_json(models_path) if os.path.exists(models_path) else {}
+            if not isinstance(models, dict):
+                models = {}
+            if models.get(name) != digest:
+                write_json(models_path, {**models, name: digest})
         return reply
 
     return ask
