@@ -1,0 +1,43 @@
+$ sanitizer stage (ASan+UBSan, Ubuntu WSL g++ 13) on each tuning + heldout snippet, original vs itself
+tuning   c01_clean_weighted_sum       ran     clean             7.1s 
+tuning   c02_clean_top10              ran     clean             4.6s 
+tuning   c03_clean_histogram          ran     clean             4.0s 
+tuning   e01_map_orderbook            ran     clean             5.2s 
+tuning   e02_stringstream_parser      ran     clean             6.0s 
+tuning   e03_missing_reserve          ran     clean             4.2s 
+tuning   e04_copy_by_value            ran     clean             5.2s 
+tuning   e05_redundant_work           ran     clean             4.1s 
+tuning   e06_expensive_division       ran     clean             4.2s 
+tuning   e07_hash_map_misuse          ran     clean             4.7s 
+tuning   e08_exceptions               ran     clean             4.2s 
+tuning   e09_std_function             ran     clean             4.5s 
+tuning   e10_shared_ptr_copy          ran     clean             5.6s 
+tuning   e11_aos_vs_soa               ran     clean             4.0s 
+tuning   e12_heap_alloc_scratch       ran     clean             7.4s 
+heldout  h01_string_key               ran     clean             4.4s 
+heldout  h02_list_fifo                ran     clean             4.2s 
+heldout  h03_ring_modulo              ran     clean             3.7s 
+heldout  h04_stoull_parse             ran     clean             4.9s 
+heldout  h05_clean_running_max        ran     clean             3.9s 
+heldout  h06_emplace_pairs            ran     clean             4.0s 
+heldout  p01_float_vwap               ran     clean             3.8s 
+heldout  p03_count_then_index         ran     clean             4.3s 
+heldout  p04_virtual_pricer           ran     clean             4.4s 
+heldout  p08_adjacent_counters        ran     refused           3.9s Not run: the code calls std::thread::_M_start_thread(std::unique_ptr<std::thread::_State, std::default_delete<
+heldout  p09_mutex_queue_pipeline     ran     refused           4.1s Not run: the code calls pthread_mutex_lock, pthread_mutex_unlock, std::thread::_M_start_thread(std::unique_ptr
+heldout  p12_throwing_validator       ran     clean             4.9s 
+heldout  p13_strlen_condition         ran     clean             3.8s 
+heldout  p17_order_struct_scan        ran     clean             3.9s 
+heldout  p18_window_by_value          ran     clean             4.0s 
+heldout  p19_string_book_key          ran     clean             4.9s 
+heldout  p20_csv_roundtrip            ran     clean             4.5s 
+heldout  p25_reject_branches          ran     clean             3.9s 
+heldout  p26_u32_index                ran     clean             3.7s 
+heldout  p28_big_table_lookup         ran     clean             3.8s 
+heldout  p31_noinline_fee             ran     clean             3.6s 
+heldout  p32_pow2_ring                ran     clean             3.7s 
+heldout  p33_reserved_fees            ran     clean             3.8s 
+heldout  p34_sorted_levels_search     ran     clean             4.4s 
+heldout  p37_summary_after_loop       ran     clean             4.0s 
+heldout  p38_local_sums_atomic        ran     refused           3.8s Not run: the code calls std::thread::_M_start_thread(std::unique_ptr<std::thread::_State, std::default_delete<
+heldout  p41_cold_error_path          ran     clean             3.6s 
