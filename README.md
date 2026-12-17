@@ -167,6 +167,10 @@ uint64_t run(const std::vector<uint64_t>& input);
    Timings on a laptop are noisy: identical code measured up to 2.56x apart on the eval snippets. So a
    speed-up is claimed only when every run of the rewrite beat every run of the original (4+ runs each);
    otherwise it is "within noise" (`evidence/gap3-rules.txt`). Small real gains (about 1.1x) are missed.
+   Times are per call of `run()` on a whole 65,536-value input (median, p90, max over 75 calls), not
+   per message: a rare slow message (a map node allocation, a vector regrow) is averaged away. A
+   per-message p99/p99.9 needs the harness to time each message, which waits for a config that says
+   what one message is (gap 6); until then no p99 is claimed.
 5. **Findings are weaker on code nobody tuned on.** On the 15 tuning snippets precision is 81.2% and
    recall 86.7%; on 27 held-out snippets (21 labelled blind) they were 66.7% [44-84] and 57.1% [37-76],
    95% Wilson intervals (`evidence/gap1-baseline-heldout.txt`), and are 70.0% [48-85] and 66.7% [45-83]
