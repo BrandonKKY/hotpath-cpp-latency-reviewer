@@ -11,7 +11,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 import evals.run as run_module  # noqa: E402
-from evals.run import (LOCKBOX_DIR, SETS, LabelError, evaluate_case, failure_kind, failure_line, format_report,  # noqa: E402
+from evals.run import (LOCKBOX_DIR, SETS, bootstrap_by_snippet, LabelError, evaluate_case, failure_kind, failure_line, format_report,  # noqa: E402
                        load_cases, lockbox_problem, main, ratio_ci, rewrite_outcome, score_findings, wilson)
 import providers  # noqa: E402
 from providers import ProviderError  # noqa: E402
@@ -356,3 +356,29 @@ def test_report_prints_an_interval_for_the_all_row():
              "fail_kind": "", "check_message": "", "seconds": 1.0}]
     all_row = next(line for line in format_report(rows, "m", False).splitlines() if line.strip().startswith("ALL"))
     assert all_row.count("[") == 2
+
+
+def scored_row(name, marks):
+    """Return a minimal report row holding just these marks."""
+    return {"name": name, "issues": True, "error": "", "dropped": [], "marks": marks, "rewrite": "none",
+            "speedup": None, "fail_kind": "", "check_message": "", "seconds": 0.0}
+
+
+def test_bootstrap_is_the_same_every_run_for_the_same_rows():
+    """The seed is fixed, so a rerun of the report prints the same interval."""
+    rows = [scored_row(str(i), [("node_container", "tp" if i % 3 else "fp", 1)]) for i in range(12)]
+    assert bootstrap_by_snippet(rows) == bootstrap_by_snippet(rows)
+
+
+def test_bootstrap_is_wider_than_wilson_when_findings_cluster_by_snippet():
+    """One snippet all right, one all wrong: 10/20 looks like +-20 points by Wilson, but with 2 snippets it is 0-100%."""
+    rows = [scored_row("good", [("node_container", "tp", i) for i in range(10)]),
+            scored_row("bad", [("node_container", "fp", i) for i in range(10)])]
+    boot, w = bootstrap_by_snippet(rows)["precision"], wilson(10, 20)
+    assert boot[0] < w[0] and boot[1] > w[1]
+
+
+def test_bootstrap_has_no_recall_when_nothing_was_expected():
+    """Only false positives: precision is 0 in every resample and recall is undefined, shown as None."""
+    rows = [scored_row("c", [("node_container", "fp", 1)])]
+    assert bootstrap_by_snippet(rows) == {"precision": (0.0, 0.0), "recall": None}

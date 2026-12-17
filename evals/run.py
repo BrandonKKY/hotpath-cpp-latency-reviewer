@@ -5,6 +5,7 @@ import hashlib
 import json
 import math
 import os
+import random
 import subprocess
 import sys
 import time
@@ -189,6 +190,41 @@ def tally(rows):
     return counts
 
 
+BOOTSTRAP_RESAMPLES = 2000
+BOOTSTRAP_SEED = 20261217  # fixed, so the same rows always give the same interval
+
+
+def totals(rows):
+    """Sum tp/fp/fn over every pattern of the rows; return {"tp", "fp", "fn"}."""
+    out = {"tp": 0, "fp": 0, "fn": 0}
+    for c in tally(rows).values():
+        for k in out:
+            out[k] += c[k]
+    return out
+
+
+def bootstrap_by_snippet(rows, resamples=BOOTSTRAP_RESAMPLES, seed=BOOTSTRAP_SEED):
+    """Return 95% percentile intervals {"precision", "recall"} from resampling whole snippets (findings in one
+    snippet aren't independent, so Wilson over findings is too narrow); a value is None if no resample defines it."""
+    rng = random.Random(seed)
+    per_row = [totals([r]) for r in rows]
+    values = {"precision": [], "recall": []}
+    for _ in range(resamples if rows else 0):
+        t = {"tp": 0, "fp": 0, "fn": 0}
+        for c in rng.choices(per_row, k=len(per_row)):
+            for k in t:
+                t[k] += c[k]
+        if t["tp"] + t["fp"]:  # a resample with no findings has no precision; it is skipped, not counted as 0
+            values["precision"].append(t["tp"] / (t["tp"] + t["fp"]))
+        if t["tp"] + t["fn"]:
+            values["recall"].append(t["tp"] / (t["tp"] + t["fn"]))
+    out = {}
+    for name, v in values.items():
+        v.sort()
+        out[name] = (v[int(0.025 * (len(v) - 1))], v[int(0.975 * (len(v) - 1))]) if v else None
+    return out
+
+
 def failure_line(message):
     """Return the line of a check message that says what went wrong: g++'s first "error:" line if there is one."""
     lines = message.splitlines() or [""]
@@ -199,6 +235,11 @@ def failure_line(message):
 def ratio(part, whole):
     """Return part/whole as a percentage string, or '-' when whole is 0."""
     return f"{100 * part / whole:5.1f}%" if whole else "    -"
+
+
+def span(ci):
+    """Return an interval (low, high) of fractions as '[68-88]' percent, or '-' when there is none."""
+    return f"[{100 * ci[0]:3.0f}-{100 * ci[1]:3.0f}]" if ci else "-"
 
 
 Z95 = 1.959963984540054  # two-sided 95% normal quantile
@@ -218,7 +259,7 @@ def wilson(k, n, z=Z95):
 def ratio_ci(part, whole):
     """Return part/whole as a percentage with its Wilson 95% interval, e.g. ' 80.0% [68-88]', or '-' when whole is 0."""
     ci = wilson(part, whole)
-    return f"{ratio(part, whole)} [{100 * ci[0]:3.0f}-{100 * ci[1]:3.0f}]" if ci else f"{ratio(part, whole)}          "
+    return f"{ratio(part, whole)} {span(ci)}" if ci else f"{ratio(part, whole)}          "
 
 
 def format_report(rows, model, rewrites):
@@ -247,6 +288,9 @@ def format_report(rows, model, rewrites):
                    f"{ratio_ci(c['tp'], c['tp'] + c['fn'])}")
     out.append(f"  {'ALL':26} {total['tp']:3} {total['fp']:3} {total['fn']:3}  "
                f"{ratio_ci(total['tp'], total['tp'] + total['fp'])}  {ratio_ci(total['tp'], total['tp'] + total['fn'])}")
+    boot = bootstrap_by_snippet(rows)
+    out.append(f"  ALL, resampling whole snippets ({BOOTSTRAP_RESAMPLES}x): precision {span(boot['precision'])}  "
+               f"recall {span(boot['recall'])}")
     clean_fp = sum(o == "fp" for r in rows if not r["issues"] for _, o, _ in r["marks"])
     out += ["", f"Clean snippets: {clean_fp} finding(s), all false positives."]
     if rewrites:
