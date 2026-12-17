@@ -26,3 +26,9 @@ def test_report_gives_p95_and_max_per_estimator():
     assert "x.cpp" in text and "ALL" in text
     assert text.count("  1.190   1.200") == 4  # 2 estimators x (snippet row + ALL row)
     assert "600 ticks" in text
+
+
+def test_eval_snippets_cover_tuning_and_heldout_but_never_the_lockbox():
+    """--evals uses all 42 tuning + held-out snippets and no lockbox file."""
+    paths = aa_noise.eval_snippets()
+    assert len(paths) == 42 and not any("lockbox" in p for p in paths)

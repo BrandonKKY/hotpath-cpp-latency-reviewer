@@ -16,6 +16,12 @@ os.environ.setdefault("HOTPATH_SANITIZE", "0")  # sanitizers don't affect timing
 import verify  # noqa: E402
 
 SNIPPETS = ["examples/map_orderbook.cpp", "examples/map_orderbook_fast.cpp", "examples/stringstream_parser.cpp"]
+EVAL_DIRS = ["evals/snippets", "evals/heldout/snippets"]  # tuning + held-out; never the lockbox
+
+
+def eval_snippets():
+    """Return the tuning and held-out snippet paths (relative to the repo), sorted; the lockbox is never read."""
+    return [f"{d}/{name}" for d in EVAL_DIRS for name in sorted(os.listdir(os.path.join(ROOT, d))) if name.endswith(".cpp")]
 ESTIMATORS = {
     "best run median": lambda r: r["original_ns"] / r["rewrite_ns"],  # what verify.check uses today
     "pooled median": lambda r: r["timing"]["original"]["median_ns"] / r["timing"]["rewrite"]["median_ns"],
@@ -86,12 +92,13 @@ def main():
     p.add_argument("--trials", type=int, default=20)
     p.add_argument("--pin", type=int, default=None, help="pin timed runs to this CPU core (HOTPATH_PIN_CORE)")
     p.add_argument("--json", default=None, help="save the raw ratios here")
+    p.add_argument("--evals", action="store_true", help="use every tuning and held-out snippet, not the 3 examples")
     args = p.parse_args()
     if args.pin is not None:
         os.environ["HOTPATH_PIN_CORE"] = str(args.pin)
     print(f"A/A noise: {args.trials} trials per snippet, pinned core {verify.pin_core()}, "
           f"sanitizers {'on' if verify.SANITIZE else 'off'}", flush=True)
-    results = run(args.trials, SNIPPETS)
+    results = run(args.trials, eval_snippets() if args.evals else SNIPPETS)
     print(report(results))
     if args.json:
         try:
@@ -99,7 +106,7 @@ def main():
                 json.dump({"pinned_core": verify.pin_core(), "trials": args.trials, "results": results}, f, indent=1)
         except OSError as e:
             sys.exit(f"Error: couldn't write {args.json}: {e}")
-    return 0 if all(results.values()) else 1
+    return 0 if any(results.values()) else 1  # snippets too fast to time give no ratio, which is expected
 
 
 if __name__ == "__main__":
