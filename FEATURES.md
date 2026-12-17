@@ -21,4 +21,7 @@
 | Blind evals with intervals: 42 labelled snippets (tuning 15, held-out 27) + a sha256-locked 20-snippet lockbox, Wilson and resample-by-snippet 95% intervals, paired keep rule with McNemar p | `python evals/run.py --set heldout --json out.json`; `python evals/compare.py a.json b.json`; `python -m pytest -q tests/test_evals.py tests/test_compare.py` | evidence/gap1-baseline-heldout.txt |
 | 100 generated inputs per check (new recorded seed, 10 profiles, sizes 0-4096), failing input shrunk to its smallest prefix | `python -m pytest -q tests/test_bench.py -k "gen or shrink"` | evidence/gap2-heldout.txt |
 | ASan/UBSan stage in WSL: a rewrite with a sanitizer report FAILs even when outputs match | `python -m pytest -q tests/test_sanitize.py` | evidence/gap2-sanitizer-scan.txt |
-| Study guide for the Q&A, with a checker for its code references and numbers | `python docs/check_study_guide.py` | evidence/study-guide-check.txt |
+| Study guide for the Q&A, with a checker for its code references and numbers | `python docs/check_study_guide.py` |
+| Record/replay (cassettes): a demo or eval repeats without the model; every trace and eval JSON pins model digest, prompt hashes, g++ and commit | `HOTPATH_REPLAY=cassettes/demo python agent.py examples/map_orderbook.cpp` | evidence/gap5-replay.txt, evidence/gap5-demo-tape.txt |
+| Pre-commit CLI: detector-only `hotpath_cli.py check`, exit 1 on non-baselined findings, SARIF, baseline file | `python hotpath_cli.py check examples/map_orderbook.cpp` | tests/test_cli.py, docs/OPERATIONS.md |
+| CI: tests on windows-latest (MSYS2 UCRT g++) and detector-only evals that fail on any lost issue or new FP vs the committed baseline | `.github/workflows/ci.yml` | docs/OPERATIONS.md | evidence/study-guide-check.txt |

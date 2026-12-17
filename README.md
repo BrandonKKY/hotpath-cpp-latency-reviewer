@@ -120,6 +120,30 @@ examples/broken.cpp: does NOT compile (0.37 s)
 snippet.cpp:7:40: error: expected ';' before 'return'
 ```
 
+**4. Replay the demo offline.** `cassettes/demo/` holds the model's answers from one real Optimize
+run, so the demo repeats exactly with no model and no network (the rewrites are still built and run):
+
+```text
+> $env:HOTPATH_REPLAY="cassettes/demo"; python agent.py examples/map_orderbook.cpp
+replay: model answers from ...\cassettes/demo
+...
+ESCALATE: The model sent back a rewrite it had already tried. A person should look at it.
+```
+
+Every trace starts with the versions it ran with (model digest, prompt hashes, g++, git commit).
+Record your own with `HOTPATH_RECORD=DIR`; the evals take `--record DIR` / `--replay DIR`.
+
+**5. Block a commit on a fixed-check finding.** `hotpath_cli.py check` runs only the deterministic
+detectors (no model), exits 1 on a finding that isn't in the baseline and 0 otherwise, and can write
+SARIF. `.pre-commit-hooks.yaml` and `docs/OPERATIONS.md` show the hook and the baseline:
+
+```text
+> python hotpath_cli.py check examples/map_orderbook.cpp
+hotpath: 2 new finding(s), 0 in the baseline, 1 file(s)
+examples/map_orderbook.cpp:9: node_container: std::map<double, int*, std::greater<double>> book;  // price -> heap-allocated size
+examples/map_orderbook.cpp:15: heap_alloc_in_loop: book[price] = new int(size);
+```
+
 Your own code must define exactly this function, which the harness calls:
 
 ```cpp
