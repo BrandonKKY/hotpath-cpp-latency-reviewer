@@ -1,0 +1,55 @@
+# HotPath CI. No model calls anywhere: the tests mock the provider, and the evals here are detector-only.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  tests:
+    # Windows + MinGW UCRT g++, not ubuntu: verify.py's sandbox allow-list and its tests were built against
+    # MinGW/UCRT (see docs/OPERATIONS.md, "CI"). On Ubuntu 24.04 the stringstream demo imports glibc names
+    # (__errno_location, __isoc23_strtol) that the allow-list would refuse.
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install g++ (MSYS2 UCRT64, the same UCRT runtime as the WinLibs g++ used in development)
+        id: msys2
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: false
+          install: mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-binutils
+      - name: Put UCRT64 g++, nm and objcopy first on PATH (ahead of the image's own MinGW)
+        shell: pwsh
+        run: Add-Content -Path $env:GITHUB_PATH -Value "${{ steps.msys2.outputs.msys2-location }}\ucrt64\bin"
+      - name: Show the toolchain
+        run: |
+          g++ --version
+          python --version
+      - name: Install requirements
+        run: python -m pip install -r requirements.txt
+      - name: Run the test suite
+        run: python -m pytest -q
+
+  detector-evals:
+    # SWITCHED OFF until the gap 8 branch is merged: it adds the --detectors-only flag to evals/run.py.
+    # Without it these commands fail with "unrecognized arguments". Delete the `if: false` line after the merge.
+    if: false
+    runs-on: ubuntu-latest  # detectors are pure Python: no g++ and no model needed
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install requirements
+        run: python -m pip install -r requirements.txt
+      - name: Detector-only evals, tuning set
+        run: python evals/run.py --set tuning --detectors-only
+      - name: Detector-only evals, heldout set
+        run: python evals/run.py --set heldout --detectors-only

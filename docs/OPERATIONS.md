@@ -58,3 +58,18 @@ git add .hotpath-baseline.json
 Update it after you fix findings or decide to accept new ones: run the same command again and review the diff of
 `.hotpath-baseline.json` in the pull request, since every added line is a finding someone chose to accept.
 Run it from the repository root both times: file paths are stored relative to the current folder.
+
+### CI
+
+`.github/workflows/ci.yml` runs on push and pull_request:
+
+- **tests**: `windows-latest`, Python 3.12, g++ from MSYS2 UCRT64, `python -m pytest -q`. Windows, not
+  ubuntu, because the rewrite sandbox (`verify.py`) and its tests were built against MinGW/UCRT: its allow-list
+  of outside calls knows MinGW names (`_errno`, `__acrt_iob_func`, `__mingw_*`), and on Ubuntu 24.04 (g++ 13.3,
+  glibc 2.39) `examples/stringstream_parser.cpp` imports `__errno_location` and `__isoc23_strtol`, which it
+  would refuse. A Linux job comes with the WSL/Linux sandbox work.
+- **detector evals**: `python evals/run.py --set tuning --detectors-only` and `--set heldout --detectors-only`.
+  **This job needs the gap 8 branch (which adds `--detectors-only`) merged first**; until then it is switched
+  off with `if: false` in the workflow. Remove that line after the merge.
+
+CI has not run on GitHub yet: it starts when the branch is pushed.
