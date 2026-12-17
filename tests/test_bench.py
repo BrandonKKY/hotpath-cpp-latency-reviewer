@@ -412,3 +412,23 @@ def test_same_seed_gives_the_same_generated_inputs():
 def test_a_new_seed_is_drawn_for_each_check():
     """Without gen_seed every check draws its own, so a rewrite can't be tuned to one fixed set of inputs."""
     assert check(SUM, SUM)["gen_seed"] != check(SUM, SUM)["gen_seed"]
+
+
+SUM_WRONG_FOR_1500_TO_4096 = HEAD + ("uint64_t run(const std::vector<uint64_t>& input) {\n  uint64_t s = 0;\n"
+                                     "  for (auto v : input) s += v;\n"
+                                     "  return (input.size() >= 1500 && input.size() <= 4096) ? s + 1 : s;\n}\n")
+
+
+def test_failure_shrinks_to_the_smallest_prefix_and_shows_its_values():
+    """Wrong on 2..6 values: the 0..16 scan finds exactly 2 values, and the message lists them."""
+    r = check(SUM, SUM_WRONG_FOR_2_TO_6, gen_seed=12345)
+    assert r["verdict"] == "FAIL" and r["shrunk"]["size"] == 2, r["message"]
+    assert "Smallest failing prefix: 2 value(s) [" in r["message"]
+    assert int(r["shrunk"]["rewrite"]) == int(r["shrunk"]["original"]) + 1
+
+
+def test_large_failure_shrinks_by_bisection():
+    """Wrong only from 1500 values: bisection between 16 and the failing size lands on exactly 1500."""
+    r = check(SUM, SUM_WRONG_FOR_1500_TO_4096, gen_seed=12345)
+    assert r["verdict"] == "FAIL" and r["first_diff"].startswith("gen-"), r["message"]
+    assert r["shrunk"]["size"] == 1500 and "..." in r["message"]  # only the first 16 values are shown

@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include <vector>
 
 #include "bench.hpp"
@@ -86,7 +88,7 @@ static uint64_t run_case(FILE* results, const char* name, const std::vector<uint
     return r;
 }
 
-int main() {
+int main(int argc, char** argv) {
     // Keep the real stdout for our lines only; whatever the snippet prints goes to the null device,
     // so it can't forge or garble a CASE line. A sanitizer build (-DHOTPATH_SANITIZE) keeps stderr, where
     // ASan/UBSan write their reports; printing a fake report there can only fail the snippet's own version.
@@ -95,6 +97,23 @@ int main() {
 #ifndef HOTPATH_SANITIZE
     if (!std::freopen(NULL_DEVICE, "w", stderr)) return 3;
 #endif
+
+    // Shrink mode (verify.py, after a generated input failed): "--one K M" runs only the first M values of
+    // generated input K and prints them (the first 16) and the result.
+    if (argc == 4 && std::strcmp(argv[1], "--one") == 0) {
+        int profile = 0;
+        std::vector<uint64_t> v = gen_input(std::strtoull(argv[2], nullptr, 10), &profile);
+        const size_t m = std::strtoull(argv[3], nullptr, 10);
+        if (m < v.size()) v.resize(m);
+        std::fprintf(results, "INPUT|%d|%llu|", profile, static_cast<unsigned long long>(v.size()));
+        for (size_t i = 0; i < v.size() && i < 16; ++i)
+            std::fprintf(results, "%s%llu", i ? "," : "", static_cast<unsigned long long>(v[i]));
+        std::fprintf(results, "\n");
+        std::fflush(results);
+        std::fprintf(results, "ONE|%llu\n", static_cast<unsigned long long>(run(v)));
+        std::fflush(results);
+        return 0;
+    }
 
     struct Case { const char* name; size_t n; uint32_t seed; };
     const Case cases[] = {{"n=0", 0, 1}, {"n=1", 1, 1}, {"n=7", 7, 2}, {"n=1000", 1000, 3}};

@@ -355,13 +355,75 @@ def run_once(folder, timeout):
     return (*parse_run(proc.returncode, out), time.perf_counter() - start)
 
 
+SHRINK_BUDGET_S = 15  # time for finding the smallest failing prefix of a generated input
+ONE_RE = re.compile(r"INPUT\|(\d+)\|(\d+)\|([\d,]*)\nONE\|(\d+)\n?")
+
+
+def run_one(folder, k, m, timeout):
+    """Run folder/bench.exe on the first m values of generated input k; return (profile, size, values, result or
+    the reason it didn't finish)."""
+    try:
+        rc, out, _ = run_cmd([os.path.join(folder, "bench.exe"), "--one", str(k), str(m)], folder, timeout, env=bench_env())
+    except subprocess.TimeoutExpired:
+        return None, None, "", "timeout"
+    match = ONE_RE.fullmatch(out)
+    if rc != 0 or not match:
+        return None, None, "", f"crashed ({crash_reason(rc)})" if rc != 0 else "tampered"
+    return int(match.group(1)), int(match.group(2)), match.group(3), match.group(4)
+
+
+def shrink(folders, k, budget_s=SHRINK_BUDGET_S):
+    """Find the smallest prefix of generated input k on which the versions differ: 0..16 values one by one,
+    then bisection; return {"size", "values", "profile", "original", "rewrite"} or None if none was found in time."""
+    end = time.perf_counter() + budget_s
+
+    def outcome(m):
+        """Return (differs, original's run, rewrite's run) on the first m values."""
+        left = max(0.1, end - time.perf_counter())
+        o, r = run_one(folders["original"], k, m, left), run_one(folders["rewrite"], k, m, left)
+        return o[3] != r[3], o, r
+
+    def found(o, r):
+        """Return the shrink result for the runs o and r."""
+        return {"size": o[1] if o[1] is not None else r[1], "values": o[2] or r[2],
+                "profile": GEN_PROFILES[o[0]] if o[0] is not None else "?", "original": o[3], "rewrite": r[3]}
+
+    _, full, _ = outcome(10 ** 9)
+    n = full[1] or 0
+    for m in range(min(n, 16) + 1):
+        if time.perf_counter() > end:
+            return None
+        differs, o, r = outcome(m)
+        if differs:
+            return found(o, r)
+    lo, hi = 16, n  # differs at n (that is the failing input), not at 16
+    best = outcome(n)
+    if not best[0]:
+        return None
+    while hi - lo > 1 and time.perf_counter() < end:
+        mid = (lo + hi) // 2
+        cur = outcome(mid)
+        if cur[0]:
+            hi, best = mid, cur
+        else:
+            lo = mid
+    return found(best[1], best[2])
+
+
+def describe_shrink(small):
+    """Turn a shrink() result into a sentence for the FAIL message."""
+    values = f" [{small['values'].replace(',', ', ')}{', ...' if small['size'] > 16 else ''}]" if small["size"] else ""
+    return (f" Smallest failing prefix: {small['size']} value(s){values} ({small['profile']} profile): "
+            f"original {small['original']}, rewrite {small['rewrite']}.")
+
+
 def check(original, rewrite, timeout=COMPILE_TIMEOUT_S, run_timeout=RUN_TIMEOUT_S, gen_seed=None):
     """Build (timeout s per version), run, compare and time both versions; return a dict for the page; never raises.
     gen_seed picks the generated inputs (a new random one if None; the result's "gen_seed" says which, to reproduce)."""
     start = time.perf_counter()
     result = {"original": {"status": "no_code", "errors": ""}, "rewrite": {"status": "no_code", "errors": ""},
               "verdict": None, "first_diff": None, "original_ns": None, "rewrite_ns": None, "speedup": None,
-              "within_noise": None, "message": "", "seconds": 0.0}
+              "within_noise": None, "message": "", "seconds": 0.0, "shrunk": None}
     if shutil.which(GXX) is None:
         result["message"] = f"{GXX} wasn't found on PATH. Install g++ (WinLibs on Windows) and restart the app."
         return result
@@ -427,8 +489,11 @@ def bench_in(root, original, rewrite, result, timeout, run_timeout):
     for name in CASE_NAMES:
         if o_cases[name] != n_cases[name]:
             result.update(verdict="FAIL", first_diff=name)
-            where = f" (generated, seed {result['gen_seed']})" if name.startswith("gen-") else ""
-            return f"FAIL: different output on input {name}{where} (original {o_cases[name]}, rewrite {n_cases[name]})."
+            if not name.startswith("gen-"):
+                return f"FAIL: different output on input {name} (original {o_cases[name]}, rewrite {n_cases[name]})."
+            result["shrunk"] = shrink(folders, int(name.removeprefix("gen-")))
+            return (f"FAIL: different output on input {name} (generated, seed {result['gen_seed']}): original "
+                    f"{o_cases[name]}, rewrite {n_cases[name]}." + (describe_shrink(result["shrunk"]) if result["shrunk"] else ""))
     if o_sum != n_sum:
         result.update(verdict="FAIL", first_diff="timed inputs")
         return "FAIL: different output on the timed inputs (same size, other seeds), e.g. a cached answer."
