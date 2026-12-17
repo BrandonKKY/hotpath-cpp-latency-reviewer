@@ -35,11 +35,12 @@ def model_digest(model):
     return digest
 
 
-def cassette_key(model, digest, system, prompt, temperature, max_tokens, json_mode, schema, seed):
-    """Return the sha256 hex of everything that decides the model's answer."""
+def cassette_key(model, digest, system, prompt, temperature, max_tokens, json_mode, schema, seed, num_ctx=None):
+    """Return the sha256 hex of everything that decides the model's answer (num_ctx None = providers.NUM_CTX now)."""
     fields = {"model": model, "digest": digest, "system": system, "prompt": prompt, "temperature": temperature,
               "max_tokens": max_tokens, "json_mode": json_mode, "seed": seed,
-              "schema": json.dumps(schema, sort_keys=True)}
+              "schema": json.dumps(schema, sort_keys=True),
+              "num_ctx": providers.NUM_CTX if num_ctx is None else num_ctx}  # ollama_ask sends it; a smaller window cuts prompts
     return hashlib.sha256(json.dumps(fields, sort_keys=True).encode("utf-8")).hexdigest()
 
 

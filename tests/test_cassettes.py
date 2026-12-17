@@ -218,3 +218,11 @@ def test_concurrent_recordings_never_fail_or_lose_a_model(tmp_path):
     assert errors == []
     models = json.loads((tmp_path / cassettes.MODELS_FILE).read_text(encoding="utf-8"))
     assert models == {f"m{i}": f"sha256:m{i}" for i in range(6)}
+
+
+def test_a_changed_context_window_is_a_miss(tmp_path, monkeypatch):
+    """ollama_ask sends NUM_CTX; a tape recorded with another window would replay answers the model wouldn't give now."""
+    record_one(tmp_path)
+    monkeypatch.setattr(cassettes.providers, "NUM_CTX", 4096)
+    with pytest.raises(ProviderError, match="no recorded answer"):
+        replayer(tmp_path)("p", **CALL)
