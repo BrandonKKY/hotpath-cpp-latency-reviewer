@@ -2,6 +2,7 @@
 
 import json
 import os
+import shutil
 import sys
 
 import pytest
@@ -9,8 +10,9 @@ import pytest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from evals.run import (SETS, LabelError, evaluate_case, failure_kind, failure_line, format_report, load_cases, main,  # noqa: E402
-                       rewrite_outcome, score_findings)
+import evals.run as run_module  # noqa: E402
+from evals.run import (LOCKBOX_DIR, SETS, LabelError, evaluate_case, failure_kind, failure_line, format_report,  # noqa: E402
+                       load_cases, lockbox_problem, main, rewrite_outcome, score_findings)
 import providers  # noqa: E402
 from providers import ProviderError  # noqa: E402
 from verify import compile_code  # noqa: E402
@@ -243,7 +245,6 @@ def test_every_heldout_snippet_compiles(case):
     assert compile_code(case["code"])["ok"]
 
 
-LOCKBOX_DIR = os.path.join(ROOT, "evals", "lockbox")
 LOCKBOX = load_cases(os.path.join(LOCKBOX_DIR, "snippets"), os.path.join(LOCKBOX_DIR, "labels.json"))
 
 
@@ -258,6 +259,64 @@ def test_lockbox_has_20_snippets_with_clean_ones_and_no_names_shared_with_other_
 def test_every_lockbox_snippet_compiles(case):
     """A lockbox snippet is only ever compiled here, never reviewed, so the final run is blind."""
     assert compile_code(case["code"])["ok"]
+
+
+def test_lockbox_unchanged_since_lock():
+    """Any edit to a lockbox snippet or label after the lock commit fails here (re-locking needs a visible commit)."""
+    assert lockbox_problem() == ""
+
+
+def copy_lockbox(tmp_path):
+    """Copy the real lockbox (with its LOCK) to tmp_path and return the copy's folder."""
+    dest = tmp_path / "lockbox"
+    shutil.copytree(LOCKBOX_DIR, dest)
+    return str(dest)
+
+
+def test_one_changed_byte_or_crlf_checkout_decides_the_lock(tmp_path):
+    """A changed byte breaks the lock; the same files with CRLF line ends (a Windows checkout) don't."""
+    folder = copy_lockbox(tmp_path)
+    snippet = os.path.join(folder, "snippets", sorted(os.listdir(os.path.join(folder, "snippets")))[0])
+    data = open(snippet, "rb").read().replace(b"\r\n", b"\n")
+    open(snippet, "wb").write(data.replace(b"\n", b"\r\n"))
+    assert lockbox_problem(folder) == ""
+    open(snippet, "wb").write(data.replace(b"uint64_t", b"uint32_t", 1))
+    assert "changed since the LOCK" in lockbox_problem(folder)
+
+
+def test_missing_lock_file_is_a_clear_problem(tmp_path):
+    """Without a LOCK file the lockbox can't be checked, so it isn't scored."""
+    folder = copy_lockbox(tmp_path)
+    os.remove(os.path.join(folder, "LOCK"))
+    assert "couldn't read" in lockbox_problem(folder)
+
+
+def test_lockbox_without_final_never_calls_the_model(capsys):
+    """--set lockbox alone exits 1 before any review, so the set can't be peeked at by accident."""
+    def ask_fn(*a, **k):
+        raise AssertionError("the model was called on the lockbox")
+    assert main(["--set", "lockbox", "--no-rewrites"], ask_fn=ask_fn) == 1
+    assert "--final" in capsys.readouterr().out
+
+
+def test_final_lockbox_run_refuses_a_broken_lock(capsys, monkeypatch):
+    """--final on a lockbox whose files don't match LOCK exits 1 without reviewing anything."""
+    monkeypatch.setattr(run_module, "lockbox_problem", lambda: "its files changed since the LOCK was written")
+    def ask_fn(*a, **k):
+        raise AssertionError("the model was called on a broken lockbox")
+    assert main(["--set", "lockbox", "--final", "--no-rewrites"], ask_fn=ask_fn) == 1
+    assert "refusing" in capsys.readouterr().out
+
+
+def test_final_lockbox_run_saves_its_report(tmp_path, capsys, monkeypatch):
+    """The one --final run writes the report to evidence/lockbox-<commit>.txt."""
+    monkeypatch.setattr(run_module, "EVIDENCE_DIR", str(tmp_path))
+    monkeypatch.setattr(run_module, "git_commit", lambda: "abc1234")
+    monkeypatch.setattr(run_module, "evaluate_case", lambda case, *a: {
+        "name": case["name"], "issues": bool(case["expect"]), "error": "", "dropped": [], "marks": [],
+        "rewrite": "none", "speedup": None, "fail_kind": "", "check_message": "", "seconds": 0.0})
+    assert main(["--set", "lockbox", "--final", "--no-rewrites"]) == 0
+    assert (tmp_path / "lockbox-abc1234.txt").read_text(encoding="utf-8").startswith("set: lockbox")
 
 
 def test_main_scores_the_heldout_set_when_asked(capsys, monkeypatch):

@@ -1,9 +1,11 @@
 """Evals: score the reviewer on labelled snippets (precision/recall per pattern) and its rewrites (PASS and faster)."""
 
 import argparse
+import hashlib
 import json
 import math
 import os
+import subprocess
 import sys
 import time
 
@@ -19,10 +21,13 @@ from schema import CATALOG_IDS  # noqa: E402
 
 SNIPPETS_DIR = os.path.join(ROOT, "evals", "snippets")
 LABELS_PATH = os.path.join(ROOT, "evals", "labels.json")
-SETS = {  # name -> (snippets folder, labels file); heldout is never used for tuning, only to confirm a change
+LOCKBOX_DIR = os.path.join(ROOT, "evals", "lockbox")
+SETS = {  # name -> (snippets folder, labels file); heldout confirms a change; lockbox is scored once, at the very end
     "tuning": (SNIPPETS_DIR, LABELS_PATH),
     "heldout": (os.path.join(ROOT, "evals", "heldout", "snippets"), os.path.join(ROOT, "evals", "heldout", "labels.json")),
+    "lockbox": (os.path.join(LOCKBOX_DIR, "snippets"), os.path.join(LOCKBOX_DIR, "labels.json")),
 }
+EVIDENCE_DIR = os.path.join(ROOT, "evidence")
 LINE_SLACK = 1  # a finding may cite the labelled line or the one next to it (same as the grounding check)
 
 
@@ -73,6 +78,37 @@ def load_cases(snippets_dir=SNIPPETS_DIR, labels_path=LABELS_PATH):
                 case[kind][pattern_id] = anchor_lines(case["code"], anchors, f"{name} {kind} {pattern_id}")
         cases.append(case)
     return cases
+
+
+def set_digest(folder):
+    """Return the sha256 of a set's labels.json and snippets/*.cpp (sorted, CRLF read as LF so checkouts agree)."""
+    h = hashlib.sha256()
+    snippets = os.path.join(folder, "snippets")
+    paths = ["labels.json"] + sorted("snippets/" + n for n in os.listdir(snippets) if n.endswith(".cpp"))
+    for rel in paths:
+        with open(os.path.join(folder, rel), "rb") as f:
+            h.update(rel.encode() + b"\0" + f.read().replace(b"\r\n", b"\n") + b"\0")
+    return h.hexdigest()
+
+
+def lockbox_problem(folder=LOCKBOX_DIR):
+    """Return why the lockbox can't be scored (missing LOCK or files changed since it), or "" if it is intact."""
+    try:
+        with open(os.path.join(folder, "LOCK"), encoding="utf-8") as f:
+            locked = f.read().split()[0]
+        current = set_digest(folder)
+    except (OSError, IndexError) as e:
+        return f"couldn't read the lockbox or its LOCK file ({e})"
+    return "" if current == locked else f"its files changed since the LOCK was written (now {current[:12]}, locked {locked[:12]})"
+
+
+def git_commit():
+    """Return the short hash of HEAD, or "nogit" if git can't say (used to name the final lockbox report)."""
+    try:
+        out = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True, timeout=10)
+        return out.stdout.strip() or "nogit"
+    except (OSError, subprocess.SubprocessError):
+        return "nogit"
 
 
 def near(line, lines):
@@ -222,8 +258,22 @@ def main(argv=None, ask_fn=ollama_ask, check_fn=verify.check):
     parser.add_argument("--no-rewrites", action="store_true", help="score findings only, skip checking the rewrites")
     parser.add_argument("--only", nargs="*", default=None, help="snippet names to run (default: all)")
     parser.add_argument("--set", choices=sorted(SETS), default="tuning", help="which labelled set to score")
+    parser.add_argument("--final", action="store_true",
+                        help="required for --set lockbox: the one final, blind run (report saved to evidence/)")
     args = parser.parse_args(argv)
     providers.OLLAMA_MODEL = args.model  # ollama_ask reads this global on every call
+    if args.set == "lockbox":
+        if not args.final:
+            print("Error: the lockbox is scored once, after all the work is done. Use --set tuning or heldout; "
+                  "for the final run add --final.")
+            return 1
+        problem = lockbox_problem()
+        if problem:
+            print(f"Error: refusing to score the lockbox: {problem}.")
+            return 1
+        if args.only:
+            print("Error: the final lockbox run scores every snippet; drop --only.")
+            return 1
     try:
         cases = load_cases(*SETS[args.set])
     except LabelError as e:
@@ -238,8 +288,17 @@ def main(argv=None, ask_fn=ollama_ask, check_fn=verify.check):
     for case in cases:
         rows.append(evaluate_case(case, ask_fn, check_fn, not args.no_rewrites))
         print(f"  done {case['name']} ({rows[-1]['seconds']:.1f} s)", file=sys.stderr, flush=True)
-    print(f"set: {args.set}")
-    print(format_report(rows, args.model, not args.no_rewrites))
+    report = f"set: {args.set}\n" + format_report(rows, args.model, not args.no_rewrites)
+    print(report)
+    if args.set == "lockbox":
+        path = os.path.join(EVIDENCE_DIR, f"lockbox-{git_commit()}.txt")
+        try:
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(report + "\n")
+            print(f"Saved the final lockbox report to {path}")
+        except OSError as e:
+            print(f"Error: couldn't save the lockbox report ({e}); copy it from above.")
+            return 1
     return 0
 
 
