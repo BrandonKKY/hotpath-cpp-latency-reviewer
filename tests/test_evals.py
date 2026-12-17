@@ -11,7 +11,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 import evals.run as run_module  # noqa: E402
-from evals.run import (LOCKBOX_DIR, SETS, bootstrap_by_snippet, LabelError, evaluate_case, failure_kind, failure_line, format_report,  # noqa: E402
+from evals.run import (LOCKBOX_DIR, SETS, bootstrap_by_snippet, load_rows, LabelError, evaluate_case, failure_kind, failure_line, format_report,  # noqa: E402
                        load_cases, lockbox_problem, main, ratio_ci, rewrite_outcome, score_findings, wilson)
 import providers  # noqa: E402
 from providers import ProviderError  # noqa: E402
@@ -382,3 +382,20 @@ def test_bootstrap_has_no_recall_when_nothing_was_expected():
     """Only false positives: precision is 0 in every resample and recall is undefined, shown as None."""
     rows = [scored_row("c", [("node_container", "fp", 1)])]
     assert bootstrap_by_snippet(rows) == {"precision": (0.0, 0.0), "recall": None}
+
+
+def test_json_rows_round_trip_with_the_set_and_model(tmp_path, capsys, monkeypatch):
+    """--json saves what the report scored, so two runs can be compared mark by mark later."""
+    monkeypatch.setattr(run_module, "evaluate_case", lambda case, *a: scored_row(case["name"], [("node_container", "tp", 2)]))
+    path = tmp_path / "rows.json"
+    assert main(["--set", "heldout", "--no-rewrites", "--json", str(path)]) == 0
+    data = load_rows(path)
+    assert data["set"] == "heldout" and data["model"] and len(data["rows"]) == len(HELDOUT)
+    assert data["rows"][0]["marks"] == [("node_container", "tp", 2)]
+
+
+def test_unwritable_json_path_is_a_clear_error(tmp_path, capsys, monkeypatch):
+    """A --json path in a missing folder exits 1 with one line instead of a traceback."""
+    monkeypatch.setattr(run_module, "evaluate_case", lambda case, *a: scored_row(case["name"], []))
+    assert main(["--no-rewrites", "--only", "c01_clean_weighted_sum", "--json", str(tmp_path / "no" / "x.json")]) == 1
+    assert "couldn't save" in capsys.readouterr().out

@@ -316,6 +316,26 @@ def format_report(rows, model, rewrites):
     return "\n".join(out)
 
 
+def save_rows(path, rows, set_name, model):
+    """Write the rows with the set and model to path as JSON; return False (after one clear line) if it can't."""
+    try:
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump({"set": set_name, "model": model, "rows": rows}, f, indent=1)
+        return True
+    except (OSError, TypeError) as e:
+        print(f"Error: couldn't save the rows to {path} ({e}).")
+        return False
+
+
+def load_rows(path):
+    """Read a file written by save_rows; return its dict with each mark as a (pattern_id, outcome, line) tuple."""
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)
+    for row in data["rows"]:
+        row["marks"] = [tuple(m) for m in row["marks"]]
+    return data
+
+
 def main(argv=None, ask_fn=ollama_ask, check_fn=verify.check):
     """Parse the command line, run the evals and print the report; return the exit code."""
     parser = argparse.ArgumentParser(description="Score HotPath's reviewer on the labelled eval snippets.")
@@ -323,6 +343,7 @@ def main(argv=None, ask_fn=ollama_ask, check_fn=verify.check):
     parser.add_argument("--no-rewrites", action="store_true", help="score findings only, skip checking the rewrites")
     parser.add_argument("--only", nargs="*", default=None, help="snippet names to run (default: all)")
     parser.add_argument("--set", choices=sorted(SETS), default="tuning", help="which labelled set to score")
+    parser.add_argument("--json", metavar="PATH", help="also save the rows (per snippet marks) as JSON, for evals/compare.py")
     parser.add_argument("--final", action="store_true",
                         help="required for --set lockbox: the one final, blind run (report saved to evidence/)")
     args = parser.parse_args(argv)
@@ -355,6 +376,8 @@ def main(argv=None, ask_fn=ollama_ask, check_fn=verify.check):
         print(f"  done {case['name']} ({rows[-1]['seconds']:.1f} s)", file=sys.stderr, flush=True)
     report = f"set: {args.set}\n" + format_report(rows, args.model, not args.no_rewrites)
     print(report)
+    if args.json and not save_rows(args.json, rows, args.set, args.model):
+        return 1
     if args.set == "lockbox":
         path = os.path.join(EVIDENCE_DIR, f"lockbox-{git_commit()}.txt")
         try:
