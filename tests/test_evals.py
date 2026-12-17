@@ -12,7 +12,7 @@ sys.path.insert(0, ROOT)
 
 import evals.run as run_module  # noqa: E402
 from evals.run import (LOCKBOX_DIR, SETS, LabelError, evaluate_case, failure_kind, failure_line, format_report,  # noqa: E402
-                       load_cases, lockbox_problem, main, rewrite_outcome, score_findings)
+                       load_cases, lockbox_problem, main, ratio_ci, rewrite_outcome, score_findings, wilson)
 import providers  # noqa: E402
 from providers import ProviderError  # noqa: E402
 from verify import compile_code  # noqa: E402
@@ -333,3 +333,26 @@ def test_failure_line_skips_gxx_in_function_header_to_the_real_error():
            "snippet.cpp:9:14: error: 'to_chars' is not a member of 'std'\n  9 |   std::to_chars(...)")
     assert failure_line(msg) == "FAIL: snippet.cpp:9:14: error: 'to_chars' is not a member of 'std'"
     assert failure_line("FAIL: different output on input n=1.") == "FAIL: different output on input n=1."
+
+
+@pytest.mark.parametrize("k, n, low, high", [(48, 60, 0.6822, 0.8817), (0, 10, 0.0, 0.2775), (10, 10, 0.7225, 1.0),
+                                             (13, 16, 0.5699, 0.9341)])
+def test_wilson_matches_statsmodels(k, n, low, high):
+    """Reference values from statsmodels proportion_confint(k, n, method="wilson"), checked once by hand."""
+    assert wilson(k, n) == pytest.approx((low, high), abs=1e-4)
+
+
+def test_no_trials_has_no_interval_and_the_table_says_so():
+    """0 of 0 has no interval, so the report prints '-' instead of a made-up range."""
+    assert wilson(0, 0) is None
+    assert ratio_ci(0, 0).strip() == "-"
+    assert ratio_ci(48, 60) == " 80.0% [ 68- 88]"
+
+
+def test_report_prints_an_interval_for_the_all_row():
+    """The ALL row carries both intervals, so a reader sees how wide 'precision 80%' really is."""
+    rows = [{"name": "a", "issues": True, "error": "", "dropped": [], "marks": [("node_container", "tp", 2),
+             ("missing_reserve", "fp", 3), ("expensive_division", "fn", None)], "rewrite": "none", "speedup": None,
+             "fail_kind": "", "check_message": "", "seconds": 1.0}]
+    all_row = next(line for line in format_report(rows, "m", False).splitlines() if line.strip().startswith("ALL"))
+    assert all_row.count("[") == 2

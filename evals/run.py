@@ -201,6 +201,26 @@ def ratio(part, whole):
     return f"{100 * part / whole:5.1f}%" if whole else "    -"
 
 
+Z95 = 1.959963984540054  # two-sided 95% normal quantile
+
+
+def wilson(k, n, z=Z95):
+    """Return the Wilson score 95% interval (low, high) for k successes in n trials, or None when n is 0."""
+    if n == 0:
+        return None
+    p = k / n
+    denom = 1 + z * z / n
+    centre = (p + z * z / (2 * n)) / denom
+    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / denom
+    return max(0.0, centre - half), min(1.0, centre + half)
+
+
+def ratio_ci(part, whole):
+    """Return part/whole as a percentage with its Wilson 95% interval, e.g. ' 80.0% [68-88]', or '-' when whole is 0."""
+    ci = wilson(part, whole)
+    return f"{ratio(part, whole)} [{100 * ci[0]:3.0f}-{100 * ci[1]:3.0f}]" if ci else f"{ratio(part, whole)}          "
+
+
 def format_report(rows, model, rewrites):
     """Turn the rows into the text table: per snippet, per pattern (precision/recall), clean snippets and rewrites."""
     out = [f"model {model}: {len(rows)} snippets ({sum(r['issues'] for r in rows)} with issues, "
@@ -216,16 +236,17 @@ def format_report(rows, model, rewrites):
             extra += f" ({r['fail_kind']})" if r["fail_kind"] else ""
         out.append(f"  {r['name']:28} {r['seconds']:5.1f} s  {marks}{extra}")
     counts = tally(rows)
-    out += ["", "Per pattern:", f"  {'pattern':26} {'TP':>3} {'FP':>3} {'FN':>3}  precision  recall"]
+    out += ["", "Per pattern (Wilson 95% interval in brackets):",
+            f"  {'pattern':26} {'TP':>3} {'FP':>3} {'FN':>3}  {'precision':16}  recall"]
     total = {"tp": 0, "fp": 0, "fn": 0}
     for pid in sorted(counts):
         c = counts[pid]
         for k in total:
             total[k] += c[k]
-        out.append(f"  {pid:26} {c['tp']:3} {c['fp']:3} {c['fn']:3}     {ratio(c['tp'], c['tp'] + c['fp'])}  "
-                   f"{ratio(c['tp'], c['tp'] + c['fn'])}")
-    out.append(f"  {'ALL':26} {total['tp']:3} {total['fp']:3} {total['fn']:3}     "
-               f"{ratio(total['tp'], total['tp'] + total['fp'])}  {ratio(total['tp'], total['tp'] + total['fn'])}")
+        out.append(f"  {pid:26} {c['tp']:3} {c['fp']:3} {c['fn']:3}  {ratio_ci(c['tp'], c['tp'] + c['fp'])}  "
+                   f"{ratio_ci(c['tp'], c['tp'] + c['fn'])}")
+    out.append(f"  {'ALL':26} {total['tp']:3} {total['fp']:3} {total['fn']:3}  "
+               f"{ratio_ci(total['tp'], total['tp'] + total['fp'])}  {ratio_ci(total['tp'], total['tp'] + total['fn'])}")
     clean_fp = sum(o == "fp" for r in rows if not r["issues"] for _, o, _ in r["marks"])
     out += ["", f"Clean snippets: {clean_fp} finding(s), all false positives."]
     if rewrites:
