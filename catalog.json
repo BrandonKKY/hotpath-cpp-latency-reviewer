@@ -109,7 +109,15 @@
       "caveat": "On modern x86 with GCC the difference is often within noise (as our benchmark shows); treat it as low priority.",
       "benchmark": "patterns/p10_*.cpp",
       "category": "numeric",
-      "source": "paper"
+      "source": "paper",
+      "gate": {
+        "near": [
+          "unsigned",
+          "int",
+          "size_t",
+          "size()"
+        ]
+      }
     },
     {
       "id": "float_double_mixing",

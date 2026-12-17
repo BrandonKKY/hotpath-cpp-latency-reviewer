@@ -204,6 +204,7 @@ def test_logging_look_alikes_are_not_found(body):
     ("  for (auto v : input) {\n    std::cout << v << '\\n';\n  }\n", "logging_on_hot_path"),
     ("  for (auto v : input) total += v + static_cast<uint64_t>(time(nullptr));\n", "syscall_on_hot_path"),
     ("  for (float p : prices) {\n    float q = p * 1.1;\n    total += static_cast<uint64_t>(q);\n  }\n", "float_double_mixing"),
+    ("  for (unsigned i = 0; i < input.size(); ++i) total += input[i];\n", "signed_vs_unsigned"),
 ])
 def test_new_rules_pass_the_reviewers_evidence_and_keyword_checks(body, pattern):
     """Each newer rule's finding survives drop_reason (grounded quote, its catalog gate), so the review keeps it."""
@@ -261,3 +262,28 @@ def test_float_combined_with_an_inexact_double_literal_is_found(body, line):
 def test_float_double_look_alikes_are_not_found(body):
     """Adversarial: a suffixed or exactly representable literal, pure double maths, the literal hoisted, a comment."""
     assert found_in(body, "float_double_mixing", prelude=FLOATS) == set()
+
+
+@pytest.mark.parametrize("body, line", [
+    ("  for (unsigned i = 0; i < input.size(); ++i) total += input[i];\n", 3),              # 32-bit vs a 64-bit size()
+    ("  uint32_t n = input.size() / 2;\n  for (uint32_t i = 0; i < n; ++i) {\n    total += input[i * 2];\n  }\n", 4),  # stride
+    ("  for (unsigned int k = 0;\n       k < input.size(); ++k) total += input[k];\n", 3),   # header over two lines
+])
+def test_32_bit_unsigned_index_that_blocks_widening_is_found(body, line):
+    """g++ -O2 re-zero-extends a 32-bit unsigned counter each pass when it meets size() or a stride: reported."""
+    assert found_in(body, "signed_vs_unsigned") == {line}
+
+
+@pytest.mark.parametrize("body", [
+    "  for (size_t i = 0; i < input.size(); ++i) total += input[i];\n",                     # 64-bit counter
+    "  for (int i = 0; i < input.size(); ++i) total += input[i];\n",                        # int: g++ widens it (no wrap)
+    "  unsigned n = 8;\n  for (unsigned i = 0; i < n; ++i) total += input[i];\n",           # unsigned vs unsigned: optimal
+    "  for (int i = 0; i < 8; ++i) total += input[i] * 2;\n",                               # e12's shape
+    "  // for (unsigned i = 0; i < input.size(); ++i)\n  total += input.size();\n",         # in a comment
+    "  for (size_t unsigned_i = 0; unsigned_i < input.size(); ++unsigned_i) total += input[unsigned_i];\n",  # a name
+    "  unsigned n = 4;\n  for (unsigned i = 0; i < n; ++i) total += i;\n"
+    "  for (size_t i = 0; i < n; ++i) {\n    total += input[i * 2];\n  }\n",               # stride in a later size_t loop
+])
+def test_unsigned_index_look_alikes_are_not_found(body):
+    """Adversarial: 64-bit or int counters, unsigned vs unsigned, a comment, a similar name, another loop's stride."""
+    assert found_in(body, "signed_vs_unsigned") == set()

@@ -152,6 +152,32 @@ def float_names(text):
     return set(re.findall(r"\bfloat\s*[&*]?\s*(\w+)", text)) | set(re.findall(r"vector\s*<\s*float\s*>\s*&?\s*(\w+)", text))
 
 
+def loop_text(codes, n):
+    """Return (header, body) text of the for/while loop whose header starts on line n: up to its closing `}` or `;`."""
+    header, depth, k = "", None, n - 1
+    while k < len(codes):
+        start = LOOP_HEAD.search(codes[k]).end() - 1 if depth is None else 0
+        end, depth = paren_end(codes[k], start, depth or 0)
+        if end is not None:
+            header += codes[k][:end]
+            break
+        header, k = header + codes[k] + "\n", k + 1
+    if k >= len(codes):
+        return header, ""
+    body, depth, opened = [], 0, False
+    for line in [codes[k][end:]] + codes[k + 1:]:  # the rest of the header's line, then the lines after it
+        body.append(line)
+        depth += line.count("{") - line.count("}")
+        opened = opened or "{" in line
+        if (opened and depth <= 0) or (not opened and line.strip().endswith(";")):
+            break  # the braced body closed, or a single statement ended
+    return header, "\n".join(body)
+
+
+# A 32-bit unsigned loop counter: it must wrap at 2^32, so g++ can't turn it into a 64-bit pointer bump.
+U32_COUNTER = re.compile(r"\bfor\s*\(\s*(?:unsigned(?:\s+int)?|(?:std::)?uint32_t)\s+(\w+)\s*=")
+
+
 def vector_names(text):
     """Return names of std::vector variables declared without a size, e.g. `std::vector<int> out;`."""
     return set(re.findall(r"std::vector<[^;()]*>\s+(\w+)\s*(?:;|\{\s*\})", text))
@@ -193,6 +219,13 @@ def detect(code):
             add("shared_ptr_copy", n)  # shared_ptr parameter taken by value
         if BY_VALUE.search(c) and not re.search(r"\brun\s*\(", c):
             add("copy_by_value", n)  # vector/string parameter by value, in any position
+        m = U32_COUNTER.search(c)
+        if m:
+            header, body = loop_text(codes, n)
+            i = re.escape(m.group(1))
+            if re.search(rf"\b{i}\s*<=?\s*[^;]*\.\s*size\s*\(", header) or \
+                    re.search(rf"\[[^\]]*(?:\b{i}\s*\*|\*\s*{i}\b)[^\]]*\]", body):
+                add("signed_vs_unsigned", n)  # vs a 64-bit size(), or a[i * stride]; `i < n` with unsigned n is fine
         if not loop:
             continue
         m = re.search(r"\b(\w+)\s*\.\s*(?:push_back|emplace_back)\s*\(", c)
