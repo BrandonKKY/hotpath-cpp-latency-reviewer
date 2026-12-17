@@ -174,7 +174,7 @@ uint64_t run(const std::vector<uint64_t>& input);
    what one message is (gap 6); until then no p99 is claimed.
    The timed input is uniform random by default. `$env:HOTPATH_TIME_INPUT="market"` times on synthetic
    market-shaped input instead (prices near a drifting mid, bursts at one level, rare jumps; made up, not
-   a recorded feed). The input changes the answer: the order book fix is 61x on uniform input and 19x on
+   a recorded feed). The input changes the answer: the order book fix is 64x on uniform input and 18x on
    market-shaped input (`evidence/gap3-input-shape.txt`), so quote a speed-up with its input.
 5. **Findings are weaker on code nobody tuned on.** On the 15 tuning snippets precision is 81.2% and
    recall 86.7%; on 27 held-out snippets (21 labelled blind) they were 66.7% [44-84] and 57.1% [37-76],

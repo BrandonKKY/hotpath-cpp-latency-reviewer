@@ -1,26 +1,26 @@
-uniform  orderbook map->flat    PASS    53.03x  faster
-uniform  orderbook map->flat    PASS    61.34x  faster
-uniform  orderbook map->flat    PASS    68.31x  faster
-uniform  branch -> branchless   PASS     0.93x  same
-uniform  branch -> branchless   PASS     0.77x  same
-uniform  branch -> branchless   PASS     0.99x  same
-uniform  orderbook A/A          PASS     1.01x  same
-uniform  orderbook A/A          PASS     1.00x  same
-uniform  orderbook A/A          PASS     0.97x  same
-market   orderbook map->flat    PASS    17.30x  faster
-market   orderbook map->flat    PASS    21.35x  faster
-market   orderbook map->flat    PASS    19.25x  faster
-market   branch -> branchless   PASS     1.14x  same
-market   branch -> branchless   PASS     0.91x  same
-market   branch -> branchless   PASS     1.05x  same
-market   orderbook A/A          PASS     1.10x  same
-market   orderbook A/A          PASS     0.98x  same
-market   orderbook A/A          PASS     1.01x  same
+uniform  orderbook map->flat    PASS    39.16x  faster
+uniform  orderbook map->flat    PASS    65.80x  faster
+uniform  orderbook map->flat    PASS    63.86x  faster
+uniform  branch -> branchless   PASS     0.95x  same
+uniform  branch -> branchless   PASS     1.01x  same
+uniform  branch -> branchless   PASS     0.94x  same
+uniform  orderbook A/A          PASS     1.02x  same
+uniform  orderbook A/A          PASS     0.87x  same
+uniform  orderbook A/A          PASS     0.90x  same
+market   orderbook map->flat    PASS    17.69x  faster
+market   orderbook map->flat    PASS    12.53x  faster
+market   orderbook map->flat    PASS    20.14x  faster
+market   branch -> branchless   PASS     0.94x  same
+market   branch -> branchless   PASS     1.03x  same
+market   branch -> branchless   PASS     1.02x  same
+market   orderbook A/A          PASS     0.95x  same
+market   orderbook A/A          PASS     0.99x  same
+market   orderbook A/A          PASS     0.84x  same
 
 summary (median speed-up, verdict 'faster' count)
-uniform  orderbook map->flat    median   61.34x  faster 3/3
-uniform  branch -> branchless   median    0.93x  faster 0/3
-uniform  orderbook A/A          median    1.00x  faster 0/3
-market   orderbook map->flat    median   19.25x  faster 3/3
-market   branch -> branchless   median    1.05x  faster 0/3
-market   orderbook A/A          median    1.01x  faster 0/3
+uniform  orderbook map->flat    median   63.86x  faster 3/3
+uniform  branch -> branchless   median    0.95x  faster 0/3
+uniform  orderbook A/A          median    0.90x  faster 0/3
+market   orderbook map->flat    median   17.69x  faster 3/3
+market   branch -> branchless   median    1.02x  faster 0/3
+market   orderbook A/A          median    0.95x  faster 0/3

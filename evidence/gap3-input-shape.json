@@ -3,7 +3,7 @@
   "shape": "uniform",
   "pair": "orderbook map->flat",
   "verdict": "PASS",
-  "speedup": 53.03030303030303,
+  "speedup": 39.159879336349924,
   "direction": "faster",
   "time_input": "uniform"
  },
@@ -11,7 +11,7 @@
   "shape": "uniform",
   "pair": "orderbook map->flat",
   "verdict": "PASS",
-  "speedup": 61.337899543378995,
+  "speedup": 65.80465116279069,
   "direction": "faster",
   "time_input": "uniform"
  },
@@ -19,7 +19,7 @@
   "shape": "uniform",
   "pair": "orderbook map->flat",
   "verdict": "PASS",
-  "speedup": 68.31308411214954,
+  "speedup": 63.85658914728682,
   "direction": "faster",
   "time_input": "uniform"
  },
@@ -27,7 +27,7 @@
   "shape": "uniform",
   "pair": "branch -> branchless",
   "verdict": "PASS",
-  "speedup": 0.9344608879492601,
+  "speedup": 0.9488272921108742,
   "direction": "same",
   "time_input": "uniform"
  },
@@ -35,7 +35,7 @@
   "shape": "uniform",
   "pair": "branch -> branchless",
   "verdict": "PASS",
-  "speedup": 0.7658119658119659,
+  "speedup": 1.0058479532163742,
   "direction": "same",
   "time_input": "uniform"
  },
@@ -43,7 +43,7 @@
   "shape": "uniform",
   "pair": "branch -> branchless",
   "verdict": "PASS",
-  "speedup": 0.9933333333333333,
+  "speedup": 0.940754039497307,
   "direction": "same",
   "time_input": "uniform"
  },
@@ -51,7 +51,7 @@
   "shape": "uniform",
   "pair": "orderbook A/A",
   "verdict": "PASS",
-  "speedup": 1.0063917273948622,
+  "speedup": 1.02337500970723,
   "direction": "same",
   "time_input": "uniform"
  },
@@ -59,7 +59,7 @@
   "shape": "uniform",
   "pair": "orderbook A/A",
   "verdict": "PASS",
-  "speedup": 1.004551030907436,
+  "speedup": 0.8686249603048587,
   "direction": "same",
   "time_input": "uniform"
  },
@@ -67,7 +67,7 @@
   "shape": "uniform",
   "pair": "orderbook A/A",
   "verdict": "PASS",
-  "speedup": 0.9722045855379189,
+  "speedup": 0.9048816029143898,
   "direction": "same",
   "time_input": "uniform"
  },
@@ -75,7 +75,7 @@
   "shape": "market",
   "pair": "orderbook map->flat",
   "verdict": "PASS",
-  "speedup": 17.297153024911033,
+  "speedup": 17.69158878504673,
   "direction": "faster",
   "time_input": "market"
  },
@@ -83,7 +83,7 @@
   "shape": "market",
   "pair": "orderbook map->flat",
   "verdict": "PASS",
-  "speedup": 21.350877192982455,
+  "speedup": 12.530940594059405,
   "direction": "faster",
   "time_input": "market"
  },
@@ -91,7 +91,7 @@
   "shape": "market",
   "pair": "orderbook map->flat",
   "verdict": "PASS",
-  "speedup": 19.246081504702193,
+  "speedup": 20.140070921985817,
   "direction": "faster",
   "time_input": "market"
  },
@@ -99,7 +99,7 @@
   "shape": "market",
   "pair": "branch -> branchless",
   "verdict": "PASS",
-  "speedup": 1.1425438596491229,
+  "speedup": 0.9373776908023483,
   "direction": "same",
   "time_input": "market"
  },
@@ -107,7 +107,7 @@
   "shape": "market",
   "pair": "branch -> branchless",
   "verdict": "PASS",
-  "speedup": 0.9139579349904398,
+  "speedup": 1.0309734513274336,
   "direction": "same",
   "time_input": "market"
  },
@@ -115,7 +115,7 @@
   "shape": "market",
   "pair": "branch -> branchless",
   "verdict": "PASS",
-  "speedup": 1.051044083526682,
+  "speedup": 1.0224032586558045,
   "direction": "same",
   "time_input": "market"
  },
@@ -123,7 +123,7 @@
   "shape": "market",
   "pair": "orderbook A/A",
   "verdict": "PASS",
-  "speedup": 1.0971773324714502,
+  "speedup": 0.9483987370320253,
   "direction": "same",
   "time_input": "market"
  },
@@ -131,7 +131,7 @@
   "shape": "market",
   "pair": "orderbook A/A",
   "verdict": "PASS",
-  "speedup": 0.9767645343184912,
+  "speedup": 0.9882246376811594,
   "direction": "same",
   "time_input": "market"
  },
@@ -139,7 +139,7 @@
   "shape": "market",
   "pair": "orderbook A/A",
   "verdict": "PASS",
-  "speedup": 1.0138610249863214,
+  "speedup": 0.8406589177122623,
   "direction": "same",
   "time_input": "market"
  }
