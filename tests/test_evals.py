@@ -399,3 +399,14 @@ def test_unwritable_json_path_is_a_clear_error(tmp_path, capsys, monkeypatch):
     monkeypatch.setattr(run_module, "evaluate_case", lambda case, *a: scored_row(case["name"], []))
     assert main(["--no-rewrites", "--only", "c01_clean_weighted_sum", "--json", str(tmp_path / "no" / "x.json")]) == 1
     assert "couldn't save" in capsys.readouterr().out
+
+
+def test_detectors_only_refuses_the_lockbox_before_reading_it(capsys, monkeypatch):
+    """--detectors-only on the lockbox exits 1 before any snippet is loaded, even with --final."""
+    def load_cases(*a, **k):
+        raise AssertionError("the lockbox snippets were read")
+    monkeypatch.setattr(run_module, "load_cases", load_cases)
+    def ask_fn(*a, **k):
+        raise AssertionError("the model was called on the lockbox")
+    assert main(["--set", "lockbox", "--detectors-only", "--final"], ask_fn=ask_fn) == 1
+    assert "--detectors-only runs on tuning or heldout" in capsys.readouterr().out
