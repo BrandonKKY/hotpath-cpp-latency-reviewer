@@ -1,0 +1,92 @@
+Gap 5 evidence: record/replay (cassettes) makes the model's answers repeatable. 2026-12-17 17:28, commit 76eb5dc.
+
+Setup: agent.optimize on examples/map_orderbook.cpp. Recorded once with fake_ask (OLLAMA_MODEL=stub-fake), then
+replayed twice in fresh processes through HOTPATH_REPLAY (agent.ASK_FN; its inner ask_fn is the real ollama_ask,
+so any cache miss would have tried model 'stub-fake' and failed loudly). The check is a deterministic stub, not g++:
+a timing-sensitive eval was using this machine. 5 model calls recorded: review, 3 samples at T=0.7, fix 1.
+Cassette folder: 5 call files + models.json, 4941 bytes.
+
+== record ==
+versions: {"catalog_sha": "88c905c209f9", "fix_system_prompt_sha": "d125b3b7e164", "git_commit": "76eb5dc", "gxx": "g++ (MinGW-W64 x86_64-ucrt-posix-seh, built by Brecht Sanders, r3) 16.2.0", "model": "fake", "model_digest": "unknown", "replay": false, "system_prompt_sha": "1a00e729ccb7"}
+review status: ok | findings: [('node_container', 9, 'detector'), ('heap_alloc_in_loop', 15, 'detector')]
+rounds: [(1, 'FAIL', "the review's rewrite (4 #include put back from the original)"), (2, 'FAIL', 'fix 1 (4 #include put back from the original)')]
+decision: ESCALATE - The model sent back a rewrite it had already tried. A person should look at it.
+rewrite sha12: c699360331dc
+
+== replay 1 ==
+versions: {"catalog_sha": "88c905c209f9", "fix_system_prompt_sha": "d125b3b7e164", "git_commit": "76eb5dc", "gxx": "g++ (MinGW-W64 x86_64-ucrt-posix-seh, built by Brecht Sanders, r3) 16.2.0", "model": "fake", "model_digest": "unknown", "replay": true, "system_prompt_sha": "1a00e729ccb7"}
+review status: ok | findings: [('node_container', 9, 'detector'), ('heap_alloc_in_loop', 15, 'detector')]
+rounds: [(1, 'FAIL', "the review's rewrite (4 #include put back from the original)"), (2, 'FAIL', 'fix 1 (4 #include put back from the original)')]
+decision: ESCALATE - The model sent back a rewrite it had already tried. A person should look at it.
+rewrite sha12: c699360331dc
+
+== replay 2 ==
+versions: {"catalog_sha": "88c905c209f9", "fix_system_prompt_sha": "d125b3b7e164", "git_commit": "76eb5dc", "gxx": "g++ (MinGW-W64 x86_64-ucrt-posix-seh, built by Brecht Sanders, r3) 16.2.0", "model": "fake", "model_digest": "unknown", "replay": true, "system_prompt_sha": "1a00e729ccb7"}
+review status: ok | findings: [('node_container', 9, 'detector'), ('heap_alloc_in_loop', 15, 'detector')]
+rounds: [(1, 'FAIL', "the review's rewrite (4 #include put back from the original)"), (2, 'FAIL', 'fix 1 (4 #include put back from the original)')]
+decision: ESCALATE - The model sent back a rewrite it had already tried. A person should look at it.
+rewrite sha12: c699360331dc
+
+== diff replay1 replay2 ==
+(identical)
+
+== diff record replay1 (only the replay pin should differ) ==
+1c1
+< versions: {"catalog_sha": "88c905c209f9", "fix_system_prompt_sha": "d125b3b7e164", "git_commit": "76eb5dc", "gxx": "g++ (MinGW-W64 x86_64-ucrt-posix-seh, built by Brecht Sanders, r3) 16.2.0", "model": "fake", "model_digest": "unknown", "replay": false, "system_prompt_sha": "1a00e729ccb7"}
+---
+> versions: {"catalog_sha": "88c905c209f9", "fix_system_prompt_sha": "d125b3b7e164", "git_commit": "76eb5dc", "gxx": "g++ (MinGW-W64 x86_64-ucrt-posix-seh, built by Brecht Sanders, r3) 16.2.0", "model": "fake", "model_digest": "unknown", "replay": true, "system_prompt_sha": "1a00e729ccb7"}
+
+== python -m pytest tests/test_cassettes.py tests/test_versions.py tests/test_runlog.py -q ==
+28 passed in 2.52s
+
+What replay makes repeatable: every model answer (findings, rewrites, fix replies, token counts), hence the
+review's findings, which rewrites get checked, and - for a deterministic check - the decision.
+What it does not: anything measured by the harness. verify.check still compiles and times each rewrite, so
+speed-ups, the within-noise flag and any decision that hinges on them (ACCEPT vs 'slower') can still vary run to
+run. FAIL verdicts from wrong output are deterministic; timings are not.
+
+Size for the committed-or-ignored choice: a worst-case tuning eval (15 snippets x review + 3 samples, answers the
+size of the snippet plus 2 findings) is 61 files, 125110 bytes (about 2 KB per call).
+
+Note: fake_ask's one finding (short_circuit, line 2) is dropped by the evidence check, so the findings above are the
+detectors'; the model-dependent parts here are the rewrites, the fix reply and the decision they lead to.
+
+== the script that produced the runs above (run from the repo root) ==
+"""Gap 5 evidence: record agent.optimize on map_orderbook with fake_ask, then replay it from HOTPATH_REPLAY.
+
+Usage: python replay_demo.py record|replay TAPE_DIR   (run from the repo root; OLLAMA_MODEL=stub-fake)
+The check is a deterministic stub (no g++), because a timing-sensitive eval is using this machine.
+"""
+import json
+import os
+import sys
+
+sys.path.insert(0, os.getcwd())
+import agent  # noqa: E402  (reads HOTPATH_REPLAY here, once)
+import cassettes  # noqa: E402
+from providers import fake_ask  # noqa: E402
+from runlog import optimize_events  # noqa: E402
+
+
+def stub_check(original, rewrite):
+    """A check()-shaped FAIL that depends only on the rewrite text, so the loop samples and asks for a fix."""
+    msg = f"FAIL: output differs on n=0 (stub, rewrite of {len(rewrite)} chars)"
+    return {"verdict": "FAIL", "speedup": None, "message": msg, "within_noise": False}
+
+
+mode, tape = sys.argv[1], sys.argv[2]
+code = open("examples/map_orderbook.cpp", encoding="utf-8").read()
+if mode == "record":
+    ask = cassettes.wrap(fake_ask, tape, "record")
+else:
+    assert agent.TAPE_MODE == "replay", "set HOTPATH_REPLAY"
+    ask = agent.ASK_FN  # inner is the real ollama_ask: any miss would try model 'stub-fake' and fail loudly
+r = agent.optimize(code, ask_fn=ask, check_fn=stub_check)
+events = optimize_events(code, r, agent.REPLAY_DIR)
+v = events[0]
+print("versions:", json.dumps({k: v[k] for k in v if k != "step"}, sort_keys=True))
+rv = r["review"]["review"]
+print("review status:", rv["status"], "| findings:", [(f["pattern_id"], f["line"], f.get("source", "model")) for f in rv["findings"]])
+print("rounds:", [(n + 1, x["check"]["verdict"], x["note"]) for n, x in enumerate(r["rounds"])])
+print("decision:", r["decision"], "-", r["reason"])
+print("rewrite sha12:", __import__("hashlib").sha256((r["rounds"][-1]["rewrite"] if r["rounds"] else "").encode()).hexdigest()[:12])
