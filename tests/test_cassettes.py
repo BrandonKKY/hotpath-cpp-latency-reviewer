@@ -143,3 +143,26 @@ def test_model_digest_is_none_when_ollama_is_off(monkeypatch):
     monkeypatch.setattr(cassettes, "_digests", {})
     assert cassettes.model_digest("nothing") is None
     assert cassettes._digests == {"nothing": None}
+
+
+def test_optimize_replayed_twice_gives_the_same_findings_and_decision(tmp_path):
+    """A whole Optimize run (review, samples, fix) recorded once replays twice to the same result, model untouched."""
+    import agent
+
+    code = open(os.path.join(os.path.dirname(os.path.dirname(__file__)), "examples", "map_orderbook.cpp"),
+                encoding="utf-8").read()
+
+    def stub_check(original, rewrite):
+        """A deterministic FAIL, so the loop also samples and asks for a fix."""
+        return {"verdict": "FAIL", "speedup": None, "message": f"FAIL: differs ({len(rewrite)})", "within_noise": False}
+
+    def summary(r):
+        """The parts of a run that come from the model's answers."""
+        return (r["review"]["review"]["findings"], [(x["rewrite"], x["note"]) for x in r["rounds"]], r["decision"],
+                r["reason"], r["tokens_in"], r["tokens_out"])
+
+    rec = cassettes.wrap(fake_ask, str(tmp_path), "record", model="fake", digest_fn=no_ollama)
+    first = summary(agent.optimize(code, ask_fn=rec, check_fn=stub_check))
+    play = cassettes.wrap(must_not_call, str(tmp_path), "replay", model="fake", digest_fn=no_ollama)
+    assert summary(agent.optimize(code, ask_fn=play, check_fn=stub_check)) == first
+    assert summary(agent.optimize(code, ask_fn=play, check_fn=stub_check)) == first
