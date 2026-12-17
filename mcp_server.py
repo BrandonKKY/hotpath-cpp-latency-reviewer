@@ -3,6 +3,7 @@
 Run: python mcp_server.py (speaks MCP over stdin/stdout; nothing else may print to stdout).
 """
 
+import asyncio
 import glob
 import os
 
@@ -16,9 +17,10 @@ server = FastMCP("hotpath")
 
 
 @server.tool()
-def compile_and_bench(original: str, rewrite: str) -> dict:
+async def compile_and_bench(original: str, rewrite: str) -> dict:
     """Build both versions of `uint64_t run(const std::vector<uint64_t>& input)` with g++ -O2, run them on the same 10 inputs, compare outputs and time them."""
-    r = verify.check(original, rewrite)  # never raises: problems come back in "message"
+    # On a worker thread: the build and bench take seconds, and the server must keep answering pings and cancels.
+    r = await asyncio.to_thread(verify.check, original, rewrite)  # never raises: problems come back in "message"
     return {"verdict": r["verdict"], "message": r["message"], "speedup": r["speedup"],
             "within_noise": r["within_noise"], "first_diff": r["first_diff"],
             "original_status": r["original"]["status"], "original_errors": r["original"]["errors"],
