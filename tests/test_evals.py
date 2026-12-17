@@ -422,3 +422,26 @@ def test_json_header_pins_the_versions(tmp_path, monkeypatch):
                       "git_commit", "replay"}
     assert v["model"] == providers.OLLAMA_MODEL and v["replay"] is False
 
+
+def test_record_then_replay_scores_the_same_without_the_model(tmp_path, capsys, monkeypatch):
+    """--record with fake_ask, then --replay with an ask_fn that raises: same marks, and the header says replay."""
+    monkeypatch.setattr(providers, "OLLAMA_MODEL", providers.OLLAMA_MODEL)  # main sets it from --model; undo after
+    def must_not_call(*args, **kwargs):
+        """Replay must not reach the model."""
+        raise AssertionError("replay called the model")
+
+    tape, first, second = tmp_path / "tape", tmp_path / "a.json", tmp_path / "b.json"
+    base = ["--no-rewrites", "--only", "c01_clean_weighted_sum", "--model", "fake"]
+    assert main(base + ["--record", str(tape), "--json", str(first)], ask_fn=providers.fake_ask) == 0
+    assert main(base + ["--replay", str(tape), "--json", str(second)], ask_fn=must_not_call) == 0
+    a, b = load_rows(first), load_rows(second)
+    assert [r["marks"] for r in a["rows"]] == [r["marks"] for r in b["rows"]]
+    assert b["versions"]["replay"] is True and a["versions"]["replay"] is False
+
+
+def test_replay_miss_is_a_scored_error_not_a_crash(tmp_path, capsys):
+    """Replaying from an empty folder exits normally; the snippet's row carries the clear miss message."""
+    path = tmp_path / "rows.json"
+    assert main(["--no-rewrites", "--only", "c01_clean_weighted_sum", "--replay", str(tmp_path / "empty"),
+                 "--json", str(path)], ask_fn=providers.fake_ask) == 0
+    assert "no recorded answer" in json.dumps(load_rows(path)["rows"])

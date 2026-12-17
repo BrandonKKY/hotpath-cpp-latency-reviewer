@@ -14,6 +14,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)  # so `python evals/run.py` can import the app's modules
 
 import providers  # noqa: E402
+import cassettes  # noqa: E402
 import verify  # noqa: E402
 import versions  # noqa: E402
 from providers import ProviderError, ollama_ask  # noqa: E402
@@ -362,11 +363,16 @@ def main(argv=None, ask_fn=ollama_ask, check_fn=verify.check):
                         help="required for --set lockbox: the one final, blind run (report saved to evidence/)")
     parser.add_argument("--detectors-only", action="store_true",
                         help="score the deterministic detectors alone: no model call, no rewrite checks")
+    tape = parser.add_mutually_exclusive_group()
+    tape.add_argument("--record", metavar="DIR", help="save every model answer under DIR (cassettes) while running")
+    tape.add_argument("--replay", metavar="DIR", help="answer from the cassettes in DIR; never call the model")
     args = parser.parse_args(argv)
-    providers.OLLAMA_MODEL = args.model  # ollama_ask reads this global on every call
+    providers.OLLAMA_MODEL = args.model  # ollama_ask (and the cassette key) read this global on every call
     if args.set == "lockbox" and args.detectors_only:
         print("Error: the lockbox is scored once, by the full reviewer; --detectors-only runs on tuning or heldout.")
         return 1
+    if args.record or args.replay:
+        ask_fn = cassettes.wrap(ask_fn, args.record or args.replay, "record" if args.record else "replay")
     if args.set == "lockbox":
         if not args.final:
             print("Error: the lockbox is scored once, after all the work is done. Use --set tuning or heldout; "
@@ -400,7 +406,7 @@ def main(argv=None, ask_fn=ollama_ask, check_fn=verify.check):
         print(f"  done {case['name']} ({rows[-1]['seconds']:.1f} s)", file=sys.stderr, flush=True)
     report = f"set: {args.set}\n" + format_report(rows, model, rewrites)
     print(report)
-    pins = versions.collect(model)
+    pins = versions.collect(model, args.replay or "")
     if args.json and not save_rows(args.json, rows, args.set, model, pins):
         return 1
     if args.set == "lockbox":
